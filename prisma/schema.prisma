@@ -69,6 +69,8 @@ model IntegrationAccount {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders         Order[]
   metrics        DailyMetric[]
+  mlItems        MlItem[]
+  itemMetrics    DailyItemMetric[]
 
   @@unique([userId, provider, externalAccountId])
   @@index([userId, provider])
@@ -112,6 +114,50 @@ model OrderItem {
   @@index([externalItemId])
 }
 
+// Snapshot dos metadados do anúncio no momento do último sync. Usado pra
+// renderizar a tabela "Desempenho dos seus anúncios" sem precisar refazer
+// chamadas ML por request. Atualizado via /items?ids= (multiget) no sync.
+model MlItem {
+  id              String              @id @default(cuid())
+  accountId       String
+  externalItemId  String              // MLBxxxx
+  title           String
+  thumbnail       String?
+  permalink       String?
+  status          String?             // active/paused/closed/under_review/etc.
+  updatedAt       DateTime            @updatedAt
+
+  account         IntegrationAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  dailyMetrics    DailyItemMetric[]
+
+  @@unique([accountId, externalItemId])
+  @@index([accountId])
+}
+
+// Versão per-item do DailyMetric. Permite ranquear anúncios na janela do
+// filtro sem ter que reagregar Order/OrderItem on-the-fly.
+model DailyItemMetric {
+  id                    String   @id @default(cuid())
+  accountId             String
+  externalItemId        String
+  date                  DateTime // start-of-local-day em APP_TZ, igual DailyMetric
+
+  grossSales            Float    @default(0)
+  unitsSold             Int      @default(0)
+  ordersCount           Int      @default(0)
+  visits                Int      @default(0)
+  cancelledSales        Float    @default(0)
+  cancelledUnits        Int      @default(0)
+  cancelledOrdersCount  Int      @default(0)
+
+  account IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  item    MlItem             @relation(fields: [accountId, externalItemId], references: [accountId, externalItemId], onDelete: Cascade)
+
+  @@unique([accountId, externalItemId, date])
+  @@index([accountId, date])
+  @@index([accountId, externalItemId])
+}
+
 // Pre-aggregated metrics per account/day for fast dashboard queries.
 // Built by the sync job from Order/OrderItem + ML visits endpoint.
 model DailyMetric {
@@ -124,6 +170,11 @@ model DailyMetric {
   unitsSold     Int      @default(0)
   ordersCount   Int      @default(0)
   visits        Int      @default(0)
+  // Cancelled subset of the totals above (matches ML panel: "Vendas brutas"
+  // includes cancelled, but they're surfaced separately as "vendas canceladas").
+  cancelledSales        Float @default(0)
+  cancelledUnits        Int   @default(0)
+  cancelledOrdersCount  Int   @default(0)
   // averagePrice and conversion are derived (grossSales/unitsSold, ordersCount/visits)
   // and computed at query time, not stored.
 

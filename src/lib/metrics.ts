@@ -5,6 +5,8 @@ export const METRIC_KEYS = [
   "avgPrice",
   "visits",
   "conversion",
+  "cancelledOrdersCount",
+  "cancelledSales",
 ] as const;
 
 export type MetricKey = (typeof METRIC_KEYS)[number];
@@ -25,7 +27,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Vendas Brutas",
     shortLabel: "Vendas",
     format: "currency",
-    hint: "Soma do valor total dos pedidos pagos.",
+    hint: "Soma de pedidos pagos + cancelados (mesma regra do painel ML).",
     color: "#2563eb",
   },
   unitsSold: {
@@ -68,6 +70,22 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     hint: "Pedidos divididos por visitas.",
     color: "#ef4444",
   },
+  cancelledOrdersCount: {
+    key: "cancelledOrdersCount",
+    label: "Vendas Canceladas",
+    shortLabel: "Canceladas",
+    format: "number",
+    hint: "Quantidade de pedidos cancelados (subconjunto de Vendas Brutas).",
+    color: "#dc2626",
+  },
+  cancelledSales: {
+    key: "cancelledSales",
+    label: "Valor Cancelado",
+    shortLabel: "R$ cancelado",
+    format: "currency",
+    hint: "Valor total dos pedidos cancelados (subconjunto de Vendas Brutas).",
+    color: "#b91c1c",
+  },
 };
 
 export type DailyPoint = {
@@ -76,6 +94,8 @@ export type DailyPoint = {
   unitsSold: number;
   ordersCount: number;
   visits: number;
+  cancelledSales: number;
+  cancelledOrdersCount: number;
 };
 
 export type MetricTotals = {
@@ -85,6 +105,8 @@ export type MetricTotals = {
   avgPrice: number;
   visits: number;
   conversion: number;
+  cancelledSales: number;
+  cancelledOrdersCount: number;
 };
 
 export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
@@ -92,6 +114,11 @@ export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
   const unitsSold = series.reduce((s, p) => s + p.unitsSold, 0);
   const ordersCount = series.reduce((s, p) => s + p.ordersCount, 0);
   const visits = series.reduce((s, p) => s + p.visits, 0);
+  const cancelledSales = series.reduce((s, p) => s + p.cancelledSales, 0);
+  const cancelledOrdersCount = series.reduce(
+    (s, p) => s + p.cancelledOrdersCount,
+    0,
+  );
   return {
     grossSales,
     unitsSold,
@@ -99,6 +126,8 @@ export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
     visits,
     avgPrice: unitsSold > 0 ? grossSales / unitsSold : 0,
     conversion: visits > 0 ? ordersCount / visits : 0,
+    cancelledSales,
+    cancelledOrdersCount,
   };
 }
 

@@ -1,6 +1,9 @@
+import { Suspense } from "react";
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { ProviderCard } from "./provider-card";
+import { CallbackToast } from "./callback-toast";
 import { prisma } from "@/lib/prisma";
 import {
   INTEGRATION_PROVIDERS,
@@ -33,6 +36,9 @@ export default async function IntegracoesPage() {
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">
+        <Suspense>
+          <CallbackToast />
+        </Suspense>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {INTEGRATION_PROVIDERS.map((provider) => (
             <ProviderCard

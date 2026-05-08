@@ -12,7 +12,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -38,14 +37,12 @@ export function UserMenu({ name, email }: { name?: string | null; email?: string
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{name ?? "Usuário"}</span>
-            {email && (
-              <span className="text-xs text-muted-foreground">{email}</span>
-            )}
-          </div>
-        </DropdownMenuLabel>
+        <div className="flex flex-col px-2 py-1.5">
+          <span className="text-sm font-medium">{name ?? "Usuário"}</span>
+          {email && (
+            <span className="text-xs text-muted-foreground">{email}</span>
+          )}
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"

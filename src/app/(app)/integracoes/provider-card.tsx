@@ -19,6 +19,8 @@ import {
 } from "@/lib/integrations";
 
 import { ConnectButton } from "./connect-button";
+import { DisconnectButton } from "./disconnect-button";
+import { SyncButton } from "./sync-button";
 
 const ICONS: Record<IntegrationProvider, typeof ShoppingBag> = {
   MERCADO_LIVRE: ShoppingBag,
@@ -42,6 +44,7 @@ type Account = {
   status: string;
   externalAccountId: string | null;
   lastSyncAt: Date | null;
+  lastSyncError: string | null;
 };
 
 export function ProviderCard({
@@ -90,24 +93,41 @@ export function ProviderCard({
                 return (
                   <li
                     key={account.id}
-                    className="flex items-center justify-between rounded-md border border-border p-2 text-sm"
+                    className="flex flex-col gap-2 rounded-md border border-border p-2 text-sm"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        {status.variant === "default" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                        ) : (
-                          <Clock className="h-4 w-4 text-muted-foreground" />
-                        )}
-                        <span className="truncate font-medium">{account.label}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          {status.variant === "default" ? (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                          ) : (
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <span className="truncate font-medium">{account.label}</span>
+                        </div>
+                        {account.externalAccountId &&
+                          !account.externalAccountId.startsWith("pending:") && (
+                            <p className="ml-6 text-xs text-muted-foreground">
+                              ID {account.externalAccountId}
+                            </p>
+                          )}
                       </div>
-                      {account.externalAccountId && (
-                        <p className="ml-6 text-xs text-muted-foreground">
-                          ID {account.externalAccountId}
-                        </p>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Badge variant={status.variant}>{status.label}</Badge>
+                        <DisconnectButton
+                          accountId={account.id}
+                          label={account.label}
+                          providerLabel={PROVIDER_LABELS[provider]}
+                        />
+                      </div>
                     </div>
-                    <Badge variant={status.variant}>{status.label}</Badge>
+                    {provider === "MERCADO_LIVRE" && account.status === "CONNECTED" && (
+                      <SyncButton
+                        accountId={account.id}
+                        lastSyncAt={account.lastSyncAt}
+                        lastSyncError={account.lastSyncError}
+                      />
+                    )}
                   </li>
                 );
               })}

@@ -25,6 +25,8 @@ import {
   type DateRange,
 } from "@/lib/period";
 
+import { AccountFilter, ALL_ACCOUNTS, type AccountOption } from "./account-filter";
+import { ItemsPerformance } from "./items-performance";
 import { MetricCard } from "./metric-card";
 import { MetricChart } from "./metric-chart";
 import { PeriodPicker, type PeriodState } from "./period-picker";
@@ -37,16 +39,20 @@ type ApiResponse = {
 };
 
 const initialCustom: DateRange = (() => {
-  const today = new Date();
-  return { from: today, to: today };
+  // Default da janela "personalizado" termina em ontem — alinhado ao corte
+  // dos ranges relativos, ver PERIOD_LABELS em src/lib/period.ts.
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return { from: yesterday, to: yesterday };
 })();
 
-export function AnaliseDashboard() {
+export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
   const [period, setPeriod] = useState<PeriodState>({
     preset: "7d",
     custom: initialCustom,
     compare: "none",
   });
+  const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS);
   const [sku, setSku] = useState("");
   const [debouncedSku, setDebouncedSku] = useState("");
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
@@ -75,6 +81,7 @@ export function AnaliseDashboard() {
 
     const params = new URLSearchParams(rangeToQuery(range));
     if (debouncedSku) params.set("sku", debouncedSku);
+    if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
     if (compare) {
       const cq = rangeToQuery(compare);
       params.set("compareFrom", cq.from);
@@ -102,7 +109,7 @@ export function AnaliseDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [range, compare, debouncedSku]);
+  }, [range, compare, debouncedSku, accountId]);
 
   function toggleMetric(key: MetricKey) {
     setSelectedMetrics((current) => {
@@ -128,6 +135,11 @@ export function AnaliseDashboard() {
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
           <PeriodPicker value={period} onChange={setPeriod} />
+          <AccountFilter
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+          />
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -152,7 +164,7 @@ export function AnaliseDashboard() {
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-4">
         {METRIC_KEYS.map((key) => (
           <MetricCard
             key={key}
@@ -180,6 +192,8 @@ export function AnaliseDashboard() {
           <MetricChart series={data?.series ?? []} selected={selectedMetrics} />
         </CardContent>
       </Card>
+
+      <ItemsPerformance range={range} accountId={accountId} sku={debouncedSku} />
     </div>
   );
 }
