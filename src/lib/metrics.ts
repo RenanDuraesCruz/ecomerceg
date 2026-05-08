@@ -1,0 +1,111 @@
+export const METRIC_KEYS = [
+  "grossSales",
+  "unitsSold",
+  "ordersCount",
+  "avgPrice",
+  "visits",
+  "conversion",
+] as const;
+
+export type MetricKey = (typeof METRIC_KEYS)[number];
+
+export type MetricMeta = {
+  key: MetricKey;
+  label: string;
+  shortLabel: string;
+  format: "currency" | "number" | "percent";
+  hint: string;
+  /** Color used in the chart (HSL/CSS variable usable from Tailwind/Recharts). */
+  color: string;
+};
+
+export const METRICS: Record<MetricKey, MetricMeta> = {
+  grossSales: {
+    key: "grossSales",
+    label: "Vendas Brutas",
+    shortLabel: "Vendas",
+    format: "currency",
+    hint: "Soma do valor total dos pedidos pagos.",
+    color: "#2563eb",
+  },
+  unitsSold: {
+    key: "unitsSold",
+    label: "Unidades Vendidas",
+    shortLabel: "Unidades",
+    format: "number",
+    hint: "Soma das quantidades dos itens vendidos.",
+    color: "#16a34a",
+  },
+  ordersCount: {
+    key: "ordersCount",
+    label: "Quantidade de Vendas",
+    shortLabel: "Pedidos",
+    format: "number",
+    hint: "Número de pedidos no período.",
+    color: "#9333ea",
+  },
+  avgPrice: {
+    key: "avgPrice",
+    label: "Preço Médio",
+    shortLabel: "Preço médio",
+    format: "currency",
+    hint: "Vendas brutas dividido por unidades vendidas.",
+    color: "#f59e0b",
+  },
+  visits: {
+    key: "visits",
+    label: "Visitas",
+    shortLabel: "Visitas",
+    format: "number",
+    hint: "Visitas nos anúncios consultadas via API do marketplace.",
+    color: "#06b6d4",
+  },
+  conversion: {
+    key: "conversion",
+    label: "Conversão",
+    shortLabel: "Conversão",
+    format: "percent",
+    hint: "Pedidos divididos por visitas.",
+    color: "#ef4444",
+  },
+};
+
+export type DailyPoint = {
+  date: string; // ISO yyyy-MM-dd
+  grossSales: number;
+  unitsSold: number;
+  ordersCount: number;
+  visits: number;
+};
+
+export type MetricTotals = {
+  grossSales: number;
+  unitsSold: number;
+  ordersCount: number;
+  avgPrice: number;
+  visits: number;
+  conversion: number;
+};
+
+export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
+  const grossSales = series.reduce((s, p) => s + p.grossSales, 0);
+  const unitsSold = series.reduce((s, p) => s + p.unitsSold, 0);
+  const ordersCount = series.reduce((s, p) => s + p.ordersCount, 0);
+  const visits = series.reduce((s, p) => s + p.visits, 0);
+  return {
+    grossSales,
+    unitsSold,
+    ordersCount,
+    visits,
+    avgPrice: unitsSold > 0 ? grossSales / unitsSold : 0,
+    conversion: visits > 0 ? ordersCount / visits : 0,
+  };
+}
+
+export function pointWithDerived(point: DailyPoint) {
+  return {
+    ...point,
+    avgPrice: point.unitsSold > 0 ? point.grossSales / point.unitsSold : 0,
+    conversion: point.visits > 0 ? point.ordersCount / point.visits : 0,
+  };
+}

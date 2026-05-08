@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Auth ----------
+
+model User {
+  id            String               @id @default(cuid())
+  email         String               @unique
+  name          String?
+  passwordHash  String
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  accounts      IntegrationAccount[]
+  sessions      Session[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------- Integrations (multi-account) ----------
+
+// Provider/status are strings because SQLite doesn't support enums.
+// Allowed values are enforced at the TypeScript layer in src/lib/integrations.
+
+// One row per connected marketplace account. A user can have multiple
+// accounts per provider (e.g. duas contas Shopee + tres contas ML).
+model IntegrationAccount {
+  id              String              @id @default(cuid())
+  userId          String
+  provider        String              // "MERCADO_LIVRE" | "SHOPEE" | "TINY_ERP"
+  status          String              @default("AWAITING_CONFIG") // "AWAITING_CONFIG" | "CONNECTED" | "ERROR" | "DISCONNECTED"
+
+  // Display label chosen by the user (e.g. "Loja Principal ML").
+  label           String
+
+  // Identifier returned by the provider (ML user_id, Shopee shop_id, Tiny account id).
+  externalAccountId String?
+
+  // OAuth tokens. Stored encrypted-at-rest is a TODO; SQLite local for now.
+  accessToken     String?
+  refreshToken   String?
+  tokenExpiresAt DateTime?
+  scope          String?
+
+  // PKCE state during the OAuth dance.
+  oauthState        String?
+  oauthCodeVerifier String?
+
+  lastSyncAt     DateTime?
+  lastSyncError  String?
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders         Order[]
+  metrics        DailyMetric[]
+
+  @@unique([userId, provider, externalAccountId])
+  @@index([userId, provider])
+}
+
+// ---------- Sales data ----------
+
+model Order {
+  id                String   @id @default(cuid())
+  accountId         String
+  externalOrderId   String   // ML order id / Shopee order_sn
+  status            String   // ML status: paid, cancelled, etc.
+  totalAmount       Float    // gross
+  currency          String   @default("BRL")
+  buyerNickname     String?
+  paidAt            DateTime?
+  createdAtRemote   DateTime
+  rawJson           String?  // full original payload for debugging
+
+  account           IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  items             OrderItem[]
+
+  @@unique([accountId, externalOrderId])
+  @@index([accountId, createdAtRemote])
+}
+
+model OrderItem {
+  id              String  @id @default(cuid())
+  orderId         String
+  externalItemId  String  // ML item id (MLB...)
+  sku             String?
+  title           String
+  quantity        Int
+  unitPrice       Float
+  variationId     String?
+
+  order           Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([sku])
+  @@index([externalItemId])
+}
+
+// Pre-aggregated metrics per account/day for fast dashboard queries.
+// Built by the sync job from Order/OrderItem + ML visits endpoint.
+model DailyMetric {
+  id            String  @id @default(cuid())
+  accountId     String
+  date          DateTime // truncated to UTC midnight
+  sku           String?  // null = aggregated for the whole account that day
+
+  grossSales    Float    @default(0)
+  unitsSold     Int      @default(0)
+  ordersCount   Int      @default(0)
+  visits        Int      @default(0)
+  // averagePrice and conversion are derived (grossSales/unitsSold, ordersCount/visits)
+  // and computed at query time, not stored.
+
+  account       IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, date, sku])
+  @@index([accountId, date])
+  @@index([sku])
+}

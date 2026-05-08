@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, Search } from "lucide-react";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  METRIC_KEYS,
+  METRICS,
+  pointWithDerived,
+  type MetricKey,
+  type MetricTotals,
+} from "@/lib/metrics";
+import {
+  compareRange,
+  rangeFromPreset,
+  rangeToQuery,
+  type DateRange,
+} from "@/lib/period";
+
+import { MetricCard } from "./metric-card";
+import { MetricChart } from "./metric-chart";
+import { PeriodPicker, type PeriodState } from "./period-picker";
+
+type ApiResponse = {
+  series: ReturnType<typeof pointWithDerived>[];
+  totals: MetricTotals;
+  compareSeries: ReturnType<typeof pointWithDerived>[] | null;
+  compareTotals: MetricTotals | null;
+};
+
+const initialCustom: DateRange = (() => {
+  const today = new Date();
+  return { from: today, to: today };
+})();
+
+export function AnaliseDashboard() {
+  const [period, setPeriod] = useState<PeriodState>({
+    preset: "7d",
+    custom: initialCustom,
+    compare: "none",
+  });
+  const [sku, setSku] = useState("");
+  const [debouncedSku, setDebouncedSku] = useState("");
+  const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
+    "grossSales",
+  ]);
+  const [data, setData] = useState<ApiResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Debounce SKU input.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSku(sku.trim()), 300);
+    return () => clearTimeout(t);
+  }, [sku]);
+
+  const range = useMemo(() => rangeFromPreset(period.preset, period.custom), [period]);
+  const compare = useMemo(
+    () => compareRange(range, period.compare),
+    [range, period.compare],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    const params = new URLSearchParams(rangeToQuery(range));
+    if (debouncedSku) params.set("sku", debouncedSku);
+    if (compare) {
+      const cq = rangeToQuery(compare);
+      params.set("compareFrom", cq.from);
+      params.set("compareTo", cq.to);
+    }
+
+    fetch(`/api/metrics?${params.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Erro ao carregar métricas");
+        return (await res.json()) as ApiResponse;
+      })
+      .then((json) => {
+        if (cancelled) return;
+        setData(json);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Erro inesperado");
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [range, compare, debouncedSku]);
+
+  function toggleMetric(key: MetricKey) {
+    setSelectedMetrics((current) => {
+      if (current.includes(key)) {
+        return current.filter((k) => k !== key);
+      }
+      // Limit to 2 simultaneous metrics for chart readability.
+      if (current.length === 2) {
+        return [current[1], key];
+      }
+      return [...current, key];
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Filtros</CardTitle>
+          <CardDescription className="text-xs">
+            O comparativo desenha métricas de outro período para benchmarking.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <PeriodPicker value={period} onChange={setPeriod} />
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={sku}
+              onChange={(e) => setSku(e.target.value)}
+              placeholder="Buscar SKU"
+              className="w-[220px] pl-9"
+            />
+          </div>
+          {loading && (
+            <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              atualizando…
+            </span>
+          )}
+        </CardContent>
+      </Card>
+
+      {error && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        {METRIC_KEYS.map((key) => (
+          <MetricCard
+            key={key}
+            meta={METRICS[key]}
+            value={data?.totals[key] ?? 0}
+            previousValue={data?.compareTotals?.[key] ?? null}
+            selected={selectedMetrics.includes(key)}
+            onToggle={() => toggleMetric(key)}
+          />
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            {selectedMetrics.length === 0
+              ? "Linha do tempo"
+              : selectedMetrics.map((k) => METRICS[k].label).join(" × ")}
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Clique em até dois cards para sobrepor curvas.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MetricChart series={data?.series ?? []} selected={selectedMetrics} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

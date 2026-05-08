@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EcomerceG+
 
-## Getting Started
+Análise de anúncios para Mercado Livre, Shopee e Tiny ERP — múltiplas contas por marketplace, dashboard com métricas (vendas, unidades, conversão, visitas) e comparativo de período.
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Recharts · Prisma 7 + SQLite · Auth.js v5.
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env       # preencha AUTH_SECRET (use: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+npx prisma migrate dev     # cria dev.db e aplica o schema
+npx prisma db seed         # popula usuário demo + 90 dias de métricas mock
+npm run dev                # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Login demo: **`demo@ecomerceg.app` / `demo1234`**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Você também pode criar uma nova conta em `/signup`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Conectar Mercado Livre (OAuth PKCE)
 
-## Learn More
+1. Acesse <https://developers.mercadolivre.com.br/devcenter> e crie um app.
+2. Em "Redirect URI", cadastre **exatamente**:
+   ```
+   http://localhost:3000/api/integrations/mercadolivre/callback
+   ```
+   (em produção, use o domínio público — a URL precisa bater com `ML_REDIRECT_URI` no `.env`).
+3. Copie `Client ID` e `Client Secret` para `.env`:
+   ```env
+   ML_CLIENT_ID="..."
+   ML_CLIENT_SECRET="..."
+   ML_REDIRECT_URI="http://localhost:3000/api/integrations/mercadolivre/callback"
+   ```
+4. No app, vá em **Integrações → Conectar conta Mercado Livre**, dê um rótulo, autorize. Repita para conectar várias contas ML.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts úteis
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Dev server (Turbopack) em <http://localhost:3000> |
+| `npm run build` | Build de produção |
+| `npm run start` | Sobe o build de produção |
+| `npx prisma studio` | GUI para inspecionar o `dev.db` |
+| `npx prisma migrate reset` | **Apaga** o banco e reaplica schema + seed |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Próximos passos (fase 2)
 
-## Deploy on Vercel
+- Sync job que puxa `/orders/search` da API do ML, popula `Order`/`OrderItem` e agrega em `DailyMetric`.
+- Endpoint `/items/{id}/visits/time_window` para preencher visitas reais (hoje só agregamos vendas).
+- Conexão Shopee (Open Platform) e Tiny ERP (API v3 + token).
+- Cron / job runner (BullMQ ou similar) para rodar o sync incremental.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Veja `CLAUDE.md` para detalhes de arquitetura e convenções.
