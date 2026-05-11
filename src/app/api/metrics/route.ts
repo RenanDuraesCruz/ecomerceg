@@ -18,6 +18,7 @@ const querySchema = z.object({
   from: z.string(),
   to: z.string(),
   sku: z.string().optional(),
+  campaignId: z.string().optional(),
   compareFrom: z.string().optional(),
   compareTo: z.string().optional(),
   accountId: z.string().optional(),
@@ -104,18 +105,18 @@ async function loadSeries(opts: {
   return Array.from(byDay.values());
 }
 
-// DailyMetric só tem rollup com sku=null. Pra filtrar por SKU, agregamos
-// Order/OrderItem direto na janela e somamos visits por dia via
-// DailyItemMetric dos externalItemIds que tem o SKU. grossSales aqui é
+// DailyMetric só tem rollup com sku=null. Pra filtrar por SKU(s) ou campanha,
+// agregamos Order/OrderItem direto na janela e somamos visits por dia via
+// DailyItemMetric dos externalItemIds que tem aqueles SKUs. grossSales aqui é
 // unitPrice × quantity (sem frete) — o read-model account-level conta frete
 // via Order.totalAmount, mas dá pra splitar entre items.
-async function loadSeriesBySku(opts: {
+async function loadSeriesBySkus(opts: {
   accountIds: string[];
   from: Date;
   to: Date;
-  sku: string;
+  skus: string[];
 }): Promise<DailyPoint[]> {
-  if (opts.accountIds.length === 0) {
+  if (opts.accountIds.length === 0 || opts.skus.length === 0) {
     return synthesizeEmptySeries(opts.from, opts.to);
   }
 
@@ -123,14 +124,14 @@ async function loadSeriesBySku(opts: {
     where: {
       accountId: { in: opts.accountIds },
       paidAt: { gte: opts.from, lte: opts.to },
-      items: { some: { sku: opts.sku } },
+      items: { some: { sku: { in: opts.skus } } },
     },
     select: {
       id: true,
       status: true,
       paidAt: true,
       items: {
-        where: { sku: opts.sku },
+        where: { sku: { in: opts.skus } },
         select: { externalItemId: true, quantity: true, unitPrice: true },
       },
     },
@@ -163,9 +164,9 @@ async function loadSeriesBySku(opts: {
     }
   }
 
-  // Visits dos items que têm o SKU, da janela toda. Pode superestimar visits
-  // pra esse SKU se o mesmo MLB tem múltiplas variações com SKUs diferentes —
-  // a API ML não dá visits por variação. Sem alternativa.
+  // Visits dos items que têm um dos SKUs, da janela toda. Pode superestimar
+  // visits pra esse subset se o mesmo MLB tem múltiplas variações com SKUs
+  // diferentes — a API ML não dá visits por variação. Sem alternativa.
   if (externalItemIds.size > 0) {
     const visitRows = await prisma.dailyItemMetric.findMany({
       where: {
@@ -217,9 +218,27 @@ export async function GET(request: Request) {
   });
 
   const sku = parsed.data.sku?.trim() || undefined;
+  const campaignId = parsed.data.campaignId?.trim() || undefined;
 
-  const series = sku
-    ? await loadSeriesBySku({ accountIds, from, to, sku })
+  // Resolve lista de SKUs efetiva. campaignId carrega SKUs da campanha;
+  // se sku= também vem, vira interseção (single sku restringe).
+  let skuFilter: string[] | null = null;
+  if (campaignId) {
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { userId: true, items: { select: { sku: true } } },
+    });
+    if (!campaign || campaign.userId !== session.user.id) {
+      return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+    }
+    const campaignSkus = Array.from(new Set(campaign.items.map((i) => i.sku)));
+    skuFilter = sku ? campaignSkus.filter((s) => s === sku) : campaignSkus;
+  } else if (sku) {
+    skuFilter = [sku];
+  }
+
+  const series = skuFilter
+    ? await loadSeriesBySkus({ accountIds, from, to, skus: skuFilter })
     : await loadSeries({ accountIds, from, to });
   const totals = totalsFromSeries(series);
 
@@ -234,8 +253,8 @@ export async function GET(request: Request) {
     } catch {
       return Response.json({ error: "Datas inválidas" }, { status: 400 });
     }
-    compareSeries = sku
-      ? await loadSeriesBySku({ accountIds, from: cFrom, to: cTo, sku })
+    compareSeries = skuFilter
+      ? await loadSeriesBySkus({ accountIds, from: cFrom, to: cTo, skus: skuFilter })
       : await loadSeries({ accountIds, from: cFrom, to: cTo });
     compareTotals = totalsFromSeries(compareSeries);
   }

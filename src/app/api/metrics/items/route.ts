@@ -13,6 +13,7 @@ const querySchema = z.object({
   to: z.string(),
   sku: z.string().optional(),
   accountId: z.string().optional(),
+  campaignId: z.string().optional(),
   compareFrom: z.string().optional(),
   compareTo: z.string().optional(),
 });
@@ -222,15 +223,40 @@ export async function GET(request: Request) {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
 
   const sku = parsed.data.sku?.trim() || undefined;
+  const campaignId = parsed.data.campaignId?.trim() || undefined;
 
-  // SKU filtra a lista pelos externalItemIds que tiveram OrderItem com esse SKU
-  // na janela principal. Não filtra a janela de comparação separadamente —
-  // queremos o mesmo conjunto de items dos dois lados.
+  // Lista de SKUs efetiva: união do sku= isolado (1 SKU) com os SKUs da
+  // campanha (N SKUs). Interseção quando ambos vêm — sku= é o filtro mais
+  // restritivo. allowedItemIds é derivado de OrderItem que casa o filtro
+  // dentro da janela principal (não da janela de compare).
+  let skuFilter: string[] | null = null;
+  if (campaignId) {
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { userId: true, items: { select: { sku: true } } },
+    });
+    if (!campaign || campaign.userId !== session.user.id) {
+      return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+    }
+    const campaignSkus = Array.from(new Set(campaign.items.map((i) => i.sku)));
+    skuFilter = sku ? campaignSkus.filter((s) => s === sku) : campaignSkus;
+  } else if (sku) {
+    skuFilter = [sku];
+  }
+
   let allowedItemIds: Set<string> | null = null;
-  if (sku) {
+  if (skuFilter) {
+    if (skuFilter.length === 0) {
+      return Response.json({
+        items: [],
+        totals: emptyTotals(),
+        compareItems: null,
+        compareTotals: null,
+      });
+    }
     const items = await prisma.orderItem.findMany({
       where: {
-        sku,
+        sku: { in: skuFilter },
         order: {
           accountId: { in: accountIds },
           paidAt: { gte: from, lte: to },

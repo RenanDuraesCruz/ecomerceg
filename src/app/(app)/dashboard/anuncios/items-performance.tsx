@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -100,16 +101,19 @@ export function ItemsPerformance({
   range,
   accountId,
   sku,
+  campaignId,
   compare,
 }: {
   range: DateRange;
   accountId: string;
   sku: string;
+  campaignId: string | null;
   compare: DateRange | null;
 }) {
   const [data, setData] = useState<ItemsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [includeWithoutSales, setIncludeWithoutSales] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +126,7 @@ export function ItemsPerformance({
     const params = new URLSearchParams(rangeToQuery(range));
     if (sku) params.set("sku", sku);
     if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
+    if (campaignId) params.set("campaignId", campaignId);
     if (compare) {
       const cq = rangeToQuery(compare);
       params.set("compareFrom", cq.from);
@@ -149,10 +154,14 @@ export function ItemsPerformance({
     return () => {
       cancelled = true;
     };
-  }, [range, accountId, sku, compare]);
+  }, [range, accountId, sku, campaignId, compare]);
 
-  const items = data?.items ?? [];
+  const allItems = data?.items ?? [];
+  const items = includeWithoutSales
+    ? allItems
+    : allItems.filter((i) => i.grossSales > 0 || i.ordersCount > 0);
   const totalGross = data?.totals.grossSales ?? 0;
+  const hiddenCount = allItems.length - items.length;
 
   const compareMap = useMemo(() => {
     const m = new Map<string, CompareRow>();
@@ -170,15 +179,29 @@ export function ItemsPerformance({
           <div>
             <CardTitle className="text-base">Desempenho dos seus anúncios</CardTitle>
             <CardDescription className="text-xs">
-              Anúncios que venderam no período filtrado, ordenados por Vendas Brutas.
+              {includeWithoutSales
+                ? "Inclui anúncios com visitas mas sem vendas. Ordenado por Vendas Brutas."
+                : "Anúncios que venderam no período, ordenados por Vendas Brutas."}
             </CardDescription>
           </div>
-          {loading && (
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              atualizando…
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <Checkbox
+                checked={includeWithoutSales}
+                onCheckedChange={(v) => setIncludeWithoutSales(v === true)}
+              />
+              Incluir sem vendas
+              {!includeWithoutSales && hiddenCount > 0 && (
+                <span className="text-muted-foreground/70">({hiddenCount} ocultos)</span>
+              )}
+            </label>
+            {loading && (
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                atualizando…
+              </span>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent>

@@ -25,11 +25,24 @@ import {
   type DateRange,
 } from "@/lib/period";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CAMPAIGN_STATUS_LABELS, isCampaignStatus } from "@/lib/campaigns";
+
 import { AccountFilter, ALL_ACCOUNTS, type AccountOption } from "./account-filter";
 import { ItemsPerformance } from "./items-performance";
 import { MetricCard } from "./metric-card";
 import { MetricChart } from "./metric-chart";
 import { PeriodPicker, type PeriodState } from "./period-picker";
+
+const ALL_CAMPAIGNS = "__all__";
+
+export type CampaignOption = { id: string; name: string; status: string };
 
 type ApiResponse = {
   series: ReturnType<typeof pointWithDerived>[];
@@ -46,13 +59,20 @@ const initialCustom: DateRange = (() => {
   return { from: yesterday, to: yesterday };
 })();
 
-export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
+export function AnaliseDashboard({
+  accounts,
+  campaigns,
+}: {
+  accounts: AccountOption[];
+  campaigns: CampaignOption[];
+}) {
   const [period, setPeriod] = useState<PeriodState>({
     preset: "7d",
     custom: initialCustom,
     compare: "none",
   });
   const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS);
+  const [campaignId, setCampaignId] = useState<string>(ALL_CAMPAIGNS);
   const [sku, setSku] = useState("");
   const [debouncedSku, setDebouncedSku] = useState("");
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
@@ -82,6 +102,7 @@ export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
     const params = new URLSearchParams(rangeToQuery(range));
     if (debouncedSku) params.set("sku", debouncedSku);
     if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
+    if (campaignId !== ALL_CAMPAIGNS) params.set("campaignId", campaignId);
     if (compare) {
       const cq = rangeToQuery(compare);
       params.set("compareFrom", cq.from);
@@ -109,7 +130,7 @@ export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
     return () => {
       cancelled = true;
     };
-  }, [range, compare, debouncedSku, accountId]);
+  }, [range, compare, debouncedSku, accountId, campaignId]);
 
   function toggleMetric(key: MetricKey) {
     setSelectedMetrics((current) => {
@@ -140,6 +161,27 @@ export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
             value={accountId}
             onChange={setAccountId}
           />
+          <Select
+            value={campaignId}
+            onValueChange={(v) => setCampaignId(v ?? ALL_CAMPAIGNS)}
+          >
+            <SelectTrigger className="w-[220px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_CAMPAIGNS}>Todas as campanhas</SelectItem>
+              {campaigns.map((c) => {
+                const statusLabel = isCampaignStatus(c.status)
+                  ? CAMPAIGN_STATUS_LABELS[c.status]
+                  : c.status;
+                return (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name} · {statusLabel}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -197,6 +239,7 @@ export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
         range={range}
         accountId={accountId}
         sku={debouncedSku}
+        campaignId={campaignId === ALL_CAMPAIGNS ? null : campaignId}
         compare={compare}
       />
     </div>

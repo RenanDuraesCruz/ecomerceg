@@ -711,9 +711,9 @@ async function rebuildMetrics(args: {
   });
 
   const windowKeySet = new Set(windowKeys);
-  applyOrdersToBuckets(orders, accountBuckets, itemBuckets, (k) =>
-    windowKeySet.has(k),
-  );
+  const acceptDay = (k: string) => windowKeySet.has(k);
+  applyOrdersToBuckets(orders, accountBuckets, itemBuckets, acceptDay);
+  injectVisitsOnlyItems(itemBuckets, args.visitsByItemAndDay, acceptDay);
 
   const accountVisitsByDay = new Map<string, number>();
   for (const itemMap of args.visitsByItemAndDay.values()) {
@@ -799,9 +799,9 @@ async function rebuildMetricsPartial(args: {
     },
   });
 
-  applyOrdersToBuckets(orders, accountBuckets, itemBuckets, (k) =>
-    args.touchedDays.has(k),
-  );
+  const acceptDay = (k: string) => args.touchedDays.has(k);
+  applyOrdersToBuckets(orders, accountBuckets, itemBuckets, acceptDay);
+  injectVisitsOnlyItems(itemBuckets, args.visitsByItemAndDay, acceptDay);
 
   const accountVisitsByDay = new Map<string, number>();
   for (const itemMap of args.visitsByItemAndDay.values()) {
@@ -847,6 +847,32 @@ async function rebuildMetricsPartial(args: {
   }
 
   return accountBuckets.size;
+}
+
+// Garante row em itemBuckets pra items que tiveram visit > 0 mesmo sem
+// venda na janela aceita. Permite a tabela "Desempenho dos seus anúncios"
+// mostrar anúncios com cliques mas zero conversão (toggle "Incluir sem
+// vendas"). Bucket fica com grossSales/units/ordersCount = 0; `buildItemRows`
+// preenche `visits` a partir do mesmo `visitsByItemAndDay`.
+function injectVisitsOnlyItems(
+  itemBuckets: Map<string, Map<string, ItemBucket>>,
+  visitsByItemAndDay: Map<string, Map<string, number>>,
+  acceptDay: (key: string) => boolean,
+): void {
+  for (const [itemId, dayMap] of visitsByItemAndDay) {
+    let bucketDayMap = itemBuckets.get(itemId);
+    for (const [dayKey, visits] of dayMap) {
+      if (visits <= 0) continue;
+      if (!acceptDay(dayKey)) continue;
+      if (!bucketDayMap) {
+        bucketDayMap = new Map();
+        itemBuckets.set(itemId, bucketDayMap);
+      }
+      if (!bucketDayMap.has(dayKey)) {
+        bucketDayMap.set(dayKey, emptyAccountBucket(dayKey));
+      }
+    }
+  }
 }
 
 function buildItemRows(

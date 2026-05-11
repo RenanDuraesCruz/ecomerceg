@@ -185,7 +185,7 @@ Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40"
 - API: `/api/sellers`, `/api/sellers/[id]`, `/api/campaigns`, `/api/campaigns/[id]` (PATCH aceita `items` array → replace-all dentro de transação), `/api/campaigns/[id]/items[/itemId]` (per-item).
 - Soft-delete em `Seller.active`: vendedor desativado some da lista mas campanhas mantêm referência (UI mostra "(inativo)").
 - UI: lista com filtros status/vendedor; form de criação reusa `CampaignForm` (também usado pelo detalhe via `CampaignDetail`). Items table inline editável; "Colar SKUs" abre dialog com textarea pra paste em massa.
-- Filtro em `/dashboard/anuncios` por campanha — **V2**: usaria `CampaignItem.sku` cross `OrderItem.sku` + janela `startDate/endDate`.
+- **Filtro em `/dashboard/anuncios`** via dropdown "Campanha" (carregado server-side em `dashboard/anuncios/page.tsx`). `/api/metrics` e `/api/metrics/items` aceitam `campaignId=X`; resolvem pros SKUs distinct de `CampaignItem` e usam o mesmo branch SKU. Interseção com `sku=` quando ambos vêm. Período do dashboard continua independente das datas da campanha (decisão de UX).
 
 ### Análise de Anúncios (`/dashboard/anuncios`)
 A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
@@ -253,6 +253,8 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 **SKU-level `DailyMetric`**: ainda não — search SKU em `/dashboard/anuncios` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
 
 **Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) all currently-active items of the seller (`/users/{user_id}/items/search?status=active`, paginated 100 at a time via `fetchActiveItemIds`). This matches the panel's "Visitas" totals within ±2% (small drift comes from ML's own day-bucket timezone). Concurrency 5 via `p-limit` (`VISITS_CONCURRENCY` em `mercadolivre.ts`).
+
+**Items só com visitas (sem vendas)**: `rebuildMetrics` e `rebuildMetricsPartial` chamam `injectVisitsOnlyItems` após `applyOrdersToBuckets`. Pra cada item com `visits > 0` num dayKey aceito, cria entry em `itemBuckets` com zero em sales/orders/units. Resultado: `DailyItemMetric` ganha rows pra union(items que venderam, items visitados). Tabela "Desempenho dos seus anúncios" tem toggle "Incluir sem vendas" (default OFF) que mostra os anúncios mortos pra auditar conversão zero.
 
 #### Sync trigger
 
