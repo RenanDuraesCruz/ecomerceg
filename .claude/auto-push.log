@@ -102,3 +102,25 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    c3fe1e3..98a48ed  HEAD -> main
 [2026-05-11T17:53:30Z] pushed 98a48ed
+[main 6d792b9] auto: 2026-05-11T18:05:39Z
+ 22 files changed, 2236 insertions(+), 28 deletions(-)
+ create mode 100644 prisma/migrations/20260511175553_add_campaigns/migration.sql
+ create mode 100644 src/app/(app)/dashboard/campanhas/[id]/campaign-detail.tsx
+ create mode 100644 src/app/(app)/dashboard/campanhas/[id]/page.tsx
+ create mode 100644 src/app/(app)/dashboard/campanhas/campaign-form.tsx
+ create mode 100644 src/app/(app)/dashboard/campanhas/campaigns-list.tsx
+ create mode 100644 src/app/(app)/dashboard/campanhas/nova/page.tsx
+ create mode 100644 src/app/(app)/dashboard/vendedores/page.tsx
+ create mode 100644 src/app/(app)/dashboard/vendedores/sellers-table.tsx
+ create mode 100644 src/app/api/campaigns/[id]/items/[itemId]/route.ts
+ create mode 100644 src/app/api/campaigns/[id]/items/route.ts
+ create mode 100644 src/app/api/campaigns/[id]/route.ts
+ create mode 100644 src/app/api/campaigns/route.ts
+ create mode 100644 src/app/api/sellers/[id]/route.ts
+ create mode 100644 src/app/api/sellers/route.ts
+ create mode 100644 src/components/ui/checkbox.tsx
+ create mode 100644 src/components/ui/textarea.tsx
+ create mode 100644 src/lib/campaigns.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   98a48ed..6d792b9  HEAD -> main
+[2026-05-11T18:05:42Z] pushed 6d792b9
