@@ -42,3 +42,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    ad7998e..c728904  HEAD -> main
 [2026-05-11T16:19:02Z] pushed c728904
+[main 1185cd3] auto: 2026-05-11T16:28:18Z
+ 2 files changed, 45 insertions(+)
+ create mode 100644 scripts/inspect-partially-refunded.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   c728904..1185cd3  HEAD -> main
+[2026-05-11T16:28:21Z] pushed 1185cd3

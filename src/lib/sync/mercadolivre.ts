@@ -578,11 +578,13 @@ async function fetchVisitsByDay(args: {
   return perItem;
 }
 
-// Statuses que o painel ML conta como "venda" no bruto (paid + cancelled).
-// Cancelled também alimenta os campos cancelled* (são um subconjunto do bruto,
-// não um deduto). Outras statuses (confirmed, payment_required, invalid) ficam
-// salvas no Order mas não somam em métricas.
-const SALE_STATUSES = new Set(["paid", "cancelled"]);
+// Statuses que o painel ML conta como "venda" no bruto. paid + cancelled +
+// partially_refunded — esse último é venda real (cliente recebeu, manteve, ML
+// reembolsou parcial; transação não foi desfeita). Cancelled também alimenta
+// cancelled* (subconjunto do bruto). partially_refunded entra no bruto mas
+// NÃO em cancelled. Outras statuses (confirmed, payment_required, invalid)
+// ficam salvas no Order mas não somam em métricas.
+const SALE_STATUSES = new Set(["paid", "cancelled", "partially_refunded"]);
 
 type AccountBucket = {
   date: Date;
