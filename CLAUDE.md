@@ -175,8 +175,20 @@ Schema overview:
 
 The dashboard `/api/metrics` route reads `DailyMetric` and aggregates across all of the user's accounts (or one specific `accountId`). It does **not** touch `Order`/`OrderItem` directly — those are the source of truth, `DailyMetric` is the read model. Whatever sync job we add for Mercado Livre must populate `DailyMetric` after upserting orders.
 
-### Dashboard (`/dashboard` hub + `/dashboard/anuncios`)
-`/dashboard/page.tsx` é um hub-card que aponta pra `/dashboard/anuncios` (análise de vendas atual) e `/dashboard/campanhas` (stub). Sidebar destaca "Dashboard" via `pathname.startsWith("/dashboard")`. A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
+### Dashboard (`/dashboard` hub + sub-rotas)
+`/dashboard/page.tsx` é um hub-card com seções **Criação** (Campanhas, Vendedores) e **Relatório** (Análise de Vendas). Sidebar destaca "Dashboard" via `pathname.startsWith("/dashboard")`.
+
+### Campaigns (`/dashboard/campanhas` + `/dashboard/vendedores`)
+Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40") com data início/fim, status (`em_aberto`/`em_andamento`/`finalizada`), vendedores (M:N via `CampaignSeller`) e items (SKU + título + preço venda + preço promo + custo). Status manual, datas obrigatórias. Items são **planejados** (não anúncios existentes no ML); ganham `externalItemId` futuramente quando publicação ML for implementada.
+
+- Schema: `Seller`, `Campaign`, `CampaignSeller`, `CampaignItem` (migration `20260511175553_add_campaigns`). Status como string + helpers em `src/lib/campaigns.ts` (`CAMPAIGN_STATUSES`, `CAMPAIGN_STATUS_LABELS`, `computeMargin`).
+- API: `/api/sellers`, `/api/sellers/[id]`, `/api/campaigns`, `/api/campaigns/[id]` (PATCH aceita `items` array → replace-all dentro de transação), `/api/campaigns/[id]/items[/itemId]` (per-item).
+- Soft-delete em `Seller.active`: vendedor desativado some da lista mas campanhas mantêm referência (UI mostra "(inativo)").
+- UI: lista com filtros status/vendedor; form de criação reusa `CampaignForm` (também usado pelo detalhe via `CampaignDetail`). Items table inline editável; "Colar SKUs" abre dialog com textarea pra paste em massa.
+- Filtro em `/dashboard/anuncios` por campanha — **V2**: usaria `CampaignItem.sku` cross `OrderItem.sku` + janela `startDate/endDate`.
+
+### Análise de Anúncios (`/dashboard/anuncios`)
+A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
 - `dashboard.tsx` is the client-side state owner: period preset + custom range + compare option + SKU + selected metric keys (max 2). Debounces SKU input by 300ms, then refetches `/api/metrics`.
 - Period math (presets, custom range, "previous period"/"year ago" comparisons) lives in `src/lib/period.ts`. The API receives plain `from`/`to`/`compareFrom`/`compareTo` ISO date strings — no business logic in the route.
 - Metric definitions (label, unit format, chart color) are centralized in `src/lib/metrics.ts`. Adding a new metric = adding to `METRIC_KEYS`/`METRICS` + extending `DailyMetric`/aggregation if it's a fresh data point.

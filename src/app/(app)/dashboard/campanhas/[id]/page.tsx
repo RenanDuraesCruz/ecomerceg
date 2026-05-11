@@ -1,0 +1,72 @@
+import { notFound } from "next/navigation";
+
+import { auth } from "@/auth";
+import { AppTopbar } from "@/components/app-topbar";
+import { prisma } from "@/lib/prisma";
+import { type CampaignStatus, isCampaignStatus } from "@/lib/campaigns";
+import { CampaignDetail } from "./campaign-detail";
+
+export const dynamic = "force-dynamic";
+
+export default async function CampanhaDetailPage(props: PageProps<"/dashboard/campanhas/[id]">) {
+  const session = await auth();
+  const user = session!.user;
+  const { id } = await props.params;
+
+  const [campaign, sellers] = await Promise.all([
+    prisma.campaign.findUnique({
+      where: { id },
+      include: {
+        sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
+        items: { orderBy: { createdAt: "asc" } },
+      },
+    }),
+    prisma.seller.findMany({
+      where: { userId: user.id, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  if (!campaign || campaign.userId !== user.id) {
+    notFound();
+  }
+
+  const status: CampaignStatus = isCampaignStatus(campaign.status)
+    ? campaign.status
+    : "em_aberto";
+
+  return (
+    <>
+      <AppTopbar
+        title={campaign.name}
+        subtitle={campaign.productFamily ?? "Detalhes da campanha"}
+        user={{ name: user.name, email: user.email }}
+      />
+      <main className="flex-1 space-y-6 p-6">
+        <CampaignDetail
+          sellers={sellers}
+          initial={{
+            id: campaign.id,
+            name: campaign.name,
+            productFamily: campaign.productFamily,
+            status,
+            startDate: campaign.startDate.toISOString().slice(0, 10),
+            endDate: campaign.endDate.toISOString().slice(0, 10),
+            notes: campaign.notes,
+            sellerIds: campaign.sellers.map((s) => s.sellerId),
+            items: campaign.items.map((i) => ({
+              id: i.id,
+              sku: i.sku,
+              title: i.title,
+              description: i.description,
+              salePrice: i.salePrice,
+              promoPrice: i.promoPrice,
+              cost: i.cost,
+            })),
+          }}
+        />
+      </main>
+    </>
+  );
+}

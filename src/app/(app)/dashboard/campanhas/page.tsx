@@ -1,40 +1,55 @@
-import { Layers } from "lucide-react";
-
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { prisma } from "@/lib/prisma";
+import { CampaignsList } from "./campaigns-list";
+
+export const dynamic = "force-dynamic";
 
 export default async function CampanhasPage() {
   const session = await auth();
   const user = session!.user;
 
+  const [campaigns, sellers] = await Promise.all([
+    prisma.campaign.findMany({
+      where: { userId: user.id },
+      orderBy: { startDate: "desc" },
+      include: {
+        sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
+        _count: { select: { items: true } },
+      },
+    }),
+    prisma.seller.findMany({
+      where: { userId: user.id, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+
   return (
     <>
       <AppTopbar
         title="Campanhas"
-        subtitle="Em breve"
+        subtitle="Planeje e acompanhe suas ações de venda"
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">
-        <Card>
-          <CardHeader>
-            <Layers className="h-5 w-5 text-primary" />
-            <CardTitle className="mt-2 text-lg">Em breve</CardTitle>
-            <CardDescription>
-              Esta área vai permitir agrupar anúncios por SKU em campanhas pra
-              filtrar várias vendas de uma vez na Análise de Anúncios.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Por enquanto sem ações disponíveis.
-          </CardContent>
-        </Card>
+        <CampaignsList
+          initial={campaigns.map((c) => ({
+            id: c.id,
+            name: c.name,
+            productFamily: c.productFamily,
+            status: c.status,
+            startDate: c.startDate.toISOString().slice(0, 10),
+            endDate: c.endDate.toISOString().slice(0, 10),
+            itemsCount: c._count.items,
+            sellers: c.sellers.map((cs) => ({
+              id: cs.seller.id,
+              name: cs.seller.name,
+              active: cs.seller.active,
+            })),
+          }))}
+          sellers={sellers}
+        />
       </main>
     </>
   );

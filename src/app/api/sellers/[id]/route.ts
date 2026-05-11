@@ -1,0 +1,89 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+
+const patchSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  active: z.boolean().optional(),
+});
+
+export async function PATCH(
+  request: Request,
+  ctx: RouteContext<"/api/sellers/[id]">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+
+  const seller = await prisma.seller.findUnique({
+    where: { id },
+    select: { id: true, userId: true },
+  });
+  if (!seller || seller.userId !== session.user.id) {
+    return Response.json({ error: "Vendedor não encontrado." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  const data: { name?: string; active?: boolean } = {};
+  if (parsed.data.name !== undefined) data.name = parsed.data.name.trim();
+  if (parsed.data.active !== undefined) data.active = parsed.data.active;
+  if (Object.keys(data).length === 0) {
+    return Response.json({ error: "Nada pra atualizar" }, { status: 400 });
+  }
+
+  try {
+    const updated = await prisma.seller.update({
+      where: { id },
+      data,
+      select: { id: true, name: true, active: true },
+    });
+    return Response.json({ seller: updated });
+  } catch (err) {
+    // Unique violation no [userId, name]
+    const message = err instanceof Error ? err.message : "Erro inesperado";
+    if (message.includes("Unique") || message.includes("UNIQUE")) {
+      return Response.json({ error: "Já existe um vendedor com esse nome." }, { status: 409 });
+    }
+    return Response.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  ctx: RouteContext<"/api/sellers/[id]">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const seller = await prisma.seller.findUnique({
+    where: { id },
+    select: { id: true, userId: true },
+  });
+  if (!seller || seller.userId !== session.user.id) {
+    return Response.json({ error: "Vendedor não encontrado." }, { status: 404 });
+  }
+
+  // Soft-delete: marcado inativo. Campanhas existentes mantêm o link.
+  await prisma.seller.update({
+    where: { id },
+    data: { active: false },
+  });
+  return Response.json({ deactivated: true });
+}

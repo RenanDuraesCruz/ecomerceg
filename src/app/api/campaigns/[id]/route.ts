@@ -1,0 +1,194 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { CAMPAIGN_STATUSES } from "@/lib/campaigns";
+
+const itemInputSchema = z.object({
+  sku: z.string().min(1).max(120),
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).optional().nullable(),
+  salePrice: z.number().nonnegative(),
+  promoPrice: z.number().nonnegative().optional().nullable(),
+  cost: z.number().nonnegative().optional().nullable(),
+});
+
+const patchSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  productFamily: z.string().max(120).optional().nullable(),
+  status: z.enum(CAMPAIGN_STATUSES).optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().max(4000).optional().nullable(),
+  sellerIds: z.array(z.string()).optional(),
+  items: z.array(itemInputSchema).optional(),
+  lastAnalyzedAt: z.string().optional().nullable(),
+});
+
+function parseDateKey(value: string): Date {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+
+export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const c = await prisma.campaign.findUnique({
+    where: { id },
+    include: {
+      sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
+      items: { orderBy: { createdAt: "asc" } },
+    },
+  });
+  if (!c || c.userId !== session.user.id) {
+    return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+  }
+
+  return Response.json({
+    campaign: {
+      id: c.id,
+      name: c.name,
+      productFamily: c.productFamily,
+      status: c.status,
+      startDate: c.startDate.toISOString().slice(0, 10),
+      endDate: c.endDate.toISOString().slice(0, 10),
+      lastAnalyzedAt: c.lastAnalyzedAt?.toISOString() ?? null,
+      notes: c.notes,
+      sellers: c.sellers.map((s) => ({
+        id: s.seller.id,
+        name: s.seller.name,
+        active: s.seller.active,
+      })),
+      items: c.items.map((i) => ({
+        id: i.id,
+        sku: i.sku,
+        title: i.title,
+        description: i.description,
+        salePrice: i.salePrice,
+        promoPrice: i.promoPrice,
+        cost: i.cost,
+        externalItemId: i.externalItemId,
+        accountId: i.accountId,
+      })),
+    },
+  });
+}
+
+export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const existing = await prisma.campaign.findUnique({
+    where: { id },
+    select: { id: true, userId: true, startDate: true, endDate: true },
+  });
+  if (!existing || existing.userId !== session.user.id) {
+    return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  const startDate = parsed.data.startDate
+    ? parseDateKey(parsed.data.startDate)
+    : existing.startDate;
+  const endDate = parsed.data.endDate
+    ? parseDateKey(parsed.data.endDate)
+    : existing.endDate;
+  if (endDate < startDate) {
+    return Response.json({ error: "Data fim antes da data início." }, { status: 400 });
+  }
+
+  // Valida sellerIds quando fornecido — só ativos do user.
+  if (parsed.data.sellerIds !== undefined && parsed.data.sellerIds.length > 0) {
+    const found = await prisma.seller.findMany({
+      where: {
+        id: { in: parsed.data.sellerIds },
+        userId: session.user.id,
+        active: true,
+      },
+      select: { id: true },
+    });
+    if (found.length !== parsed.data.sellerIds.length) {
+      return Response.json({ error: "Vendedor inválido na lista." }, { status: 400 });
+    }
+  }
+
+  const data: Parameters<typeof prisma.campaign.update>[0]["data"] = {
+    startDate,
+    endDate,
+  };
+  if (parsed.data.name !== undefined) data.name = parsed.data.name.trim();
+  if (parsed.data.productFamily !== undefined)
+    data.productFamily = parsed.data.productFamily?.trim() || null;
+  if (parsed.data.status !== undefined) data.status = parsed.data.status;
+  if (parsed.data.notes !== undefined) data.notes = parsed.data.notes?.trim() || null;
+  if (parsed.data.lastAnalyzedAt !== undefined) {
+    data.lastAnalyzedAt = parsed.data.lastAnalyzedAt ? new Date(parsed.data.lastAnalyzedAt) : null;
+  }
+
+  // Substitui o set inteiro de sellers e items quando fornecido — simples e
+  // atomic via tx. Items é replace-all (mais simples que diff per-item).
+  await prisma.$transaction(async (tx) => {
+    await tx.campaign.update({ where: { id }, data });
+    if (parsed.data.sellerIds !== undefined) {
+      await tx.campaignSeller.deleteMany({ where: { campaignId: id } });
+      if (parsed.data.sellerIds.length > 0) {
+        await tx.campaignSeller.createMany({
+          data: parsed.data.sellerIds.map((sellerId) => ({ campaignId: id, sellerId })),
+        });
+      }
+    }
+    if (parsed.data.items !== undefined) {
+      await tx.campaignItem.deleteMany({ where: { campaignId: id } });
+      if (parsed.data.items.length > 0) {
+        await tx.campaignItem.createMany({
+          data: parsed.data.items.map((i) => ({
+            campaignId: id,
+            sku: i.sku.trim(),
+            title: i.title.trim(),
+            description: i.description?.trim() || null,
+            salePrice: i.salePrice,
+            promoPrice: i.promoPrice ?? null,
+            cost: i.cost ?? null,
+          })),
+        });
+      }
+    }
+  });
+
+  return Response.json({ updated: true });
+}
+
+export async function DELETE(_request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const existing = await prisma.campaign.findUnique({
+    where: { id },
+    select: { id: true, userId: true },
+  });
+  if (!existing || existing.userId !== session.user.id) {
+    return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+  }
+
+  await prisma.campaign.delete({ where: { id } });
+  return Response.json({ deleted: true });
+}

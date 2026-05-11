@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3, Layers } from "lucide-react";
+import { ArrowRight, BarChart3, Layers, Users } from "lucide-react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -34,12 +34,27 @@ export default async function DashboardPage() {
                 <Layers className="h-5 w-5 text-primary" />
                 <CardTitle className="mt-2 text-lg">Campanhas</CardTitle>
                 <CardDescription>
-                  Agrupe anúncios por SKU em campanhas e filtre na Análise.
-                  Em breve.
+                  Planeje produtos, atribua vendedores e acompanhe margem.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <Button render={<Link href="/dashboard/campanhas" />}>
+                  Abrir
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <Users className="h-5 w-5 text-primary" />
+                <CardTitle className="mt-2 text-lg">Vendedores</CardTitle>
+                <CardDescription>
+                  Gerencie a equipe que trabalha nas campanhas.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button variant="outline" render={<Link href="/dashboard/vendedores" />}>
                   Abrir
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>

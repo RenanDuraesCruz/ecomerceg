@@ -19,6 +19,8 @@ model User {
 
   accounts      IntegrationAccount[]
   sessions      Session[]
+  sellers       Seller[]
+  campaigns     Campaign[]
 }
 
 model Session {
@@ -182,5 +184,80 @@ model DailyMetric {
 
   @@unique([accountId, date, sku])
   @@index([accountId, date])
+  @@index([sku])
+}
+
+// ---------- Campaigns (planejamento comercial) ----------
+
+// Vendedor responsável por trabalhar campanhas. Soft-delete via `active`
+// porque campanhas antigas mantêm a referência mesmo após desativar.
+model Seller {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns CampaignSeller[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+// Campanha = bloco de planejamento pra um produto/família. Items são
+// anúncios planejados (SKU + dados comerciais); quando publicados no ML,
+// `CampaignItem.externalItemId` é populado pra ligar com OrderItem.
+model Campaign {
+  id              String   @id @default(cuid())
+  userId          String
+  name            String
+  productFamily   String?  // ex.: "Acabamento C40" — livre
+  status          String   @default("em_aberto") // em_aberto | em_andamento | finalizada (ver src/lib/campaigns.ts)
+  startDate       DateTime
+  endDate         DateTime
+  lastAnalyzedAt  DateTime?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellers CampaignSeller[]
+  items   CampaignItem[]
+
+  @@index([userId, status])
+  @@index([userId, startDate, endDate])
+}
+
+model CampaignSeller {
+  id         String   @id @default(cuid())
+  campaignId String
+  sellerId   String
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  seller   Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, sellerId])
+  @@index([sellerId])
+}
+
+model CampaignItem {
+  id             String   @id @default(cuid())
+  campaignId     String
+  sku            String
+  title          String
+  description    String?
+  salePrice      Float
+  promoPrice     Float?
+  cost           Float?   // null até Tiny ou input manual
+  externalItemId String?  // populado quando anúncio é publicado no ML (V3+)
+  accountId      String?  // mesma ref futura
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
   @@index([sku])
 }
