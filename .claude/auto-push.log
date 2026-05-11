@@ -73,3 +73,17 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    fa71d9c..1f27abb  HEAD -> main
 [2026-05-11T16:51:52Z] pushed 1f27abb
+[main b6c8f93] auto: 2026-05-11T17:19:12Z
+ 13 files changed, 122 insertions(+), 11 deletions(-)
+ rename src/app/(app)/{analise => dashboard/anuncios}/account-filter.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/dashboard.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/items-performance.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/metric-card.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/metric-chart.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/page.tsx (100%)
+ rename src/app/(app)/{analise => dashboard/anuncios}/period-picker.tsx (100%)
+ create mode 100644 src/app/(app)/dashboard/campanhas/page.tsx
+ create mode 100644 src/app/(app)/dashboard/page.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   1f27abb..b6c8f93  HEAD -> main
+[2026-05-11T17:19:15Z] pushed b6c8f93
