@@ -16,127 +16,35 @@ This is **Next.js 16 + React 19.2** (see `package.json`). It is *not* the Next.j
 ## Commands
 
 ```bash
-npm run dev          # start dev server (Turbopack) at http://localhost:3000
+npm run dev          # dev server (Turbopack) at http://localhost:3000
+npm run site         # dev + ngrok bundled via concurrently (ML OAuth needs HTTPS)
 npm run build        # production build
 npm run start        # serve production build
+npx eslint .         # lint (next lint is removed in v16)
 
 npx prisma migrate dev --name <name>   # create+apply a new migration in dev
 npx prisma migrate reset               # nuke local SQLite DB and re-apply + seed (dangerous)
 npx prisma generate                    # regenerate the Prisma client into src/generated/prisma
 npx prisma db seed                     # run prisma/seed.ts (idempotent — recreates demo data)
 npx prisma studio                      # GUI to inspect dev.db
+
+# Debug / one-shot scripts (scripts/*.ts, run via tsx)
+npx tsx scripts/inspect-counts.ts                    # row counts + status breakdown
+npx tsx scripts/inspect-period.ts <from> <to>        # dashboard totals for a date range
+npx tsx scripts/inspect-items-period.ts <from> <to>  # per-item ranking for a range
+npx tsx scripts/force-sync.ts [accountId] [backfill|incremental]   # sync via CLI (bypasses dev server — useful when Turbopack holds stale Prisma client)
 ```
 
 Demo credentials after seeding: **`demo@ecomerceg.app` / `demo1234`**.
 
 There is no test runner configured.
 
-## Handoff & TODOs (sessão 2026-05-11)
+## How to resume a session
 
-### Onde paramos
-
-Continuação direta da sessão 2026-05-08. Três entregas:
-
-1. **V1.1 da tabela de anúncios** — `/api/metrics/items` aceita `compareFrom`/`compareTo`, devolve `compareItems[]` + `compareTotals`. Tabela `items-performance.tsx` renderiza mini-deltas (seta + % colorido) abaixo das 6 colunas numéricas (Vendas Brutas, Qtd. Vendas, Preço Médio, Unidades, Visitas, Conversão) quando há compare ativo. Cada row mostra `SKU: …` abaixo do MLB ID quando `OrderItem.sku` está populado. `/api/metrics` ganhou branch SKU (`loadSeriesBySku`) que agrega de `Order/OrderItem` direto — antes ficava zerado porque `DailyMetric.sku` é sempre null.
-2. **Sync ML — modo adaptativo + window splitting + cron diário** — refactor grande em `src/lib/sync/mercadolivre.ts`. `syncAccount(accountId, opts)` agora aceita `opts = { mode: "backfill" } | { mode: "incremental", sinceUpdatedAt }`. Backfill usa binary subdivide quando `paging.total > 1000`. Incremental usa `order.date_last_updated.from` (delta sync) e rebuild **parcial** só dos `touchedDays`, preservando métricas de dias não tocados. `fetchVisitsByDay` ganha `p-limit(5)` pra acelerar (~50min → ~3min em 10 contas).
-3. **Cron diário** — `src/lib/sync/scheduler.ts` registra `node-cron` em `0 6 * * *` BRT, itera contas CONNECTED sequencialmente, escolhe `mode` adaptativo via `lastSyncAt`. Boot em `src/instrumentation.ts` (convenção Next 16). Limitação: se servidor desligado às 06:00 BRT, perde o slot.
-
-`npm run site` (script novo) sobe dev + ngrok juntos via `concurrently`.
-
-### Plano de origem
-
-`~/.claude/plans/certo-as-altera-es-funcionaram-piped-forest.md`.
-
-### TODOs próxima sessão
-
-- **Validar dados pós-backfill**: depois desta sessão, resetar `lastSyncAt` da conta Bruen pra null, clicar "Sincronizar" → deve disparar `mode: "backfill"`, esperar ~5-15min, confirmar via `npx tsx scripts/inspect-period.ts 2026-04-08 2026-04-23` que números batem com painel ML.
-- **Edge case incremental hit-cap**: se >1000 orders atualizarem em 1h (raro), `fetchOrdersIncremental` flagga `hitOrdersCap` mas perde delta. V1.5: time-split do incremental (binary subdivide no `last_updated`) ou fallback automático pra backfill da janela rolling.
-- **Cron drift no Windows**: testar se `npm run dev` mantém o cron vivo após hot-reload de arquivos. Se Turbopack derruba e re-registra, o `started` flag impede dupla execução; verificar no log que aparece só 1 `[scheduler] daily sync registrado` por boot.
-- **Auto-push hook** continua rodando — pull antes de qualquer edit pra evitar conflito com o GitHub.
-
-### Backlog (continua)
-
-- **Per-SKU `DailyMetric`** rollup persistido — branch SKU em `/api/metrics` agrega on-the-fly, custo O(orders na janela com aquele SKU). Pra muitas vendas, repetir o passo 5 do `rebuildMetrics` agrupando por SKU resolveria.
-- **Vercel Cron / Inngest / BullMQ** — V2 quando sair de Windows local.
-- **Encriptação at-rest** dos tokens ML.
-- **Bulk visits endpoint ML** — se `/items_visits?ids=` existir, dá pra reduzir N calls/sync pra 1.
-- **Multi-select** no filtro de loja em `/dashboard/anuncios`.
-- **Layout/cores** do dashboard.
-- **Conexões Shopee + Tiny ERP**.
-
-## Handoff & TODOs (sessão 2026-05-08)
-
-### Onde paramos
-
-- Sync ML real funcionando end-to-end: connect → callback → `syncAccount` → `DailyMetric`.
-- Conta `Bruen` (ML user_id `161150555`) tem 1000 orders sincronizados, **R$ 63k+** em vendas, 18 dias com sales > 0 entre 09/04 e 26/04.
-- Sync usa `sort=date_desc` (vendas mais recentes primeiro) e expõe flag `hitOrdersCap` quando bate o limite de 1000 do ML — surfaceado no toast do botão "Sincronizar".
-- Multi-account, isolamento por user, filtro de loja em `/analise`, disconnect button — tudo no ar.
-- Auto-push hook (`scripts/auto-push.sh`) commita+pusha em todo `Stop` turn pra `origin/main` em <https://github.com/RenanDuraesCruz/ecomerceg>.
-
-Tunnel ngrok: `https://tacky-entity-zombie.ngrok-free.dev` → `http://localhost:3000`. Manda `ngrok http --url=https://tacky-entity-zombie.ngrok-free.dev 3000` em terminal separado.
-
-### TODOs prioritários — sessão 2026-05-08, segunda parte
-
-Os 4 TODOs originais foram resolvidos nesta sessão:
-
-1. **✅ Divergência com painel ML (visits/conversion)** — único KPI que ainda divergia depois dos fixes #2/#3. Causa: `fetchVisitsByDay` só pegava items que tinham order na janela. Fix: nova helper `fetchActiveItemIds` (`/users/{id}/items/search?status=active`) e `syncAccount` faz union com items das orders. Vendas brutas / orders / unidades / cancelados continuam batendo. Cap de 1000 orders e per-SKU continuam no backlog.
-2. **✅ Timezone fix raiz** — novo módulo `src/lib/tz.ts` (`APP_TZ = "America/Sao_Paulo"`, `toDateKey`, `startOfLocalDayFromKey`, `eachDayKeyInRange`, etc.). Todas as conversões data ↔ string passaram a usar APP_TZ via `Intl.DateTimeFormat`. Sem migration porque o server local já é BRT — `DailyMetric.date` existente segue compatível.
-3. **✅ "Hoje" removido / ranges terminam ontem** — `PERIOD_PRESETS` sem `"today"`; 7d/15d/30d agora `[hoje−N, ontem]`; default do sync route idem.
-4. **✅ Retenção 180d** — `RETENTION_DAYS` + `pruneOldData(accountId)` inline no início do `syncAccount`. Order cascadeia OrderItem.
-5. **✅ Tabela "Desempenho dos seus anúncios" V1** — nova seção em `/analise` abaixo do chart. Schema novo: `MlItem` (snapshot de metadata via multiget `/items?ids=`) + `DailyItemMetric` (per-item per-day rollup). Sync foi refatorado: `fetchItemMetadata`, `fetchVisitsByDay` agora retorna `Map<itemId, Map<day,n>>`, `rebuildMetrics` popula os dois rollups. Endpoint `/api/metrics/items` agrega + ordena por grossSales desc. Componente `items-performance.tsx` com Table shadcn (imagem mlstatic via `Next/Image`, plataforma, conta, título-link, vendas, qtd, preço médio, %, unidades, visitas, conversão). `next.config.ts` adicionou `**.mlstatic.com` em `images.remotePatterns`. Migration: `20260508183420_add_per_item_metrics`. Validado: 78 items 01-07/05, soma R$ 34.478,92 (= card), top item 43,3%.
-
-### TODOs próxima sessão — V1.1 da tabela de anúncios
-
-Plano completo em `~/.claude/plans/ent-o-a-unidas-duas-quizzical-hedgehog.md`. Resumo dos 3 gaps reportados pelo usuário:
-
-1. **Compare delta nas linhas da tabela** — quando `period.compare ≠ "none"`, cada uma das 6 colunas numéricas (`grossSales`, `ordersCount`, `avgPrice`, `unitsSold`, `visits`, `conversion`) ganha mini-delta abaixo do número (seta+% colorido), espelhando exatamente o `MetricCard`. `formatDelta` em `src/lib/format.ts:28` já existe.
-   - Endpoint `/api/metrics/items`: aceitar `compareFrom`/`compareTo`, devolver `compareItems[]` + `compareTotals`.
-   - `items-performance.tsx`: nova prop `compare`, indexa `compareItems` por `accountId:externalItemId`, renderiza delta inline (sem "vs X,XX" — não cabe na célula).
-
-2. **Busca por SKU funcional ponta-a-ponta** — hoje o input "Buscar SKU" envia pra `/api/metrics`, que filtra `dailyMetric.findMany({ where: { sku: X } })` mas só temos rows com `sku=null` → cards/chart zeram. Tabela tem o filtro mas vira zero também por consequência visual.
-   - Branch novo em `/api/metrics/route.ts`: quando `sku` é fornecido, agregar de `Order/OrderItem` direto:
-     - `prisma.order.findMany({ where: { items: { some: { sku } } }, include: { items: { where: { sku } } } })`.
-     - Por dia: `grossSales += sum(unitPrice*quantity)` (sem frete — não dá pra splitar entre items), `unitsSold`, `ordersCount`.
-     - `visits` por dia: `prisma.dailyItemMetric.findMany({ where: { externalItemId in distinct(items com sku) } })`.
-     - Mesma agregação corre pra `compareSeries` quando `compareFrom`/`compareTo` chegam.
-   - Path sem SKU continua igual (DailyMetric direto). Branch é local; sem refactor amplo. Sem migration.
-
-3. **SKU abaixo do título na tabela** — usuário precisa cruzar com sistemas internos sem abrir o anúncio.
-   - Endpoint `/api/metrics/items`: lookup adicional `prisma.orderItem.findMany({ where: { sku: not null, externalItemId in [...], order: { accountId in scope, paidAt in window } }, distinct: ["externalItemId","sku"] })`. Constrói `Map<accountId:externalItemId, string[]>`. Inclui no row como `skus: string[]`.
-   - `items-performance.tsx`: extra linha `text-[10px] text-muted-foreground` com `SKU: {skus.join(", ")}` quando array tem ≥ 1 item. Nada exibido se vazio.
-
-Arquivos: `src/app/api/metrics/items/route.ts`, `src/app/api/metrics/route.ts`, `src/app/(app)/analise/items-performance.tsx`, `src/app/(app)/analise/dashboard.tsx` (passar `compare={compare}` em `<ItemsPerformance/>`).
-
-### Próximos suspects/melhorias (backlog priorizado)
-
-- ~~**Cap de 1000 orders por janela**~~ — resolvido na sessão 2026-05-11 via `fetchOrdersBackfill` com binary subdivide.
-- ~~**Cron/job runner**~~ — resolvido na sessão 2026-05-11 via `node-cron` + `instrumentation.ts`.
-- **Per-SKU `DailyMetric`**: busca SKU em `/api/metrics` hoje agrega Order/OrderItem on-the-fly (custo O(orders com aquele SKU)). Pra muitos pedidos, persistir rollup per-SKU resolveria.
-- **Status counting**: confirmar que ML painel conta paid + cancelled (atual) e não paid + cancelled + payment_required + invalid. Comparar contagem total contra painel quando suspeitar.
-- **Bug Turbopack + Prisma**: depois de `prisma migrate dev` é preciso reiniciar `npm run dev`, senão o bundle do Prisma client fica stale e `dailyMetric.createMany` quebra com `Unknown argument 'cancelledSales'`. Mitigação: `npx tsx scripts/force-sync.ts` bypass o dev server.
-
-### Backlog de UX e features (sem prioridade ainda)
-
-- Layout geral (cores, espaçamento, hierarquia visual).
-- Date range custom no comparativo (hoje só "período anterior" / "ano anterior" relativos).
-- Curva de comparação no chart (cor sutil, opacity ~0.4 ou stroke-dasharray).
-- Per-SKU `DailyMetric` (pra busca SKU funcionar com dados reais).
-- Window splitting > 1000 orders (V2 de `fetchAllOrders`, hoje há só a flag).
-- Editar label da conta (renomear).
-- Multi-select no filtro de loja (hoje é "1 loja ou todas").
-- Indicador visual da loja selecionada nos cards de métrica.
-- Cron/job runner pra sync automático (BullMQ, Inngest).
-- Encriptação at-rest dos tokens ML no SQLite.
-- Conexões Shopee + Tiny ERP (cards já existem, falta integração).
-
-### Como retomar a sessão
-
-1. `npm run site` — sobe dev (porta 3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. Logs prefixados; `Ctrl+C` derruba os dois.
-2. Login `demo@ecomerceg.app` / `demo1234` em <https://tacky-entity-zombie.ngrok-free.dev/login>.
-3. Conta ML `Bruen` já conectada e com dados — pode ir direto pra `/dashboard/anuncios` (hub: `/dashboard`) ou clicar Sincronizar pra refresh.
-4. Debug DB: `npx tsx scripts/inspect-counts.ts`, `inspect-period.ts <fromKey> <toKey>`, `inspect-orders.ts`, `inspect-days.ts`.
-5. Sync via CLI (bypass do dev server pra evitar Turbopack stale): `npx tsx scripts/force-sync.ts [accountId] [backfill|incremental]`.
+1. `npm run site` — sobe dev (3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. `Ctrl+C` derruba os dois.
+2. Login `demo@ecomerceg.app` / `demo1234`.
+3. Conta ML `Bruen` (user_id `161150555`) já conectada e populada. Dashboard em `/dashboard/anuncios`; hub em `/dashboard`.
+4. Pra debug: scripts em `scripts/` (ver Commands acima).
 
 ## Architecture
 
@@ -147,7 +55,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Recharts ·
 The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell + Toaster):
 
 - `src/app/(auth)/…` — `/login`, `/signup`. Centered card layout, no sidebar, no session required.
-- `src/app/(app)/…` — `/`, `/dashboard` (hub), `/dashboard/anuncios` (análise de vendas), `/dashboard/campanhas` (stub "em breve"), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
+- `src/app/(app)/…` — `/`, `/dashboard` (hub), `/dashboard/anuncios` (análise de vendas), `/dashboard/campanhas` (lista + nova + detalhe), `/dashboard/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
 
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
@@ -339,3 +247,30 @@ The components in `src/components/ui/` come from the new shadcn registry built o
 ```
 
 The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, etc. Children of the trigger become the *contents* of the rendered element.
+
+## Recent changes (concise log)
+
+Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
+
+- **v0.2 / 2026-05-11**:
+  - Sync ML refactored em `syncAccount(accountId, opts)` com `mode: "backfill" | "incremental"` adaptativo via `lastSyncAt`. Backfill com binary subdivide quando `paging.total > 1000`. Incremental usa `order.date_last_updated.from`. Rebuild parcial preserva dias não tocados. `p-limit(5)` em visits.
+  - Cron diário `0 6 * * *` BRT via `node-cron` + `src/instrumentation.ts`.
+  - Janela rolling de 4 meses via `defaultBackfillRange(now)` em `src/lib/sync-window.ts`.
+  - Tabela "Desempenho dos seus anúncios" V1.1: compare delta inline, SKU abaixo do título, busca SKU funcional (`/api/metrics` ganhou branch SKU via `Order/OrderItem`).
+  - Sidebar reestruturado: "Análise de Anúncios" → "Dashboard" hub (`/dashboard`). `/analise` movido pra `/dashboard/anuncios`.
+  - Campanhas + Vendedores: CRUD completo em `/dashboard/campanhas` e `/dashboard/vendedores`. Schema novo (`Seller`, `Campaign`, `CampaignSeller`, `CampaignItem`, migration `20260511175553_add_campaigns`). Filtro de campanha em `/dashboard/anuncios` via `campaignId` (resolve pros SKUs via `CampaignItem`).
+  - `SALE_STATUSES = {paid, cancelled, partially_refunded}` — `partially_refunded` é venda real, bate com painel ML (~0,08% diff).
+  - Items só com visitas em `DailyItemMetric` via `injectVisitsOnlyItems` — toggle "Incluir sem vendas" na tabela.
+  - `npm run site` (concurrently) sobe dev + ngrok.
+
+## Open TODOs / backlog
+
+- **Per-SKU `DailyMetric`** rollup persistido (branch SKU agrega on-the-fly hoje; pra muitas vendas, persistir resolveria).
+- **Edge case incremental hit-cap** (>1000 orders updated em 1h): hoje flagga `hitOrdersCap` mas perde delta. Fix: time-split do incremental.
+- **Vercel Cron / Inngest / BullMQ** quando sair de Windows local.
+- **Bulk visits endpoint ML** (se `/items_visits?ids=` existir, reduz N calls/sync pra 1).
+- **Multi-select** no filtro de loja em `/dashboard/anuncios`.
+- **Encriptação at-rest** dos tokens ML no SQLite.
+- **Conexões Shopee + Tiny ERP** (cards em `/integracoes`, falta integração).
+- **Bug Turbopack + Prisma**: após `prisma migrate dev` é preciso reiniciar `npm run dev` (cliente stale quebra `createMany`). Mitigação: `npx tsx scripts/force-sync.ts` bypassa dev server.
+- **Drift residual ~4% em cancelados vs painel ML** — aceitar (ML aplica filtros internos não documentados).

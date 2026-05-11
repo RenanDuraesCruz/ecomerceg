@@ -1,18 +1,20 @@
 # EcomerceG+
 
-Dashboard multi-account para e-commerce focado em Mercado Livre. Conecta uma ou mais contas via OAuth, sincroniza vendas e visitas, e mostra cards, série temporal e desempenho detalhado por anúncio em `/analise`.
+Dashboard multi-account para e-commerce focado em Mercado Livre. Conecta uma ou mais contas via OAuth, sincroniza vendas e visitas, e mostra cards, série temporal e desempenho detalhado por anúncio em `/dashboard/anuncios`. Planeje campanhas (`/dashboard/campanhas`) e atribua-as como filtro na análise.
 
-> Versão atual: **[v0.1.0](https://github.com/RenanDuraesCruz/ecomerceg/releases/tag/v0.1.0)** — primeira release funcional.
+> Versão atual: **[v0.2.0](https://github.com/RenanDuraesCruz/ecomerceg/releases/tag/v0.2.0)** — sync incremental, dashboard hub, campanhas CRUD.
 
 ## O que faz
 
 - **Conexão OAuth (PKCE)** com Mercado Livre, com refresh automático de token e retry em 401/429.
-- **Sync** de pedidos, items e visitas — popula um read model otimizado (`DailyMetric` + `DailyItemMetric`) que serve o dashboard sem chamadas ML por request.
-- **Multi-account** — cada usuário pode conectar múltiplas contas ML, com isolamento por sessão em todos os endpoints.
-- **Dashboard `/analise`** — cards (Vendas Brutas, Pedidos, Unidades, Preço Médio, Visitas, Conversão, Canceladas, Valor Cancelado) com delta vs período de comparação; linha do tempo com até 2 métricas sobrepostas; tabela "Desempenho dos seus anúncios" com imagem, plataforma, conta, link, métricas per-item.
-- **Filtros**: período (ontem / 7d / 15d / 30d / personalizado + comparativo), conta, busca por SKU.
-- **Timezone fixo** em `America/Sao_Paulo` — buckets diários consistentes em qualquer servidor.
-- **Retenção rolling de 180 dias** — sync poda dados antigos automaticamente.
+- **Sync incremental** baseado em `order.date_last_updated.from` (delta diário ~10s) com fallback adaptativo pra **backfill** com binary subdivide quando ultrapassa o cap de 1000 orders por janela ML.
+- **Cron diário** (`0 6 * * *` BRT) via `node-cron` + `instrumentation.ts` — sincroniza todas as contas conectadas sozinho.
+- **Read model otimizado** (`DailyMetric` + `DailyItemMetric`) que serve o dashboard sem chamadas ML por request.
+- **Multi-account** com isolamento por sessão em todos os endpoints.
+- **Dashboard `/dashboard/anuncios`** — cards com delta vs comparativo; linha do tempo com até 2 métricas sobrepostas; tabela "Desempenho dos seus anúncios" com toggle pra ver anúncios visitados sem vendas.
+- **Filtros**: período (ontem / 7d / 15d / 30d / personalizado + comparativo), conta, busca por SKU, campanha.
+- **Campanhas + Vendedores** (`/dashboard/campanhas`, `/dashboard/vendedores`) — planeje produtos (SKU + título + preço + custo + margem), atribua vendedores, filtre na análise.
+- **Timezone fixo** em `America/Sao_Paulo` e retenção rolling de 180 dias.
 
 ## Stack
 
@@ -60,10 +62,11 @@ ngrok http --url=<seu-dominio>.ngrok-free.dev 3000
 ### 4. Dev server
 
 ```bash
-npm run dev
+npm run dev        # só dev (3000)
+npm run site       # dev + ngrok bundled (recomendado pra ML OAuth)
 ```
 
-`/integracoes` para conectar conta, depois `/analise` e clique "Sincronizar" para popular as métricas.
+`/integracoes` para conectar conta, depois `/dashboard/anuncios` e clique "Sincronizar" para popular as métricas (primeira vez faz backfill de 4 meses; depois roda incremental).
 
 ## Comandos úteis
 
@@ -85,8 +88,9 @@ npx tsx scripts/force-sync.ts                        # sync via CLI (bypass do d
 ## Estrutura
 
 - `src/app/(auth)/` — `/login`, `/signup` (sem sidebar, sem sessão).
-- `src/app/(app)/` — `/`, `/analise`, `/integracoes` (gated por sessão via layout).
-- `src/lib/sync/mercadolivre.ts` — pipeline completo de sync (orders → items metadata → visits → rebuild).
+- `src/app/(app)/` — `/`, `/dashboard` (hub), `/dashboard/anuncios`, `/dashboard/campanhas`, `/dashboard/vendedores`, `/integracoes` (gated por sessão via layout).
+- `src/lib/sync/mercadolivre.ts` — pipeline completo de sync (orders → items metadata → visits → rebuild, com binary subdivide e incremental delta).
+- `src/lib/sync/scheduler.ts` + `src/instrumentation.ts` — cron diário registrado no boot.
 - `src/lib/tz.ts` — single source of truth para conversões data ↔ string em APP_TZ.
 - `src/lib/ml-fetch.ts` — wrapper de fetch com refresh de token + retry.
 - `src/components/ui/` — shadcn (registry novo do `@base-ui/react`; `asChild` virou `render={...}`).
@@ -95,10 +99,9 @@ Detalhes adicionais (decisões, gotchas, pipeline interno, convenções) estão 
 
 ## Roadmap
 
-- Delta vs comparativo nas linhas da tabela de anúncios.
-- Busca por SKU funcional ponta-a-ponta (hoje só filtra a tabela).
-- SKU exibido abaixo do título de cada anúncio.
-- Window splitting para janelas com mais de 1000 vendas no ML.
-- Conexões Shopee e Tiny ERP (cards já existem em `/integracoes`).
-- Cron/job runner para sync automático (BullMQ ou Inngest).
+- Per-SKU `DailyMetric` rollup persistido (hoje agrega on-the-fly).
+- Vercel Cron / Inngest pra rodar fora de máquina local.
 - Encriptação at-rest dos tokens ML no SQLite.
+- Conexões Shopee e Tiny ERP (cards já existem em `/integracoes`).
+- Métricas agregadas de campanha (planejado vs realizado, KPI próprio).
+- Publicação de anúncios direto do sistema (criar MLB a partir de `CampaignItem`).
