@@ -31,6 +31,39 @@ Demo credentials after seeding: **`demo@ecomerceg.app` / `demo1234`**.
 
 There is no test runner configured.
 
+## Handoff & TODOs (sessão 2026-05-11)
+
+### Onde paramos
+
+Continuação direta da sessão 2026-05-08. Três entregas:
+
+1. **V1.1 da tabela de anúncios** — `/api/metrics/items` aceita `compareFrom`/`compareTo`, devolve `compareItems[]` + `compareTotals`. Tabela `items-performance.tsx` renderiza mini-deltas (seta + % colorido) abaixo das 6 colunas numéricas (Vendas Brutas, Qtd. Vendas, Preço Médio, Unidades, Visitas, Conversão) quando há compare ativo. Cada row mostra `SKU: …` abaixo do MLB ID quando `OrderItem.sku` está populado. `/api/metrics` ganhou branch SKU (`loadSeriesBySku`) que agrega de `Order/OrderItem` direto — antes ficava zerado porque `DailyMetric.sku` é sempre null.
+2. **Sync ML — modo adaptativo + window splitting + cron diário** — refactor grande em `src/lib/sync/mercadolivre.ts`. `syncAccount(accountId, opts)` agora aceita `opts = { mode: "backfill" } | { mode: "incremental", sinceUpdatedAt }`. Backfill usa binary subdivide quando `paging.total > 1000`. Incremental usa `order.date_last_updated.from` (delta sync) e rebuild **parcial** só dos `touchedDays`, preservando métricas de dias não tocados. `fetchVisitsByDay` ganha `p-limit(5)` pra acelerar (~50min → ~3min em 10 contas).
+3. **Cron diário** — `src/lib/sync/scheduler.ts` registra `node-cron` em `0 6 * * *` BRT, itera contas CONNECTED sequencialmente, escolhe `mode` adaptativo via `lastSyncAt`. Boot em `src/instrumentation.ts` (convenção Next 16). Limitação: se servidor desligado às 06:00 BRT, perde o slot.
+
+`npm run site` (script novo) sobe dev + ngrok juntos via `concurrently`.
+
+### Plano de origem
+
+`~/.claude/plans/certo-as-altera-es-funcionaram-piped-forest.md`.
+
+### TODOs próxima sessão
+
+- **Validar dados pós-backfill**: depois desta sessão, resetar `lastSyncAt` da conta Bruen pra null, clicar "Sincronizar" → deve disparar `mode: "backfill"`, esperar ~5-15min, confirmar via `npx tsx scripts/inspect-period.ts 2026-04-08 2026-04-23` que números batem com painel ML.
+- **Edge case incremental hit-cap**: se >1000 orders atualizarem em 1h (raro), `fetchOrdersIncremental` flagga `hitOrdersCap` mas perde delta. V1.5: time-split do incremental (binary subdivide no `last_updated`) ou fallback automático pra backfill da janela rolling.
+- **Cron drift no Windows**: testar se `npm run dev` mantém o cron vivo após hot-reload de arquivos. Se Turbopack derruba e re-registra, o `started` flag impede dupla execução; verificar no log que aparece só 1 `[scheduler] daily sync registrado` por boot.
+- **Auto-push hook** continua rodando — pull antes de qualquer edit pra evitar conflito com o GitHub.
+
+### Backlog (continua)
+
+- **Per-SKU `DailyMetric`** rollup persistido — branch SKU em `/api/metrics` agrega on-the-fly, custo O(orders na janela com aquele SKU). Pra muitas vendas, repetir o passo 5 do `rebuildMetrics` agrupando por SKU resolveria.
+- **Vercel Cron / Inngest / BullMQ** — V2 quando sair de Windows local.
+- **Encriptação at-rest** dos tokens ML.
+- **Bulk visits endpoint ML** — se `/items_visits?ids=` existir, dá pra reduzir N calls/sync pra 1.
+- **Multi-select** no filtro de loja em `/analise`.
+- **Layout/cores** do dashboard.
+- **Conexões Shopee + Tiny ERP**.
+
 ## Handoff & TODOs (sessão 2026-05-08)
 
 ### Onde paramos
@@ -77,10 +110,10 @@ Arquivos: `src/app/api/metrics/items/route.ts`, `src/app/api/metrics/route.ts`, 
 
 ### Próximos suspects/melhorias (backlog priorizado)
 
-- **Cap de 1000 orders por janela**: `fetchAllOrders` em `src/lib/sync/mercadolivre.ts` precisa de window splitting (binary subdivide) quando `paging.total > 1000`. A flag `hitOrdersCap` no toast hoje só avisa.
-- **Per-SKU `DailyMetric`**: busca SKU em `/analise` continua vazia pra dados reais. Repetir o passo 5 do `rebuildDailyMetrics` agrupando por SKU.
+- ~~**Cap de 1000 orders por janela**~~ — resolvido na sessão 2026-05-11 via `fetchOrdersBackfill` com binary subdivide.
+- ~~**Cron/job runner**~~ — resolvido na sessão 2026-05-11 via `node-cron` + `instrumentation.ts`.
+- **Per-SKU `DailyMetric`**: busca SKU em `/api/metrics` hoje agrega Order/OrderItem on-the-fly (custo O(orders com aquele SKU)). Pra muitos pedidos, persistir rollup per-SKU resolveria.
 - **Status counting**: confirmar que ML painel conta paid + cancelled (atual) e não paid + cancelled + payment_required + invalid. Comparar contagem total contra painel quando suspeitar.
-- **Cron/job runner** pra sync automático (BullMQ ou Inngest) — hoje o user clica "Sincronizar".
 - **Bug Turbopack + Prisma**: depois de `prisma migrate dev` é preciso reiniciar `npm run dev`, senão o bundle do Prisma client fica stale e `dailyMetric.createMany` quebra com `Unknown argument 'cancelledSales'`. Mitigação: `npx tsx scripts/force-sync.ts` bypass o dev server.
 
 ### Backlog de UX e features (sem prioridade ainda)
@@ -99,12 +132,11 @@ Arquivos: `src/app/api/metrics/items/route.ts`, `src/app/api/metrics/route.ts`, 
 
 ### Como retomar a sessão
 
-1. `cd ecomerceg && npm run dev` (terminal 1).
-2. `ngrok http --url=https://tacky-entity-zombie.ngrok-free.dev 3000` (terminal 2).
-3. Login `demo@ecomerceg.app` / `demo1234` em <https://tacky-entity-zombie.ngrok-free.dev/login>.
-4. Conta ML `Bruen` já conectada e com dados — pode ir direto pra `/analise` ou clicar Sincronizar pra refresh.
-5. Debug DB: `npx tsx scripts/inspect-counts.ts`, `inspect-period.ts <fromKey> <toKey>`, `inspect-orders.ts`, `inspect-days.ts`.
-6. Sync via CLI (bypass do dev server pra evitar Turbopack stale): `npx tsx scripts/force-sync.ts`.
+1. `npm run site` — sobe dev (porta 3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. Logs prefixados; `Ctrl+C` derruba os dois.
+2. Login `demo@ecomerceg.app` / `demo1234` em <https://tacky-entity-zombie.ngrok-free.dev/login>.
+3. Conta ML `Bruen` já conectada e com dados — pode ir direto pra `/analise` ou clicar Sincronizar pra refresh.
+4. Debug DB: `npx tsx scripts/inspect-counts.ts`, `inspect-period.ts <fromKey> <toKey>`, `inspect-orders.ts`, `inspect-days.ts`.
+5. Sync via CLI (bypass do dev server pra evitar Turbopack stale): `npx tsx scripts/force-sync.ts [accountId] [backfill|incremental]`.
 
 ## Architecture
 
@@ -180,28 +212,42 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 
 #### Sync job (`src/lib/sync/mercadolivre.ts`)
 
-`syncAccount(accountId, { from, to })`:
+`syncAccount(accountId, opts)` onde `opts = { mode: "backfill" } | { mode: "incremental", sinceUpdatedAt }`:
 
-1. Validate account is `CONNECTED` with tokens. Run `pruneOldData` (Order/DailyMetric/DailyItemMetric > 180d).
-2. Page through `/orders/search?seller=<id>&order.date_created.from=…&to=…` (50/page, cap 1000). Upsert `Order` and replace `OrderItem` rows.
-3. Calcular union de items que venderam + items ativos. Multiget `/items?ids=…&attributes=id,title,thumbnail,permalink,status` (até 20/req) → upsert em `MlItem` (snapshot pra UI). Items sem retorno usam título do `OrderItem` como fallback.
-4. Per-item visits: `/items/{id}/visits/time_window` → `Map<itemId, Map<YYYY-MM-DD, n>>`. Failures por item são engolidas.
-5. `rebuildMetrics` na janela: idempotente (deleteMany + createMany). Popula:
+1. Validate account is `CONNECTED` with tokens. Run `pruneOldData` (Order/DailyMetric/DailyItemMetric > 180d). Resolve janela visível via `defaultBackfillRange(now)` (`src/lib/sync-window.ts`) — primeiro dia do mês_atual−3 até ontem, em APP_TZ.
+2. Fetch orders:
+   - **Backfill**: `fetchOrdersBackfill` pagina `/orders/search?order.date_created.from=…&to=…` com `sort=date_desc`. Quando `paging.total > 1000`, faz **binary subdivide** em dias e recurse — janela final sempre fica em ≤ 1000 orders cabíveis. Base case patológico (1 dia + >1000): flagga `hitOrdersCap`.
+   - **Incremental**: `fetchOrdersIncremental` pagina `/orders/search?order.date_last_updated.from=<sinceUpdatedAt-1h>` — só orders alteradas/novas desde o último sync (overlap de 1h pra cobrir flight). Cap=1000; se estourar, flagga `hitOrdersCap` (raro; user faz backfill manual via `?mode=backfill`).
+3. `upsertOrders` upserta orders e devolve `touchedDays: Set<string>` — dayKeys do paidAt antigo (do DB) + paidAt novo. Cobre paidAt shift entre status (ex.: paid → cancelled em outro dia).
+4. Calcular union de items que venderam na janela visível (DB) + items ativos hoje (`fetchActiveItemIds`). Multiget `/items?ids=…&attributes=id,title,thumbnail,permalink,status` (até 20/req) → upsert em `MlItem`. Items sem retorno usam título do `OrderItem` como fallback.
+5. Per-item visits: `/items/{id}/visits/time_window?last=N&unit=day` paralelizado com `p-limit(5)` — `time_window` retorna N dias em 1 call por item, então cobrir a janela toda (~120 dias) não custa mais que cobrir 30. Failures por item são engolidas.
+6. Rebuild metrics:
+   - **Backfill**: `rebuildMetrics` na janela inteira, idempotente (deleteMany + createMany). Pré-popula com zero pros dias sem vendas (chart precisa de continuidade).
+   - **Incremental**: `rebuildMetricsPartial(touchedDays)` faz delete+create **só nos dayKeys do set**, preservando métricas dos dias não tocados. Evita o pattern "synced com zero" que antes fossilizava dias antigos.
+7. Ambos populam:
    - `DailyMetric` (account-level): grossSales = sum(`Order.totalAmount`), com frete, igual painel ML; visits agregadas cross-itens.
    - `DailyItemMetric` (per-item): grossSales = sum(`unitPrice × quantity`), sem frete; só items que venderam recebem linha.
-6. Update `account.lastSyncAt`. On any throw, save the message to `account.lastSyncError` and rethrow.
+8. Update `account.lastSyncAt`. On any throw, save the message to `account.lastSyncError` and rethrow.
+
+`SyncResult` ganhou campo `mode` (`"backfill"` | `"incremental"`) pro caller saber o que rodou.
 
 **Discrepância intencional grossSales**: cards usam `Order.totalAmount` (com frete), tabela "Desempenho dos seus anúncios" usa `unitPrice × quantity` (sem frete — não dá pra splitar frete entre items do mesmo pedido). Soma da coluna pode ficar levemente abaixo do card.
 
 **SKU-level `DailyMetric`**: ainda não — search SKU em `/analise` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
 
-**Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) all currently-active items of the seller (`/users/{user_id}/items/search?status=active`, paginated 100 at a time via `fetchActiveItemIds`). This matches the panel's "Visitas" totals within ±2% (small drift comes from ML's own day-bucket timezone). Trade-off: ~3–4× more visit calls per sync; acceptable since sync is manual.
+**Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) all currently-active items of the seller (`/users/{user_id}/items/search?status=active`, paginated 100 at a time via `fetchActiveItemIds`). This matches the panel's "Visitas" totals within ±2% (small drift comes from ML's own day-bucket timezone). Concurrency 5 via `p-limit` (`VISITS_CONCURRENCY` em `mercadolivre.ts`).
 
 #### Sync trigger
 
-`POST /api/integrations/mercadolivre/sync` body `{ accountId, fromDate?, toDate? }`. Defaults to the last 30 days. Has an in-memory `Map<accountId, Promise>` lock so duplicate clicks are deduplicated within the same Node process (good enough for V1; for multi-instance, move to a DB-backed lock). Returns `{ ordersSynced, uniqueItems, daysAggregated, fromDate, toDate, deduped? }`.
+`POST /api/integrations/mercadolivre/sync` body `{ accountId, mode? }`. Sem `mode`, resolve adaptativamente: `incremental` se a conta tem `lastSyncAt`, `backfill` se for a primeira sincronização. Override explícito: `mode: "backfill"` força reprocesso total da janela rolling de 4 meses (lento mas corrige drift). Has an in-memory `Map<accountId, Promise>` lock so duplicate clicks are deduplicated within the same Node process. Returns `{ ordersSynced, uniqueItems, daysAggregated, fromDate, toDate, mode, hitOrdersCap, deduped? }`.
 
 The `<SyncButton/>` on `/integracoes` calls this endpoint, toasts the result, and `router.refresh()` so `lastSyncAt` updates immediately.
+
+#### Cron diário (`src/lib/sync/scheduler.ts` + `src/instrumentation.ts`)
+
+`node-cron` registra `0 6 * * *` (06:00 BRT) no boot do servidor Next via `instrumentation.register`. `runAllSyncs` itera `IntegrationAccount` `CONNECTED MERCADO_LIVRE` **sequencialmente** (evita estouro cross-account de rate limit do app ML) e escolhe `mode` adaptativo via `lastSyncAt`. Erros são logados (`console.error`), loop não interrompe. Flag módulo-level `started` evita duplo registro em hot-reload do dev.
+
+Limitação: se o servidor estiver desligado às 06:00 BRT, perde o slot do dia. Migração pra Vercel Cron / Inngest fica V2 quando subir em prod serverless. Teste: trocar `DAILY_CRON` em `scheduler.ts` pra `"*/2 * * * *"`, rodar `npm run dev` por 5 min, ver 2 execuções no log.
 
 ### Environment
 

@@ -1,10 +1,9 @@
 import "dotenv/config";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { shiftDaysKey, startOfLocalDayFromKey, endOfLocalDayFromKey, toDateKey } from "../src/lib/tz";
 
-// Uso: npx tsx scripts/force-sync.ts [accountId] [fromKey] [toKey]
-// Defaults: primeira conta CONNECTED, 30d terminando ontem.
+// Uso: npx tsx scripts/force-sync.ts [accountId] [mode=backfill|incremental]
+// Defaults: primeira conta CONNECTED, mode=backfill.
 //
 // Bypassa o dev server (Turbopack pode segurar bundle stale do Prisma client).
 // Importa direto a fn syncAccount, que carrega o client gerado mais recente.
@@ -14,33 +13,32 @@ async function main() {
   const adapter = new PrismaBetterSqlite3({ url });
   const prisma = new PrismaClient({ adapter });
 
-  const [accountIdArg, fromKeyArg, toKeyArg] = process.argv.slice(2);
+  const [accountIdArg, modeArg] = process.argv.slice(2);
+  const mode = modeArg === "incremental" ? "incremental" : "backfill";
 
   const account = await prisma.integrationAccount.findFirst({
     where: accountIdArg ? { id: accountIdArg } : { status: "CONNECTED", provider: "MERCADO_LIVRE" },
-    select: { id: true, label: true },
+    select: { id: true, label: true, lastSyncAt: true },
   });
   if (!account) {
     console.error("Conta não encontrada.");
     process.exit(1);
   }
 
-  const todayKey = toDateKey(new Date());
-  const fromKey = fromKeyArg ?? shiftDaysKey(todayKey, -30);
-  const toKey = toKeyArg ?? shiftDaysKey(todayKey, -1);
-  const from = startOfLocalDayFromKey(fromKey);
-  const to = endOfLocalDayFromKey(toKey);
-
   console.log(`Account: ${account.label} (${account.id})`);
-  console.log(`Window:  ${fromKey} → ${toKey}`);
-  console.log("Disconnecting reader, importing syncAccount…");
+  console.log(`Mode:    ${mode}`);
+  if (mode === "incremental") {
+    console.log(`Since:   ${account.lastSyncAt?.toISOString() ?? "epoch (sem lastSyncAt)"}`);
+  }
   await prisma.$disconnect();
 
   // Import APÓS o disconnect, pra evitar duas conexões competindo.
   const { syncAccount } = await import("../src/lib/sync/mercadolivre");
 
   console.log("Running sync…");
-  const result = await syncAccount(account.id, { from, to });
+  const result = await syncAccount(account.id, mode === "backfill"
+    ? { mode: "backfill" }
+    : { mode: "incremental", sinceUpdatedAt: account.lastSyncAt ?? new Date(0) });
   console.log("Sync result:", JSON.stringify(result, null, 2));
 }
 
