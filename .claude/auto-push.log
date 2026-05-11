@@ -9,3 +9,11 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    5f6c944..cbb4127  HEAD -> main
 [2026-05-11T12:55:40Z] pushed cbb4127
+[main ea949f1] auto: 2026-05-11T14:40:33Z
+ 10 files changed, 689 insertions(+), 228 deletions(-)
+ create mode 100644 src/instrumentation.ts
+ create mode 100644 src/lib/sync-window.ts
+ create mode 100644 src/lib/sync/scheduler.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   cbb4127..ea949f1  HEAD -> main
+[2026-05-11T14:40:36Z] pushed ea949f1
