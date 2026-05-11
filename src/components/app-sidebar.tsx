@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/analise", label: "Análise de Anúncios", icon: BarChart3 },
+  { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/integracoes", label: "Integrações", icon: Plug },
 ] as const;
 

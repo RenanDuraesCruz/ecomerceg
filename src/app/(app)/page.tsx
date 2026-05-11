@@ -64,14 +64,13 @@ export default async function HomePage() {
           <Card>
             <CardHeader>
               <BarChart3 className="h-5 w-5 text-primary" />
-              <CardTitle className="mt-2 text-lg">Análise de Anúncios</CardTitle>
+              <CardTitle className="mt-2 text-lg">Dashboard</CardTitle>
               <CardDescription>
-                Vendas brutas, unidades, conversão e comparativo de período em
-                um só dashboard.
+                Análise de anúncios, campanhas e métricas em um só lugar.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" render={<Link href="/analise" />}>
+              <Button variant="outline" render={<Link href="/dashboard" />}>
                 Abrir dashboard
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>

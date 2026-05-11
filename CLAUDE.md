@@ -60,7 +60,7 @@ Continuação direta da sessão 2026-05-08. Três entregas:
 - **Vercel Cron / Inngest / BullMQ** — V2 quando sair de Windows local.
 - **Encriptação at-rest** dos tokens ML.
 - **Bulk visits endpoint ML** — se `/items_visits?ids=` existir, dá pra reduzir N calls/sync pra 1.
-- **Multi-select** no filtro de loja em `/analise`.
+- **Multi-select** no filtro de loja em `/dashboard/anuncios`.
 - **Layout/cores** do dashboard.
 - **Conexões Shopee + Tiny ERP**.
 
@@ -134,7 +134,7 @@ Arquivos: `src/app/api/metrics/items/route.ts`, `src/app/api/metrics/route.ts`, 
 
 1. `npm run site` — sobe dev (porta 3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. Logs prefixados; `Ctrl+C` derruba os dois.
 2. Login `demo@ecomerceg.app` / `demo1234` em <https://tacky-entity-zombie.ngrok-free.dev/login>.
-3. Conta ML `Bruen` já conectada e com dados — pode ir direto pra `/analise` ou clicar Sincronizar pra refresh.
+3. Conta ML `Bruen` já conectada e com dados — pode ir direto pra `/dashboard/anuncios` (hub: `/dashboard`) ou clicar Sincronizar pra refresh.
 4. Debug DB: `npx tsx scripts/inspect-counts.ts`, `inspect-period.ts <fromKey> <toKey>`, `inspect-orders.ts`, `inspect-days.ts`.
 5. Sync via CLI (bypass do dev server pra evitar Turbopack stale): `npx tsx scripts/force-sync.ts [accountId] [backfill|incremental]`.
 
@@ -147,7 +147,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Recharts ·
 The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell + Toaster):
 
 - `src/app/(auth)/…` — `/login`, `/signup`. Centered card layout, no sidebar, no session required.
-- `src/app/(app)/…` — `/`, `/analise`, `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
+- `src/app/(app)/…` — `/`, `/dashboard` (hub), `/dashboard/anuncios` (análise de vendas), `/dashboard/campanhas` (stub "em breve"), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
 
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
@@ -175,7 +175,8 @@ Schema overview:
 
 The dashboard `/api/metrics` route reads `DailyMetric` and aggregates across all of the user's accounts (or one specific `accountId`). It does **not** touch `Order`/`OrderItem` directly — those are the source of truth, `DailyMetric` is the read model. Whatever sync job we add for Mercado Livre must populate `DailyMetric` after upserting orders.
 
-### Dashboard (`/analise`)
+### Dashboard (`/dashboard` hub + `/dashboard/anuncios`)
+`/dashboard/page.tsx` é um hub-card que aponta pra `/dashboard/anuncios` (análise de vendas atual) e `/dashboard/campanhas` (stub). Sidebar destaca "Dashboard" via `pathname.startsWith("/dashboard")`. A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
 - `dashboard.tsx` is the client-side state owner: period preset + custom range + compare option + SKU + selected metric keys (max 2). Debounces SKU input by 300ms, then refetches `/api/metrics`.
 - Period math (presets, custom range, "previous period"/"year ago" comparisons) lives in `src/lib/period.ts`. The API receives plain `from`/`to`/`compareFrom`/`compareTo` ISO date strings — no business logic in the route.
 - Metric definitions (label, unit format, chart color) are centralized in `src/lib/metrics.ts`. Adding a new metric = adding to `METRIC_KEYS`/`METRICS` + extending `DailyMetric`/aggregation if it's a fresh data point.
@@ -237,7 +238,7 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 
 **Drift residual vs painel ML (~4% em cancelados)**: o painel mostra um valor menor de "canceladas/devolvidas" do que somar `Order.totalAmount` dos status=cancelled. Validamos várias hipóteses (refund amount, exclusão por cancel_detail.group=fraud, exclusão por tag) — nenhuma bate exato. ML aplica filtros internos não documentados (provavelmente exclusão de mediations específicas + cálculo de refund efetivo). Decisão: aceitar drift, documentar.
 
-**SKU-level `DailyMetric`**: ainda não — search SKU em `/analise` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
+**SKU-level `DailyMetric`**: ainda não — search SKU em `/dashboard/anuncios` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
 
 **Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) all currently-active items of the seller (`/users/{user_id}/items/search?status=active`, paginated 100 at a time via `fetchActiveItemIds`). This matches the panel's "Visitas" totals within ±2% (small drift comes from ML's own day-bucket timezone). Concurrency 5 via `p-limit` (`VISITS_CONCURRENCY` em `mercadolivre.ts`).
 
@@ -274,7 +275,7 @@ Every endpoint that touches user data **must** filter by `session.user.id` befor
 | Surface | Where it scopes |
 |---|---|
 | `/integracoes` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id } })` |
-| `/analise` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id, status: "CONNECTED" } })` |
+| `/dashboard/anuncios` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id, status: "CONNECTED" } })` |
 | `GET /api/metrics` | `accountFilter: { userId: opts.userId }` (`src/app/api/metrics/route.ts`) |
 | `POST /api/integrations/mercadolivre/connect` | creates with `userId: session.user.id` |
 | `GET  /api/integrations/mercadolivre/callback` | `findFirst({ where: { userId, oauthState } })` |
