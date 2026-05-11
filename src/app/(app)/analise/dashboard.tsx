@@ -193,7 +193,12 @@ export function AnaliseDashboard({ accounts }: { accounts: AccountOption[] }) {
         </CardContent>
       </Card>
 
-      <ItemsPerformance range={range} accountId={accountId} sku={debouncedSku} />
+      <ItemsPerformance
+        range={range}
+        accountId={accountId}
+        sku={debouncedSku}
+        compare={compare}
+      />
     </div>
   );
 }

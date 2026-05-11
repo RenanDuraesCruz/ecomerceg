@@ -13,6 +13,8 @@ const querySchema = z.object({
   to: z.string(),
   sku: z.string().optional(),
   accountId: z.string().optional(),
+  compareFrom: z.string().optional(),
+  compareTo: z.string().optional(),
 });
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,68 +39,38 @@ type ItemTotals = {
   visits: number;
 };
 
+type AccountMeta = { id: string; label: string; provider: string };
+
+type ItemRow = {
+  externalItemId: string;
+  accountId: string;
+  accountLabel: string;
+  provider: string;
+  title: string;
+  thumbnail: string | null;
+  permalink: string | null;
+  status: string | null;
+  grossSales: number;
+  ordersCount: number;
+  unitsSold: number;
+  visits: number;
+  cancelledSales: number;
+  cancelledOrdersCount: number;
+  skus: string[];
+};
+
 function emptyTotals(): ItemTotals {
   return { grossSales: 0, unitsSold: 0, ordersCount: 0, visits: 0 };
 }
 
-export async function GET(request: Request) {
-  const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const url = new URL(request.url);
-  const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
-  if (!parsed.success) {
-    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
-  }
-
-  let from: Date;
-  let to: Date;
-  try {
-    from = parseDateKey(parsed.data.from, "start");
-    to = parseDateKey(parsed.data.to, "end");
-  } catch {
-    return Response.json({ error: "Datas inválidas" }, { status: 400 });
-  }
-
-  const accountFilter: { userId: string; id?: string } = {
-    userId: session.user.id,
-  };
-  if (parsed.data.accountId) accountFilter.id = parsed.data.accountId;
-  const accounts = await prisma.integrationAccount.findMany({
-    where: accountFilter,
-    select: { id: true, label: true, provider: true },
-  });
-  if (accounts.length === 0) {
-    return Response.json({ items: [], totals: emptyTotals() });
-  }
-  const accountIds = accounts.map((a) => a.id);
-  const accountById = new Map(accounts.map((a) => [a.id, a]));
-
-  const sku = parsed.data.sku?.trim() || undefined;
-
-  // SKU é gravado em OrderItem, não em DailyItemMetric ou MlItem. Pra filtrar
-  // a lista, derivamos os externalItemIds que tiveram OrderItem com esse SKU
-  // dentro da janela.
-  let allowedItemIds: Set<string> | null = null;
-  if (sku) {
-    const items = await prisma.orderItem.findMany({
-      where: {
-        sku,
-        order: {
-          accountId: { in: accountIds },
-          paidAt: { gte: from, lte: to },
-        },
-      },
-      select: { externalItemId: true },
-      distinct: ["externalItemId"],
-    });
-    allowedItemIds = new Set(items.map((i) => i.externalItemId));
-    if (allowedItemIds.size === 0) {
-      return Response.json({ items: [], totals: emptyTotals() });
-    }
-  }
+async function aggregateItems(opts: {
+  accountIds: string[];
+  accountById: Map<string, AccountMeta>;
+  from: Date;
+  to: Date;
+  allowedItemIds: Set<string> | null;
+}): Promise<{ items: Omit<ItemRow, "skus">[]; totals: ItemTotals }> {
+  const { accountIds, accountById, from, to, allowedItemIds } = opts;
 
   const rows = await prisma.dailyItemMetric.findMany({
     where: {
@@ -146,7 +118,7 @@ export async function GET(request: Request) {
   }
 
   if (aggMap.size === 0) {
-    return Response.json({ items: [], totals: emptyTotals() });
+    return { items: [], totals: emptyTotals() };
   }
 
   const aggValues = Array.from(aggMap.values());
@@ -195,5 +167,148 @@ export async function GET(request: Request) {
     emptyTotals(),
   );
 
-  return Response.json({ items, totals });
+  return { items, totals };
+}
+
+export async function GET(request: Request) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  let from: Date;
+  let to: Date;
+  try {
+    from = parseDateKey(parsed.data.from, "start");
+    to = parseDateKey(parsed.data.to, "end");
+  } catch {
+    return Response.json({ error: "Datas inválidas" }, { status: 400 });
+  }
+
+  let compareFrom: Date | null = null;
+  let compareTo: Date | null = null;
+  if (parsed.data.compareFrom && parsed.data.compareTo) {
+    try {
+      compareFrom = parseDateKey(parsed.data.compareFrom, "start");
+      compareTo = parseDateKey(parsed.data.compareTo, "end");
+    } catch {
+      return Response.json({ error: "Datas inválidas" }, { status: 400 });
+    }
+  }
+
+  const accountFilter: { userId: string; id?: string } = {
+    userId: session.user.id,
+  };
+  if (parsed.data.accountId) accountFilter.id = parsed.data.accountId;
+  const accounts = await prisma.integrationAccount.findMany({
+    where: accountFilter,
+    select: { id: true, label: true, provider: true },
+  });
+  if (accounts.length === 0) {
+    return Response.json({
+      items: [],
+      totals: emptyTotals(),
+      compareItems: null,
+      compareTotals: null,
+    });
+  }
+  const accountIds = accounts.map((a) => a.id);
+  const accountById = new Map(accounts.map((a) => [a.id, a]));
+
+  const sku = parsed.data.sku?.trim() || undefined;
+
+  // SKU filtra a lista pelos externalItemIds que tiveram OrderItem com esse SKU
+  // na janela principal. Não filtra a janela de comparação separadamente —
+  // queremos o mesmo conjunto de items dos dois lados.
+  let allowedItemIds: Set<string> | null = null;
+  if (sku) {
+    const items = await prisma.orderItem.findMany({
+      where: {
+        sku,
+        order: {
+          accountId: { in: accountIds },
+          paidAt: { gte: from, lte: to },
+        },
+      },
+      select: { externalItemId: true },
+      distinct: ["externalItemId"],
+    });
+    allowedItemIds = new Set(items.map((i) => i.externalItemId));
+    if (allowedItemIds.size === 0) {
+      return Response.json({
+        items: [],
+        totals: emptyTotals(),
+        compareItems: null,
+        compareTotals: null,
+      });
+    }
+  }
+
+  const main = await aggregateItems({
+    accountIds,
+    accountById,
+    from,
+    to,
+    allowedItemIds,
+  });
+
+  const compare =
+    compareFrom && compareTo
+      ? await aggregateItems({
+          accountIds,
+          accountById,
+          from: compareFrom,
+          to: compareTo,
+          allowedItemIds,
+        })
+      : null;
+
+  // SKUs registrados em OrderItem para cada externalItemId da janela principal.
+  // Cruzar com sistemas internos — usuário pediu o SKU abaixo do título.
+  const externalItemIds = main.items.map((i) => i.externalItemId);
+  const skuRows =
+    externalItemIds.length === 0
+      ? []
+      : await prisma.orderItem.findMany({
+          where: {
+            sku: { not: null },
+            externalItemId: { in: externalItemIds },
+            order: {
+              accountId: { in: accountIds },
+              paidAt: { gte: from, lte: to },
+            },
+          },
+          select: {
+            externalItemId: true,
+            sku: true,
+            order: { select: { accountId: true } },
+          },
+          distinct: ["externalItemId", "sku"],
+        });
+  const skusByKey = new Map<string, string[]>();
+  for (const r of skuRows) {
+    if (!r.sku) continue;
+    const key = `${r.order.accountId}:${r.externalItemId}`;
+    const list = skusByKey.get(key) ?? [];
+    if (!list.includes(r.sku)) list.push(r.sku);
+    skusByKey.set(key, list);
+  }
+
+  const items: ItemRow[] = main.items.map((i) => ({
+    ...i,
+    skus: skusByKey.get(`${i.accountId}:${i.externalItemId}`) ?? [],
+  }));
+
+  return Response.json({
+    items,
+    totals: main.totals,
+    compareItems: compare?.items ?? null,
+    compareTotals: compare?.totals ?? null,
+  });
 }

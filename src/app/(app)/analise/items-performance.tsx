@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ExternalLink, Loader2, Minus } from "lucide-react";
 
 import {
   Card,
@@ -19,12 +19,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatMetric } from "@/lib/format";
+import { formatDelta, formatMetric, type DeltaDirection } from "@/lib/format";
 import {
   PROVIDER_LABELS,
   type IntegrationProvider,
 } from "@/lib/integrations";
 import { rangeToQuery, type DateRange } from "@/lib/period";
+import { cn } from "@/lib/utils";
 import { ALL_ACCOUNTS } from "./account-filter";
 
 type ItemRow = {
@@ -42,7 +43,10 @@ type ItemRow = {
   visits: number;
   cancelledSales: number;
   cancelledOrdersCount: number;
+  skus: string[];
 };
+
+type CompareRow = Omit<ItemRow, "skus">;
 
 type ItemsResponse = {
   items: ItemRow[];
@@ -52,6 +56,13 @@ type ItemsResponse = {
     ordersCount: number;
     visits: number;
   };
+  compareItems: CompareRow[] | null;
+  compareTotals: {
+    grossSales: number;
+    unitsSold: number;
+    ordersCount: number;
+    visits: number;
+  } | null;
 };
 
 function providerLabel(provider: string): string {
@@ -61,14 +72,40 @@ function providerLabel(provider: string): string {
   return provider;
 }
 
+function DeltaIcon({ direction }: { direction: DeltaDirection }) {
+  if (direction === "up") return <ArrowUpRight className="h-3 w-3 text-emerald-600" />;
+  if (direction === "down") return <ArrowDownRight className="h-3 w-3 text-rose-600" />;
+  return <Minus className="h-3 w-3 text-muted-foreground" />;
+}
+
+function DeltaBadge({ current, previous }: { current: number; previous: number }) {
+  const { label, direction } = formatDelta(current, previous);
+  return (
+    <div className="mt-0.5 flex items-center justify-end gap-0.5 text-[10px]">
+      <DeltaIcon direction={direction} />
+      <span
+        className={cn(
+          direction === "up" && "text-emerald-600",
+          direction === "down" && "text-rose-600",
+          direction === "flat" && "text-muted-foreground",
+        )}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
 export function ItemsPerformance({
   range,
   accountId,
   sku,
+  compare,
 }: {
   range: DateRange;
   accountId: string;
   sku: string;
+  compare: DateRange | null;
 }) {
   const [data, setData] = useState<ItemsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,8 +113,6 @@ export function ItemsPerformance({
 
   useEffect(() => {
     let cancelled = false;
-    // Defere o flip de loading pra evitar cascading-renders do
-    // react-hooks/set-state-in-effect; UX é idêntica.
     queueMicrotask(() => {
       if (cancelled) return;
       setLoading(true);
@@ -87,6 +122,11 @@ export function ItemsPerformance({
     const params = new URLSearchParams(rangeToQuery(range));
     if (sku) params.set("sku", sku);
     if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
+    if (compare) {
+      const cq = rangeToQuery(compare);
+      params.set("compareFrom", cq.from);
+      params.set("compareTo", cq.to);
+    }
 
     fetch(`/api/metrics/items?${params.toString()}`)
       .then(async (res) => {
@@ -109,10 +149,19 @@ export function ItemsPerformance({
     return () => {
       cancelled = true;
     };
-  }, [range, accountId, sku]);
+  }, [range, accountId, sku, compare]);
 
   const items = data?.items ?? [];
   const totalGross = data?.totals.grossSales ?? 0;
+
+  const compareMap = useMemo(() => {
+    const m = new Map<string, CompareRow>();
+    if (!data?.compareItems) return m;
+    for (const c of data.compareItems) {
+      m.set(`${c.accountId}:${c.externalItemId}`, c);
+    }
+    return m;
+  }, [data]);
 
   return (
     <Card>
@@ -163,6 +212,13 @@ export function ItemsPerformance({
                 const avgPrice = item.unitsSold > 0 ? item.grossSales / item.unitsSold : 0;
                 const conversion = item.visits > 0 ? item.ordersCount / item.visits : 0;
                 const share = totalGross > 0 ? item.grossSales / totalGross : 0;
+
+                const prev = compareMap.get(`${item.accountId}:${item.externalItemId}`);
+                const prevAvgPrice =
+                  prev && prev.unitsSold > 0 ? prev.grossSales / prev.unitsSold : 0;
+                const prevConversion =
+                  prev && prev.visits > 0 ? prev.ordersCount / prev.visits : 0;
+
                 return (
                   <TableRow key={`${item.accountId}:${item.externalItemId}`}>
                     <TableCell>
@@ -203,27 +259,38 @@ export function ItemsPerformance({
                       <div className="mt-0.5 text-[10px] text-muted-foreground">
                         {item.externalItemId}
                       </div>
+                      {item.skus.length > 0 && (
+                        <div className="mt-0.5 text-[10px] text-muted-foreground">
+                          SKU: {item.skus.join(", ")}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(item.grossSales, "currency")}
+                      {prev && <DeltaBadge current={item.grossSales} previous={prev.grossSales} />}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(item.ordersCount, "number")}
+                      {prev && <DeltaBadge current={item.ordersCount} previous={prev.ordersCount} />}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(avgPrice, "currency")}
+                      {prev && <DeltaBadge current={avgPrice} previous={prevAvgPrice} />}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(share, "percent")}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(item.unitsSold, "number")}
+                      {prev && <DeltaBadge current={item.unitsSold} previous={prev.unitsSold} />}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(item.visits, "number")}
+                      {prev && <DeltaBadge current={item.visits} previous={prev.visits} />}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMetric(conversion, "percent")}
+                      {prev && <DeltaBadge current={conversion} previous={prevConversion} />}
                     </TableCell>
                   </TableRow>
                 );
