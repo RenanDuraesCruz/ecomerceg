@@ -233,6 +233,10 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 
 **Discrepância intencional grossSales**: cards usam `Order.totalAmount` (com frete), tabela "Desempenho dos seus anúncios" usa `unitPrice × quantity` (sem frete — não dá pra splitar frete entre items do mesmo pedido). Soma da coluna pode ficar levemente abaixo do card.
 
+**`SALE_STATUSES = {paid, cancelled, partially_refunded}`** — `partially_refunded` é venda real (cliente recebeu, manteve, ML reembolsou parcial). Entra em `grossSales` mas NÃO em `cancelledSales` (cancelled bucket é gated por `status === "cancelled"` apenas). Sem essa inclusão, "Quantidade de Vendas" fica ~0,4% abaixo do painel ML (validado 11/05/2026: 7.733 vs 7.727, diff 0,08%).
+
+**Drift residual vs painel ML (~4% em cancelados)**: o painel mostra um valor menor de "canceladas/devolvidas" do que somar `Order.totalAmount` dos status=cancelled. Validamos várias hipóteses (refund amount, exclusão por cancel_detail.group=fraud, exclusão por tag) — nenhuma bate exato. ML aplica filtros internos não documentados (provavelmente exclusão de mediations específicas + cálculo de refund efetivo). Decisão: aceitar drift, documentar.
+
 **SKU-level `DailyMetric`**: ainda não — search SKU em `/analise` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
 
 **Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) all currently-active items of the seller (`/users/{user_id}/items/search?status=active`, paginated 100 at a time via `fetchActiveItemIds`). This matches the panel's "Visitas" totals within ±2% (small drift comes from ML's own day-bucket timezone). Concurrency 5 via `p-limit` (`VISITS_CONCURRENCY` em `mercadolivre.ts`).
