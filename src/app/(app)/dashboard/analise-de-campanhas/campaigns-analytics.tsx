@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 
 import {
   Card,
@@ -10,7 +10,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DateRangePopover } from "@/components/date-range-popover";
 import { MultiSelectFilter } from "@/components/multi-select-filter";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_BADGE,
@@ -19,6 +27,14 @@ import {
   isCampaignStatus,
 } from "@/lib/campaigns";
 import { formatMetric } from "@/lib/format";
+import {
+  PERIOD_LABELS,
+  PERIOD_PRESETS,
+  rangeFromPreset,
+  rangeToQuery,
+  type DateRange,
+  type PeriodPreset,
+} from "@/lib/period";
 import { cn } from "@/lib/utils";
 
 type Kpis = {
@@ -32,7 +48,7 @@ type Kpis = {
   topSku: { sku: string; title: string; revenue: number } | null;
 };
 
-type CampaignAnalytics = {
+type CampaignRow = {
   id: string;
   name: string;
   productFamily: string | null;
@@ -41,7 +57,6 @@ type CampaignAnalytics = {
   endDate: string | null;
   itemsCount: number;
   sellers: { id: string; name: string; active: boolean }[];
-  kpis: Kpis;
 };
 
 type SellerOption = { id: string; name: string };
@@ -49,6 +64,20 @@ type SellerOption = { id: string; name: string };
 function formatDateBr(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y.slice(2)}`;
+}
+
+const initialCustom: DateRange = (() => {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return { from: yesterday, to: yesterday };
+})();
+
+function FilterLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      {children}
+    </span>
+  );
 }
 
 function MarginCompare({
@@ -61,7 +90,7 @@ function MarginCompare({
   const realizedLabel = realized != null ? formatMetric(realized, "percent") : "—";
   const plannedLabel = planned != null ? formatMetric(planned, "percent") : "—";
   let trendIcon: React.ReactNode = null;
-  let trendClass = "text-muted-foreground";
+  let trendClass = "";
   if (realized != null && planned != null) {
     if (realized > planned + 0.005) {
       trendIcon = <TrendingUp className="h-3.5 w-3.5" />;
@@ -105,10 +134,20 @@ function KpiBlock({
   );
 }
 
-function CampaignAnalyticsCard({ c }: { c: CampaignAnalytics }) {
+function CampaignAnalyticsCard({ c, k }: { c: CampaignRow; k: Kpis | null }) {
   const status = isCampaignStatus(c.status) ? c.status : "em_aberto";
+  const kpis = k ?? {
+    revenue: 0,
+    units: 0,
+    ordersCount: 0,
+    visits: 0,
+    conversion: null,
+    realizedMargin: null,
+    plannedMargin: null,
+    topSku: null,
+  };
   const conversionLabel =
-    c.kpis.conversion != null ? formatMetric(c.kpis.conversion, "percent") : "—";
+    kpis.conversion != null ? formatMetric(kpis.conversion, "percent") : "—";
 
   return (
     <Card>
@@ -158,13 +197,13 @@ function CampaignAnalyticsCard({ c }: { c: CampaignAnalytics }) {
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-5">
           <KpiBlock
             label="Vendas realizadas"
-            value={formatMetric(c.kpis.revenue, "currency")}
-            hint={`${formatMetric(c.kpis.units, "number")} unidades`}
+            value={formatMetric(kpis.revenue, "currency")}
+            hint={`${formatMetric(kpis.units, "number")} unidades`}
           />
           <KpiBlock
             label="Pedidos"
-            value={formatMetric(c.kpis.ordersCount, "number")}
-            hint={`${formatMetric(c.kpis.visits, "number")} visitas`}
+            value={formatMetric(kpis.ordersCount, "number")}
+            hint={`${formatMetric(kpis.visits, "number")} visitas`}
           />
           <KpiBlock
             label="Conversão"
@@ -172,18 +211,18 @@ function CampaignAnalyticsCard({ c }: { c: CampaignAnalytics }) {
             hint="pedidos / visitas"
           />
           <MarginCompare
-            realized={c.kpis.realizedMargin}
-            planned={c.kpis.plannedMargin}
+            realized={kpis.realizedMargin}
+            planned={kpis.plannedMargin}
           />
           <div className="col-span-2 space-y-0.5 md:col-span-1">
             <div className="text-xs text-muted-foreground">Top SKU</div>
-            {c.kpis.topSku ? (
+            {kpis.topSku ? (
               <>
-                <div className="truncate text-sm font-semibold" title={c.kpis.topSku.title}>
-                  {c.kpis.topSku.sku}
+                <div className="truncate text-sm font-semibold" title={kpis.topSku.title}>
+                  {kpis.topSku.sku}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {formatMetric(c.kpis.topSku.revenue, "currency")}
+                  {formatMetric(kpis.topSku.revenue, "currency")}
                 </div>
               </>
             ) : (
@@ -200,11 +239,50 @@ export function CampaignsAnalytics({
   initial,
   sellers,
 }: {
-  initial: CampaignAnalytics[];
+  initial: CampaignRow[];
   sellers: SellerOption[];
 }) {
+  const [period, setPeriod] = useState<{
+    preset: PeriodPreset;
+    custom: DateRange;
+  }>({ preset: "30d", custom: initialCustom });
   const [statusFilter, setStatusFilter] = useState<Set<CampaignStatus>>(new Set());
   const [sellerFilter, setSellerFilter] = useState<Set<string>>(new Set());
+  const [kpisMap, setKpisMap] = useState<Record<string, Kpis>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const range = useMemo(
+    () => rangeFromPreset(period.preset, period.custom),
+    [period],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const params = new URLSearchParams(rangeToQuery(range));
+    fetch(`/api/campaigns/analytics?${params.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Erro ao carregar análise");
+        return (await res.json()) as { kpis: Record<string, Kpis> };
+      })
+      .then((json) => {
+        if (cancelled) return;
+        setKpisMap(json.kpis);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Erro inesperado");
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
 
   const filtered = useMemo(() => {
     return initial.filter((c) => {
@@ -235,9 +313,40 @@ export function CampaignsAnalytics({
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Status
-            </span>
+            <FilterLabel>Período</FilterLabel>
+            <Select
+              value={period.preset}
+              onValueChange={(v) =>
+                setPeriod({ ...period, preset: v as PeriodPreset })
+              }
+            >
+              <SelectTrigger className="w-[160px]">
+                <SelectValue>
+                  {(v) => PERIOD_LABELS[v as PeriodPreset] ?? "Selecione"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {PERIOD_PRESETS.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {PERIOD_LABELS[p]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {period.preset === "custom" && (
+            <div className="flex flex-col gap-1.5">
+              <FilterLabel>Datas</FilterLabel>
+              <DateRangePopover
+                value={period.custom}
+                onChange={(custom) => setPeriod({ ...period, custom })}
+              />
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            <FilterLabel>Status</FilterLabel>
             <div className="flex flex-wrap gap-2">
               {CAMPAIGN_STATUSES.map((s) => {
                 const active = statusFilter.has(s);
@@ -259,10 +368,9 @@ export function CampaignsAnalytics({
               })}
             </div>
           </div>
+
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Vendedor
-            </span>
+            <FilterLabel>Vendedor</FilterLabel>
             <MultiSelectFilter
               options={sellers}
               selected={sellerFilter}
@@ -272,23 +380,38 @@ export function CampaignsAnalytics({
               emptyMessage="Nenhum vendedor cadastrado"
             />
           </div>
-          <div className="ml-auto text-xs text-muted-foreground">
-            {filtered.length} de {initial.length}{" "}
-            {initial.length === 1 ? "campanha" : "campanhas"}
+
+          <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+            {loading && (
+              <span className="flex items-center gap-1.5">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                atualizando…
+              </span>
+            )}
+            <span>
+              {filtered.length} de {initial.length}{" "}
+              {initial.length === 1 ? "campanha" : "campanhas"}
+            </span>
           </div>
         </CardContent>
       </Card>
 
+      {error && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
           {initial.length === 0
-            ? "Nenhuma campanha cadastrada. Cadastre em /cadastros/campanhas."
+            ? "Nenhuma campanha cadastrada."
             : "Nenhuma campanha bate com os filtros."}
         </div>
       ) : (
         <div className="space-y-4">
           {filtered.map((c) => (
-            <CampaignAnalyticsCard key={c.id} c={c} />
+            <CampaignAnalyticsCard key={c.id} c={c} k={kpisMap[c.id] ?? null} />
           ))}
         </div>
       )}

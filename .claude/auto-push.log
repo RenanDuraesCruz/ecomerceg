@@ -453,3 +453,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    7ac184f..b5e5d5b  HEAD -> main
 [2026-05-12T20:05:03Z] pushed b5e5d5b
+[main 2667f00] auto: 2026-05-12T20:10:39Z
+ 3 files changed, 508 insertions(+), 23 deletions(-)
+ create mode 100644 src/app/(app)/dashboard/analise-de-campanhas/campaigns-analytics.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   b5e5d5b..2667f00  HEAD -> main
+[2026-05-12T20:10:42Z] pushed 2667f00
