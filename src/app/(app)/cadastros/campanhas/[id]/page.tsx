@@ -40,9 +40,13 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
     <>
       <AppTopbar
         title={campaign.name}
-        subtitle={campaign.productFamily ?? "Detalhes da campanha"}
+        subtitle={campaign.productFamily ?? undefined}
         user={{ name: user.name, email: user.email }}
         backHref="/cadastros/campanhas"
+        parents={[
+          { label: "Cadastros", href: "/cadastros" },
+          { label: "Campanhas", href: "/cadastros/campanhas" },
+        ]}
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignDetail

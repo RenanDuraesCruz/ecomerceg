@@ -345,3 +345,14 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    5384e5f..41de800  HEAD -> main
 [2026-05-12T18:36:30Z] pushed 41de800
+[main 4abdc6a] auto: 2026-05-12T18:41:28Z
+ 9 files changed, 6 insertions(+), 2 deletions(-)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/dashboard.tsx (100%)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/items-performance.tsx (100%)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/metric-card.tsx (100%)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/metric-chart.tsx (100%)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/page.tsx (100%)
+ rename src/app/(app)/dashboard/{anuncios => analise-geral-de-anuncios}/period-picker.tsx (100%)
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   41de800..4abdc6a  HEAD -> main
+[2026-05-12T18:41:31Z] pushed 4abdc6a

@@ -33,6 +33,7 @@ export default async function AnalisePage() {
         title="Análise Geral de Anúncios"
         user={{ name: user.name, email: user.email }}
         backHref="/dashboard"
+        parents={[{ label: "Dashboard", href: "/dashboard" }]}
       />
       <main className="flex-1 space-y-6 p-6">
         <AnaliseDashboard
