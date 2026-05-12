@@ -441,3 +441,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    7aaaf05..be53f60  HEAD -> main
 [2026-05-12T19:45:33Z] pushed be53f60
+[main 7ac184f] auto: 2026-05-12T19:58:50Z
+ 9 files changed, 262 insertions(+), 12 deletions(-)
+ create mode 100644 prisma/migrations/20260512195156_add_campaign_status_log/migration.sql
+ create mode 100644 scripts/backfill-campaign-status-logs.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   be53f60..7ac184f  HEAD -> main
+[2026-05-12T19:58:54Z] pushed 7ac184f

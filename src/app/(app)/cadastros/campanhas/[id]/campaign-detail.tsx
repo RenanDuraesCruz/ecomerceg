@@ -159,9 +159,6 @@ export function CampaignDetail({
             <History className="h-5 w-5 text-primary" />
             <CardTitle className="text-base">Histórico de status</CardTitle>
           </div>
-          <CardDescription className="text-xs">
-            Quanto tempo a campanha ficou em cada etapa.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <StatusLogTimeline logs={statusLogs} />

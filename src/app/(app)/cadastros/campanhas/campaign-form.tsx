@@ -393,12 +393,7 @@ export function CampaignForm({
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Anúncios planejados</CardTitle>
-              <CardDescription className="text-xs">
-                SKU + título + preços. Margem é calculada na hora.
-              </CardDescription>
-            </div>
+            <CardTitle className="text-base">Anúncios planejados</CardTitle>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
                 Colar SKUs
