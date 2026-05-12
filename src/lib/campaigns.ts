@@ -1,9 +1,15 @@
-export const CAMPAIGN_STATUSES = ["em_aberto", "em_andamento", "finalizada"] as const;
+export const CAMPAIGN_STATUSES = [
+  "em_aberto",
+  "em_andamento",
+  "revisao",
+  "finalizada",
+] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
 export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
   em_aberto: "Em aberto",
   em_andamento: "Em andamento",
+  revisao: "Revisão",
   finalizada: "Finalizada",
 };
 
@@ -12,6 +18,7 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
 export const CAMPAIGN_STATUS_BADGE: Record<CampaignStatus, string> = {
   em_aberto: "bg-amber-100 text-amber-900 border-amber-200",
   em_andamento: "bg-emerald-100 text-emerald-900 border-emerald-200",
+  revisao: "bg-sky-100 text-sky-900 border-sky-200",
   finalizada: "bg-slate-100 text-slate-700 border-slate-200",
 };
 

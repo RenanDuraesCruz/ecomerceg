@@ -232,7 +232,10 @@ model Campaign {
   userId          String
   name            String
   productFamily   String?  // ex.: "Acabamento C40" — livre
-  status          String   @default("em_aberto") // em_aberto | em_andamento | finalizada (ver src/lib/campaigns.ts)
+  status          String   @default("em_aberto") // em_aberto | em_andamento | revisao | finalizada (ver src/lib/campaigns.ts)
+  // Atualizado toda vez que `status` muda. Usado pra mostrar "há X dias neste
+  // status" no Kanban — `updatedAt` muda em qualquer edit, não serve.
+  statusChangedAt DateTime @default(now())
   startDate       DateTime
   // endDate é opcional — campanhas em aberto ou em andamento podem não ter
   // data de encerramento definida ainda. Quando status vira "finalizada", a

@@ -63,6 +63,7 @@ export async function GET(request: Request) {
       status: c.status,
       startDate: c.startDate.toISOString().slice(0, 10),
       endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
+      statusChangedAt: c.statusChangedAt.toISOString(),
       lastAnalyzedAt: c.lastAnalyzedAt?.toISOString() ?? null,
       notes: c.notes,
       itemsCount: c._count.items,

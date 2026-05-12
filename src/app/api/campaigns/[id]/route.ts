@@ -86,7 +86,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   const { id } = await ctx.params;
   const existing = await prisma.campaign.findUnique({
     where: { id },
-    select: { id: true, userId: true, startDate: true, endDate: true },
+    select: { id: true, userId: true, startDate: true, endDate: true, status: true },
   });
   if (!existing || existing.userId !== session.user.id) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
@@ -138,7 +138,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   if (parsed.data.name !== undefined) data.name = parsed.data.name.trim();
   if (parsed.data.productFamily !== undefined)
     data.productFamily = parsed.data.productFamily?.trim() || null;
-  if (parsed.data.status !== undefined) data.status = parsed.data.status;
+  if (parsed.data.status !== undefined) {
+    data.status = parsed.data.status;
+    // Reset do "há X dias neste status" quando o status muda de verdade.
+    if (parsed.data.status !== existing.status) {
+      data.statusChangedAt = new Date();
+    }
+  }
   if (parsed.data.notes !== undefined) data.notes = parsed.data.notes?.trim() || null;
   if (parsed.data.lastAnalyzedAt !== undefined) {
     data.lastAnalyzedAt = parsed.data.lastAnalyzedAt ? new Date(parsed.data.lastAnalyzedAt) : null;

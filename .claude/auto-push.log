@@ -408,3 +408,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    7210fd1..4e40876  HEAD -> main
 [2026-05-12T19:16:35Z] pushed 4e40876
+[main 3f3aaa0] auto: 2026-05-12T19:23:20Z
+ 10 files changed, 189 insertions(+), 40 deletions(-)
+ create mode 100644 prisma/migrations/20260512191829_make_campaign_end_date_optional/migration.sql
+ create mode 100644 src/components/single-date-popover.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   4e40876..3f3aaa0  HEAD -> main
+[2026-05-12T19:23:24Z] pushed 3f3aaa0
