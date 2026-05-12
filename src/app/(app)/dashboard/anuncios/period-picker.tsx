@@ -92,7 +92,14 @@ function DateRangePopover({
           }}
         />
         <div className="flex items-center justify-between gap-2 border-t border-border p-3">
-          <span className="text-xs text-muted-foreground">{label}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!pending.from && !pending.to}
+            onClick={() => setPending({ from: undefined, to: undefined })}
+          >
+            Limpar
+          </Button>
           <div className="flex gap-2">
             <Button
               variant="ghost"
