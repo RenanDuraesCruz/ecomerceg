@@ -52,10 +52,9 @@ function daysSince(iso: string): number {
   return Math.max(0, Math.floor((now - then) / 86_400_000));
 }
 
-function daysLabel(n: number): string {
-  if (n === 0) return "hoje";
-  if (n === 1) return "há 1 dia";
-  return `há ${n} dias`;
+function daysInStatusLabel(n: number, statusLabel: string): string {
+  const prefix = n === 0 ? "hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`;
+  return `${prefix} em "${statusLabel}"`;
 }
 
 function CampaignCard({ c }: { c: CampaignRow }) {
@@ -70,6 +69,9 @@ function CampaignCard({ c }: { c: CampaignRow }) {
   };
 
   const days = daysSince(c.statusChangedAt);
+  const statusLabel = isCampaignStatus(c.status)
+    ? CAMPAIGN_STATUS_LABELS[c.status]
+    : c.status;
 
   return (
     <div ref={setNodeRef} style={style} className="touch-none">
@@ -96,10 +98,14 @@ function CampaignCard({ c }: { c: CampaignRow }) {
             <div className="text-xs text-muted-foreground">{c.productFamily}</div>
           )}
         </CardHeader>
-        <CardContent className="space-y-2 pb-3 text-xs text-muted-foreground">
-          <div className="flex items-center justify-between">
-            <span>{daysLabel(days)}</span>
-            <span className="tabular-nums">{c.itemsCount} itens</span>
+        <CardContent className="space-y-2 pb-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-foreground">
+              {daysInStatusLabel(days, statusLabel)}
+            </span>
+            <span className="tabular-nums text-muted-foreground">
+              {c.itemsCount} itens
+            </span>
           </div>
           {c.sellers.length > 0 && (
             <div className="flex flex-wrap gap-1">
