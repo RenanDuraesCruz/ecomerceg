@@ -471,3 +471,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    d24a2f5..4717243  HEAD -> main
 [2026-05-12T20:19:53Z] pushed 4717243
+[main fb75875] auto: 2026-05-12T20:33:58Z
+ 4 files changed, 753 insertions(+), 141 deletions(-)
+ create mode 100644 src/app/api/campaigns/analytics/[id]/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   4717243..fb75875  HEAD -> main
+[2026-05-12T20:34:01Z] pushed fb75875
