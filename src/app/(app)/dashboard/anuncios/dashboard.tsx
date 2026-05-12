@@ -25,7 +25,6 @@ import {
   rangeToQuery,
   type DateRange,
 } from "@/lib/period";
-import { CAMPAIGN_STATUS_LABELS, isCampaignStatus } from "@/lib/campaigns";
 import {
   PROVIDER_LABELS,
   type IntegrationProvider,
@@ -121,13 +120,7 @@ export function AnaliseDashboard({
   );
 
   const campaignOptions = useMemo(
-    () =>
-      campaigns.map((c) => {
-        const statusLabel = isCampaignStatus(c.status)
-          ? CAMPAIGN_STATUS_LABELS[c.status]
-          : c.status;
-        return { id: c.id, name: `${c.name} · ${statusLabel}` };
-      }),
+    () => campaigns.map((c) => ({ id: c.id, name: c.name })),
     [campaigns],
   );
 

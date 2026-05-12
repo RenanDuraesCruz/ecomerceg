@@ -261,3 +261,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    8d8d77f..cf760aa  HEAD -> main
 [2026-05-12T17:35:08Z] pushed cf760aa
+[main b3b5c74] auto: 2026-05-12T17:44:51Z
+ 7 files changed, 267 insertions(+), 221 deletions(-)
+ delete mode 100644 src/app/(app)/dashboard/anuncios/account-filter.tsx
+ create mode 100644 src/components/multi-select-filter.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   cf760aa..b3b5c74  HEAD -> main
+[2026-05-12T17:44:54Z] pushed b3b5c74
