@@ -82,7 +82,7 @@ function DateRangePopover({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="range"
-          numberOfMonths={2}
+          numberOfMonths={1}
           defaultMonth={pending.from ?? value.from}
           selected={{ from: pending.from, to: pending.to }}
           onSelect={(range) => {
