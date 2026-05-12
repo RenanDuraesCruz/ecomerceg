@@ -20,7 +20,6 @@ export default async function CadastrosPage() {
     <>
       <AppTopbar
         title="Cadastros"
-        subtitle="Equipe e planejamento das campanhas"
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">
