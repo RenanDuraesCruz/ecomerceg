@@ -44,6 +44,7 @@ export default async function AnaliseDeCampanhasPage() {
             status: c.status,
             startDate: c.startDate.toISOString().slice(0, 10),
             endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
+            statusChangedAt: c.statusChangedAt.toISOString(),
             itemsCount: c.items.length,
             sellers: c.sellers.map((cs) => ({
               id: cs.seller.id,

@@ -465,3 +465,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    2667f00..d24a2f5  HEAD -> main
 [2026-05-12T20:17:36Z] pushed d24a2f5
+[main 4717243] auto: 2026-05-12T20:19:50Z
+ 2 files changed, 127 insertions(+)
+ create mode 100644 scripts/verify-campaigns-analytics.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   d24a2f5..4717243  HEAD -> main
+[2026-05-12T20:19:53Z] pushed 4717243
