@@ -16,7 +16,7 @@ export async function GET() {
       id: true,
       name: true,
       active: true,
-      _count: { select: { campaigns: true } },
+      _count: { select: { campaigns: true, responsibleFor: true } },
     },
   });
   return Response.json({ sellers });

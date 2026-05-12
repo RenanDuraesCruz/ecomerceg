@@ -16,7 +16,7 @@ export default async function VendedoresPage() {
       id: true,
       name: true,
       active: true,
-      _count: { select: { campaigns: true } },
+      _count: { select: { campaigns: true, responsibleFor: true } },
     },
   });
 
@@ -34,6 +34,7 @@ export default async function VendedoresPage() {
             id: s.id,
             name: s.name,
             campaignsCount: s._count.campaigns,
+            accountsCount: s._count.responsibleFor,
           }))}
         />
       </main>

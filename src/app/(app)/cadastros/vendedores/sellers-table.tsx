@@ -36,6 +36,13 @@ type Seller = {
   id: string;
   name: string;
   campaignsCount: number;
+  accountsCount: number;
+};
+
+type SellerApiRow = {
+  id: string;
+  name: string;
+  _count?: { campaigns?: number; responsibleFor?: number };
 };
 
 export function SellersTable({ initial }: { initial: Seller[] }) {
@@ -49,12 +56,13 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
   async function refresh() {
     const res = await fetch("/api/sellers");
     if (!res.ok) return;
-    const json = (await res.json()) as { sellers: Array<Seller & { _count?: { campaigns: number } }> };
+    const json = (await res.json()) as { sellers: SellerApiRow[] };
     setSellers(
       json.sellers.map((s) => ({
         id: s.id,
         name: s.name,
-        campaignsCount: (s as unknown as { _count?: { campaigns: number } })._count?.campaigns ?? 0,
+        campaignsCount: s._count?.campaigns ?? 0,
+        accountsCount: s._count?.responsibleFor ?? 0,
       })),
     );
   }
@@ -159,7 +167,8 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
-                <TableHead className="w-[140px] text-right">Campanhas</TableHead>
+                <TableHead className="w-[120px] text-right">Lojas</TableHead>
+                <TableHead className="w-[120px] text-right">Campanhas</TableHead>
                 <TableHead className="w-[140px] text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -167,6 +176,9 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
               {sellers.map((s) => (
                 <TableRow key={s.id}>
                   <TableCell className="font-medium">{s.name}</TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                    {s.accountsCount}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {s.campaignsCount}
                   </TableCell>
