@@ -30,7 +30,7 @@ export default async function AnalisePage() {
   return (
     <>
       <AppTopbar
-        title="Análise de Anúncios"
+        title="Análise Geral de Anúncios"
         subtitle="Filtre por período, loja, vendedor, campanha e SKU"
         user={{ name: user.name, email: user.email }}
       />
