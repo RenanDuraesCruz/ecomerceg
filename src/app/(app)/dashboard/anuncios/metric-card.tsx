@@ -63,7 +63,7 @@ export function MetricCard({
                   <button
                     type="button"
                     aria-label="Mais informações"
-                    className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+                    className="shrink-0 text-accent/70 transition-colors hover:text-accent"
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   />

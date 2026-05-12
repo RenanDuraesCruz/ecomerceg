@@ -33,7 +33,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
   },
   netSales: {
     key: "netSales",
-    label: "Vendas Líquidas",
+    label: "Valor de Vendas Líquidas",
     shortLabel: "Líquidas",
     format: "currency",
     hint: "É o valor das vendas pagas no período, já descontando pedidos cancelados, devolvidos ou parcialmente reembolsados.",
@@ -81,18 +81,18 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
   },
   cancelledOrdersCount: {
     key: "cancelledOrdersCount",
-    label: "Vendas Canceladas",
+    label: "Vendas Canceladas e Devolvidas",
     shortLabel: "Canceladas",
     format: "number",
-    hint: "É o número de pedidos cancelados no período (subconjunto de Vendas Brutas).",
+    hint: "É o número de pedidos cancelados ou devolvidos no período (subconjunto de Vendas Brutas).",
     color: "#dc2626",
   },
   cancelledSales: {
     key: "cancelledSales",
-    label: "Valor Cancelado",
+    label: "Valor de Vendas Canceladas ou Devolvidas",
     shortLabel: "R$ cancelado",
     format: "currency",
-    hint: "É o valor total dos pedidos cancelados no período (subconjunto de Vendas Brutas).",
+    hint: "É o valor total dos pedidos cancelados ou devolvidos no período (subconjunto de Vendas Brutas).",
     color: "#b91c1c",
   },
 };
