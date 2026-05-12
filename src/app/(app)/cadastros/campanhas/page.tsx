@@ -31,6 +31,7 @@ export default async function CampanhasPage() {
         title="Campanhas"
         subtitle="Planeje e acompanhe suas ações de venda"
         user={{ name: user.name, email: user.email }}
+        backHref="/cadastros"
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignsList

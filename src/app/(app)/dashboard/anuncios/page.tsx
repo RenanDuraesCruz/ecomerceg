@@ -33,6 +33,7 @@ export default async function AnalisePage() {
         title="Análise Geral de Anúncios"
         subtitle="Filtre por período, loja, vendedor, campanha e SKU"
         user={{ name: user.name, email: user.email }}
+        backHref="/dashboard"
       />
       <main className="flex-1 space-y-6 p-6">
         <AnaliseDashboard

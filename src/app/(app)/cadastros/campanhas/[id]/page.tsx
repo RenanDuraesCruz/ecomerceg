@@ -42,6 +42,7 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
         title={campaign.name}
         subtitle={campaign.productFamily ?? "Detalhes da campanha"}
         user={{ name: user.name, email: user.email }}
+        backHref="/cadastros/campanhas"
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignDetail

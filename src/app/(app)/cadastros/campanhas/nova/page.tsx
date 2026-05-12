@@ -21,6 +21,7 @@ export default async function NovaCampanhaPage() {
         title="Nova campanha"
         subtitle="Crie um bloco de planejamento comercial"
         user={{ name: user.name, email: user.email }}
+        backHref="/cadastros/campanhas"
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignForm sellers={sellers} mode="create" />

@@ -26,6 +26,7 @@ export default async function VendedoresPage() {
         title="Vendedores"
         subtitle="Gerencie a equipe que trabalha nas campanhas"
         user={{ name: user.name, email: user.email }}
+        backHref="/cadastros"
       />
       <main className="flex-1 space-y-6 p-6">
         <SellersTable
