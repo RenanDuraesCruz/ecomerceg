@@ -5,7 +5,6 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -52,17 +51,16 @@ export function MetricCard({
       style={selected ? { boxShadow: `0 0 0 2px ${meta.color}` } : undefined}
     >
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base font-semibold tracking-tight">
             {meta.label}
           </CardTitle>
           <span
-            className="h-2 w-2 rounded-full"
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: meta.color }}
             aria-hidden
           />
         </div>
-        <CardDescription className="text-xs">{meta.hint}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-semibold tracking-tight">

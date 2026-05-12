@@ -594,6 +594,9 @@ type AccountBucket = {
   cancelledSales: number;
   cancelledUnits: number;
   cancelledOrdersCount: number;
+  partiallyRefundedSales: number;
+  partiallyRefundedUnits: number;
+  partiallyRefundedOrdersCount: number;
 };
 
 type ItemBucket = AccountBucket;
@@ -607,6 +610,9 @@ function emptyAccountBucket(dayKey: string): AccountBucket {
     cancelledSales: 0,
     cancelledUnits: 0,
     cancelledOrdersCount: 0,
+    partiallyRefundedSales: 0,
+    partiallyRefundedUnits: 0,
+    partiallyRefundedOrdersCount: 0,
   };
 }
 
@@ -634,6 +640,7 @@ function applyOrdersToBuckets(
     if (!accountBucket) continue;
 
     const isCancelled = order.status === "cancelled";
+    const isPartiallyRefunded = order.status === "partially_refunded";
     const totalUnits = order.items.reduce((s, i) => s + i.quantity, 0);
     accountBucket.grossSales += order.totalAmount;
     accountBucket.ordersCount += 1;
@@ -642,6 +649,11 @@ function applyOrdersToBuckets(
       accountBucket.cancelledSales += order.totalAmount;
       accountBucket.cancelledOrdersCount += 1;
       accountBucket.cancelledUnits += totalUnits;
+    }
+    if (isPartiallyRefunded) {
+      accountBucket.partiallyRefundedSales += order.totalAmount;
+      accountBucket.partiallyRefundedOrdersCount += 1;
+      accountBucket.partiallyRefundedUnits += totalUnits;
     }
 
     const perItemAggInOrder = new Map<string, { units: number; sales: number }>();
@@ -672,6 +684,11 @@ function applyOrdersToBuckets(
         bucket.cancelledSales += agg.sales;
         bucket.cancelledUnits += agg.units;
         bucket.cancelledOrdersCount += 1;
+      }
+      if (isPartiallyRefunded) {
+        bucket.partiallyRefundedSales += agg.sales;
+        bucket.partiallyRefundedUnits += agg.units;
+        bucket.partiallyRefundedOrdersCount += 1;
       }
     }
   }
@@ -747,6 +764,9 @@ async function rebuildMetrics(args: {
       cancelledSales: bucket.cancelledSales,
       cancelledUnits: bucket.cancelledUnits,
       cancelledOrdersCount: bucket.cancelledOrdersCount,
+      partiallyRefundedSales: bucket.partiallyRefundedSales,
+      partiallyRefundedUnits: bucket.partiallyRefundedUnits,
+      partiallyRefundedOrdersCount: bucket.partiallyRefundedOrdersCount,
       visits: accountVisitsByDay.get(key) ?? 0,
     })),
   });
@@ -837,6 +857,9 @@ async function rebuildMetricsPartial(args: {
       cancelledSales: bucket.cancelledSales,
       cancelledUnits: bucket.cancelledUnits,
       cancelledOrdersCount: bucket.cancelledOrdersCount,
+      partiallyRefundedSales: bucket.partiallyRefundedSales,
+      partiallyRefundedUnits: bucket.partiallyRefundedUnits,
+      partiallyRefundedOrdersCount: bucket.partiallyRefundedOrdersCount,
       visits: accountVisitsByDay.get(key) ?? 0,
     })),
   });
@@ -890,6 +913,9 @@ function buildItemRows(
   cancelledSales: number;
   cancelledUnits: number;
   cancelledOrdersCount: number;
+  partiallyRefundedSales: number;
+  partiallyRefundedUnits: number;
+  partiallyRefundedOrdersCount: number;
 }> {
   const rows: Array<{
     accountId: string;
@@ -902,6 +928,9 @@ function buildItemRows(
     cancelledSales: number;
     cancelledUnits: number;
     cancelledOrdersCount: number;
+    partiallyRefundedSales: number;
+    partiallyRefundedUnits: number;
+    partiallyRefundedOrdersCount: number;
   }> = [];
   for (const [itemId, dayMap] of itemBuckets) {
     const itemVisits = visitsByItemAndDay.get(itemId);
@@ -917,6 +946,9 @@ function buildItemRows(
         cancelledSales: bucket.cancelledSales,
         cancelledUnits: bucket.cancelledUnits,
         cancelledOrdersCount: bucket.cancelledOrdersCount,
+        partiallyRefundedSales: bucket.partiallyRefundedSales,
+        partiallyRefundedUnits: bucket.partiallyRefundedUnits,
+        partiallyRefundedOrdersCount: bucket.partiallyRefundedOrdersCount,
       });
     }
   }

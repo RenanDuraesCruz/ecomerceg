@@ -51,6 +51,8 @@ function emptyPoint(date: string): DailyPoint {
     visits: 0,
     cancelledSales: 0,
     cancelledOrdersCount: 0,
+    partiallyRefundedSales: 0,
+    partiallyRefundedOrdersCount: 0,
   };
 }
 
@@ -114,6 +116,8 @@ async function loadSeries(opts: {
     point.visits += row.visits;
     point.cancelledSales += row.cancelledSales;
     point.cancelledOrdersCount += row.cancelledOrdersCount;
+    point.partiallyRefundedSales += row.partiallyRefundedSales;
+    point.partiallyRefundedOrdersCount += row.partiallyRefundedOrdersCount;
   }
 
   return Array.from(byDay.values());
@@ -175,6 +179,10 @@ async function loadSeriesBySkus(opts: {
     if (order.status === "cancelled") {
       point.cancelledSales += orderGross;
       point.cancelledOrdersCount += 1;
+    }
+    if (order.status === "partially_refunded") {
+      point.partiallyRefundedSales += orderGross;
+      point.partiallyRefundedOrdersCount += 1;
     }
   }
 

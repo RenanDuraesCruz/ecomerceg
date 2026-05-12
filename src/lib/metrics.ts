@@ -1,5 +1,6 @@
 export const METRIC_KEYS = [
   "grossSales",
+  "netSales",
   "unitsSold",
   "ordersCount",
   "avgPrice",
@@ -27,8 +28,16 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Vendas Brutas",
     shortLabel: "Vendas",
     format: "currency",
-    hint: "Soma de pedidos pagos + cancelados (mesma regra do painel ML).",
+    hint: "Soma de pedidos pagos + cancelados + parcialmente reembolsados (mesma regra do painel ML).",
     color: "#2563eb",
+  },
+  netSales: {
+    key: "netSales",
+    label: "Vendas Líquidas",
+    shortLabel: "Líquidas",
+    format: "currency",
+    hint: "Apenas pedidos pagos, sem reembolsos, devoluções ou cancelamentos.",
+    color: "#059669",
   },
   unitsSold: {
     key: "unitsSold",
@@ -96,6 +105,8 @@ export type DailyPoint = {
   visits: number;
   cancelledSales: number;
   cancelledOrdersCount: number;
+  partiallyRefundedSales: number;
+  partiallyRefundedOrdersCount: number;
 };
 
 export type MetricTotals = {
@@ -107,6 +118,7 @@ export type MetricTotals = {
   conversion: number;
   cancelledSales: number;
   cancelledOrdersCount: number;
+  netSales: number;
 };
 
 export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
@@ -119,6 +131,10 @@ export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
     (s, p) => s + p.cancelledOrdersCount,
     0,
   );
+  const partiallyRefundedSales = series.reduce(
+    (s, p) => s + p.partiallyRefundedSales,
+    0,
+  );
   return {
     grossSales,
     unitsSold,
@@ -128,6 +144,7 @@ export function totalsFromSeries(series: DailyPoint[]): MetricTotals {
     conversion: visits > 0 ? ordersCount / visits : 0,
     cancelledSales,
     cancelledOrdersCount,
+    netSales: grossSales - cancelledSales - partiallyRefundedSales,
   };
 }
 
@@ -136,5 +153,7 @@ export function pointWithDerived(point: DailyPoint) {
     ...point,
     avgPrice: point.unitsSold > 0 ? point.grossSales / point.unitsSold : 0,
     conversion: point.visits > 0 ? point.ordersCount / point.visits : 0,
+    netSales:
+      point.grossSales - point.cancelledSales - point.partiallyRefundedSales,
   };
 }

@@ -158,6 +158,11 @@ model DailyItemMetric {
   cancelledSales        Float    @default(0)
   cancelledUnits        Int      @default(0)
   cancelledOrdersCount  Int      @default(0)
+  // Subset de grossSales com status=partially_refunded. Pra computar
+  // "Vendas Líquidas" = grossSales − cancelledSales − partiallyRefundedSales.
+  partiallyRefundedSales        Float @default(0)
+  partiallyRefundedUnits        Int   @default(0)
+  partiallyRefundedOrdersCount  Int   @default(0)
 
   account IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   item    MlItem             @relation(fields: [accountId, externalItemId], references: [accountId, externalItemId], onDelete: Cascade)
@@ -184,6 +189,11 @@ model DailyMetric {
   cancelledSales        Float @default(0)
   cancelledUnits        Int   @default(0)
   cancelledOrdersCount  Int   @default(0)
+  // partially_refunded subset — venda real onde houve reembolso parcial.
+  // Vendas Líquidas (card) = grossSales − cancelledSales − partiallyRefundedSales.
+  partiallyRefundedSales        Float @default(0)
+  partiallyRefundedUnits        Int   @default(0)
+  partiallyRefundedOrdersCount  Int   @default(0)
   // averagePrice and conversion are derived (grossSales/unitsSold, ordersCount/visits)
   // and computed at query time, not stored.
 
