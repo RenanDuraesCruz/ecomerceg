@@ -209,7 +209,7 @@ export function CampaignsList({
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
-                  <TableHead>Família</TableHead>
+                  <TableHead>Categoria</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Período</TableHead>
                   <TableHead>Vendedores</TableHead>

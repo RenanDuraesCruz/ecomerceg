@@ -269,7 +269,7 @@ export function CampaignForm({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="family">Família do produto</Label>
+            <Label htmlFor="family">Categoria do produto</Label>
             <Input
               id="family"
               value={productFamily}
