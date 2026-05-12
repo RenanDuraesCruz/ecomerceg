@@ -234,7 +234,10 @@ model Campaign {
   productFamily   String?  // ex.: "Acabamento C40" — livre
   status          String   @default("em_aberto") // em_aberto | em_andamento | finalizada (ver src/lib/campaigns.ts)
   startDate       DateTime
-  endDate         DateTime
+  // endDate é opcional — campanhas em aberto ou em andamento podem não ter
+  // data de encerramento definida ainda. Quando status vira "finalizada", a
+  // UI preenche automaticamente com a data atual (editável).
+  endDate         DateTime?
   lastAnalyzedAt  DateTime?
   notes           String?
   createdAt       DateTime @default(now())

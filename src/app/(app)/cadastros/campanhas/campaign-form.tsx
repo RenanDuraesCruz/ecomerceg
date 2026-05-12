@@ -46,7 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { DateRangePopover } from "@/components/date-range-popover";
+import { SingleDatePopover } from "@/components/single-date-popover";
 import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_LABELS,
@@ -93,7 +93,7 @@ export type CampaignFormInitial = {
   productFamily: string | null;
   status: CampaignStatus;
   startDate: string;
-  endDate: string;
+  endDate: string | null;
   notes: string | null;
   sellerIds: string[];
   items: Array<{
@@ -125,8 +125,20 @@ export function CampaignForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [productFamily, setProductFamily] = useState(initial?.productFamily ?? "");
   const [status, setStatus] = useState<CampaignStatus>(initial?.status ?? "em_aberto");
-  const [startDate, setStartDate] = useState(initial?.startDate ?? "");
-  const [endDate, setEndDate] = useState(initial?.endDate ?? "");
+  // Default startDate = hoje (em modo create); edit preserva o valor do servidor.
+  const [startDate, setStartDate] = useState(
+    initial?.startDate ?? (mode === "create" ? toDateKey(new Date()) : ""),
+  );
+  const [endDate, setEndDate] = useState<string>(initial?.endDate ?? "");
+
+  // Quando o status vira "finalizada" e a data fim ainda está vazia, preenche
+  // automaticamente com hoje. Usuário pode editar/limpar depois.
+  function handleStatusChange(next: CampaignStatus) {
+    setStatus(next);
+    if (next === "finalizada" && !endDate) {
+      setEndDate(toDateKey(new Date()));
+    }
+  }
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [selectedSellers, setSelectedSellers] = useState<Set<string>>(
     new Set(initial?.sellerIds ?? []),
@@ -189,8 +201,9 @@ export function CampaignForm({
 
   async function onSubmit() {
     if (!name.trim()) return toast.error("Nome obrigatório");
-    if (!startDate || !endDate) return toast.error("Datas obrigatórias");
-    if (endDate < startDate) return toast.error("Data fim antes da início");
+    if (!startDate) return toast.error("Data de início obrigatória");
+    if (endDate && endDate < startDate)
+      return toast.error("Data fim antes da início");
 
     // valida items: cada um precisa sku, title, salePrice
     const validItems: Array<{
@@ -226,7 +239,7 @@ export function CampaignForm({
         productFamily: productFamily.trim() || null,
         status,
         startDate,
-        endDate,
+        endDate: endDate || null,
         notes: notes.trim() || null,
         sellerIds: Array.from(selectedSellers),
         items: validItems,
@@ -281,7 +294,10 @@ export function CampaignForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="status">Status</Label>
-            <Select value={status} onValueChange={(v) => setStatus(v as CampaignStatus)}>
+            <Select
+              value={status}
+              onValueChange={(v) => handleStatusChange(v as CampaignStatus)}
+            >
               <SelectTrigger id="status">
                 <SelectValue />
               </SelectTrigger>
@@ -294,23 +310,23 @@ export function CampaignForm({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label>Período *</Label>
-            <DateRangePopover
-              value={
-                startDate && endDate
-                  ? {
-                      from: new Date(`${startDate}T00:00:00`),
-                      to: new Date(`${endDate}T00:00:00`),
-                    }
-                  : null
-              }
-              onChange={(range) => {
-                setStartDate(toDateKey(range.from));
-                setEndDate(toDateKey(range.to));
-              }}
-              placeholder="Selecione o período"
-              triggerClassName="w-full md:w-auto"
+          <div className="space-y-2">
+            <Label>Data de início *</Label>
+            <SingleDatePopover
+              value={startDate ? new Date(`${startDate}T00:00:00`) : null}
+              onChange={(d) => setStartDate(d ? toDateKey(d) : "")}
+              placeholder="Selecione a data"
+              triggerClassName="w-full"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Data de fim</Label>
+            <SingleDatePopover
+              value={endDate ? new Date(`${endDate}T00:00:00`) : null}
+              onChange={(d) => setEndDate(d ? toDateKey(d) : "")}
+              placeholder="Em aberto"
+              clearable
+              triggerClassName="w-full"
             />
           </div>
           <div className="space-y-2 md:col-span-2">

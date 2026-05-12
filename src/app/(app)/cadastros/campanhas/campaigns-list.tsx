@@ -42,7 +42,7 @@ type CampaignRow = {
   productFamily: string | null;
   status: string;
   startDate: string;
-  endDate: string;
+  endDate: string | null;
   itemsCount: number;
   sellers: { id: string; name: string; active: boolean }[];
 };
@@ -231,7 +231,7 @@ export function CampaignsList({
                       <StatusBadge status={c.status} />
                     </TableCell>
                     <TableCell className="text-xs">
-                      {formatDateBr(c.startDate)} → {formatDateBr(c.endDate)}
+                      {formatDateBr(c.startDate)} → {c.endDate ? formatDateBr(c.endDate) : "em aberto"}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">

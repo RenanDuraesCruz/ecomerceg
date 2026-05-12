@@ -57,7 +57,7 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
             productFamily: campaign.productFamily,
             status,
             startDate: campaign.startDate.toISOString().slice(0, 10),
-            endDate: campaign.endDate.toISOString().slice(0, 10),
+            endDate: campaign.endDate?.toISOString().slice(0, 10) ?? null,
             notes: campaign.notes,
             sellerIds: campaign.sellers.map((s) => s.sellerId),
             items: campaign.items.map((i) => ({

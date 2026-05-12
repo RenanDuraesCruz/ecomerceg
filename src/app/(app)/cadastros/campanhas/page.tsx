@@ -41,7 +41,7 @@ export default async function CampanhasPage() {
             productFamily: c.productFamily,
             status: c.status,
             startDate: c.startDate.toISOString().slice(0, 10),
-            endDate: c.endDate.toISOString().slice(0, 10),
+            endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
             itemsCount: c._count.items,
             sellers: c.sellers.map((cs) => ({
               id: cs.seller.id,

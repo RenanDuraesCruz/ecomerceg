@@ -18,7 +18,7 @@ const patchSchema = z.object({
   productFamily: z.string().max(120).optional().nullable(),
   status: z.enum(CAMPAIGN_STATUSES).optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   notes: z.string().max(4000).optional().nullable(),
   sellerIds: z.array(z.string()).optional(),
   items: z.array(itemInputSchema).optional(),
@@ -54,7 +54,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
       productFamily: c.productFamily,
       status: c.status,
       startDate: c.startDate.toISOString().slice(0, 10),
-      endDate: c.endDate.toISOString().slice(0, 10),
+      endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
       lastAnalyzedAt: c.lastAnalyzedAt?.toISOString() ?? null,
       notes: c.notes,
       sellers: c.sellers.map((s) => ({
@@ -106,10 +106,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   const startDate = parsed.data.startDate
     ? parseDateKey(parsed.data.startDate)
     : existing.startDate;
-  const endDate = parsed.data.endDate
-    ? parseDateKey(parsed.data.endDate)
-    : existing.endDate;
-  if (endDate < startDate) {
+  // endDate é nullable. undefined no body = mantém atual; null explícito = limpa;
+  // string = parse.
+  let endDate: Date | null = existing.endDate;
+  if (parsed.data.endDate !== undefined) {
+    endDate = parsed.data.endDate ? parseDateKey(parsed.data.endDate) : null;
+  }
+  if (endDate && endDate < startDate) {
     return Response.json({ error: "Data fim antes da data início." }, { status: 400 });
   }
 

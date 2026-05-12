@@ -18,7 +18,7 @@ const createSchema = z.object({
   productFamily: z.string().max(120).optional().nullable(),
   status: z.enum(CAMPAIGN_STATUSES).optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   notes: z.string().max(4000).optional().nullable(),
   sellerIds: z.array(z.string()).default([]),
   items: z.array(itemInputSchema).default([]),
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
       productFamily: c.productFamily,
       status: c.status,
       startDate: c.startDate.toISOString().slice(0, 10),
-      endDate: c.endDate.toISOString().slice(0, 10),
+      endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
       lastAnalyzedAt: c.lastAnalyzedAt?.toISOString() ?? null,
       notes: c.notes,
       itemsCount: c._count.items,
@@ -93,8 +93,8 @@ export async function POST(request: Request) {
   }
 
   const startDate = parseDateKey(parsed.data.startDate);
-  const endDate = parseDateKey(parsed.data.endDate);
-  if (endDate < startDate) {
+  const endDate = parsed.data.endDate ? parseDateKey(parsed.data.endDate) : null;
+  if (endDate && endDate < startDate) {
     return Response.json({ error: "Data fim antes da data início." }, { status: 400 });
   }
 
