@@ -52,33 +52,26 @@ export function MetricCard({
       style={selected ? { boxShadow: `0 0 0 2px ${meta.color}` } : undefined}
     >
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <CardTitle className="truncate text-base font-semibold tracking-tight">
-              {meta.label}
-            </CardTitle>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Mais informações"
-                    className="shrink-0 text-accent/70 transition-colors hover:text-accent"
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
-                  />
-                }
-              >
-                <Info className="h-3.5 w-3.5" />
-              </TooltipTrigger>
-              <TooltipContent>{meta.hint}</TooltipContent>
-            </Tooltip>
-          </div>
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: meta.color }}
-            aria-hidden
-          />
+        <div className="flex min-h-[2.75rem] min-w-0 items-start gap-1.5">
+          <CardTitle className="line-clamp-2 text-base font-semibold leading-tight tracking-tight">
+            {meta.label}
+          </CardTitle>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Mais informações"
+                  className="mt-0.5 shrink-0 text-accent/70 transition-colors hover:text-accent"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
+              }
+            >
+              <Info className="h-3.5 w-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>{meta.hint}</TooltipContent>
+          </Tooltip>
         </div>
       </CardHeader>
       <CardContent>
