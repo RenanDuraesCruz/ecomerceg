@@ -216,10 +216,10 @@ export function ItemsPerformance({
             Nenhum anúncio com vendas no período.
           </div>
         ) : (
-          <Table>
+          <Table className="min-w-max">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[80px]"></TableHead>
+                <TableHead className="w-[80px] min-w-[80px]"></TableHead>
                 <TableHead>Plataforma</TableHead>
                 <TableHead>Conta</TableHead>
                 <TableHead className="min-w-[320px] max-w-[380px]">Anúncio</TableHead>
