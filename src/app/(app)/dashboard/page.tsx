@@ -28,7 +28,7 @@ export default async function DashboardPage() {
           <Card>
             <CardHeader>
               <BarChart3 className="h-5 w-5 text-primary" />
-              <CardTitle>Análise de Vendas</CardTitle>
+              <CardTitle>Análise Geral de Anúncios</CardTitle>
               <CardDescription>
                 Vendas brutas, unidades, conversão e comparativo de período em
                 um só lugar.
