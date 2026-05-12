@@ -12,7 +12,6 @@ import {
 import { Separator } from "@/components/ui/separator";
 import {
   MULTI_ACCOUNT_PROVIDERS,
-  PROVIDER_DESCRIPTIONS,
   PROVIDER_LABELS,
   type IntegrationProvider,
   type IntegrationStatus,
@@ -86,10 +85,6 @@ export function ProviderCard({
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          {PROVIDER_DESCRIPTIONS[provider]}
-        </p>
-
         {hasAccounts && (
           <>
             <Separator />
