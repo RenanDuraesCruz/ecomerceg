@@ -42,13 +42,13 @@ export function AppSidebar() {
   return (
     <aside
       className={cn(
-        "relative flex h-screen flex-col border-r border-border bg-card text-card-foreground transition-[width] duration-200 ease-out",
+        "relative flex h-screen flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out",
         collapsed ? "w-16" : "w-64",
       )}
     >
       <div
         className={cn(
-          "flex h-16 items-center border-b border-border px-4",
+          "flex h-16 items-center border-b border-sidebar-border px-4",
           collapsed && "justify-center px-0",
         )}
       >
@@ -56,7 +56,7 @@ export function AppSidebar() {
           href="/"
           className="flex items-center gap-2 text-lg font-semibold tracking-tight"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground">
+          <span className="grid h-8 w-8 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
             <Sparkles className="h-4 w-4" />
           </span>
           {!collapsed && <span>EcomerceG+</span>}
@@ -78,8 +78,8 @@ export function AppSidebar() {
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 active
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 collapsed && "justify-center px-0",
               )}
             >
@@ -90,11 +90,11 @@ export function AppSidebar() {
         })}
       </nav>
 
-      <div className="border-t border-border p-2">
+      <div className="border-t border-sidebar-border p-2">
         <Button
           variant="ghost"
           size="sm"
-          className="w-full justify-center"
+          className="w-full justify-center text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           onClick={() => setCollapsed((c) => !c)}
           aria-label={collapsed ? "Expandir sidebar" : "Ocultar sidebar"}
         >
