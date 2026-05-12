@@ -217,10 +217,10 @@ export function ItemsPerformance({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[60px]"></TableHead>
+                <TableHead className="w-[80px]"></TableHead>
                 <TableHead>Plataforma</TableHead>
                 <TableHead>Conta</TableHead>
-                <TableHead className="min-w-[280px]">Anúncio</TableHead>
+                <TableHead className="min-w-[320px] max-w-[380px]">Anúncio</TableHead>
                 <TableHead className="text-right">Vendas Brutas</TableHead>
                 <TableHead className="text-right">Qtd. Vendas</TableHead>
                 <TableHead className="text-right">Preço Médio</TableHead>
@@ -249,20 +249,20 @@ export function ItemsPerformance({
                         <Image
                           src={item.thumbnail}
                           alt=""
-                          width={44}
-                          height={44}
-                          className="rounded-md border object-cover"
+                          width={64}
+                          height={64}
+                          className="h-16 w-16 rounded-md border object-cover"
                           unoptimized
                         />
                       ) : (
-                        <div className="h-11 w-11 rounded-md border bg-muted" />
+                        <div className="h-16 w-16 rounded-md border bg-muted" />
                       )}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {providerLabel(item.provider)}
                     </TableCell>
                     <TableCell className="text-xs">{item.accountLabel}</TableCell>
-                    <TableCell className="max-w-[420px]">
+                    <TableCell className="max-w-[380px] whitespace-normal">
                       {item.permalink ? (
                         <a
                           href={item.permalink}
