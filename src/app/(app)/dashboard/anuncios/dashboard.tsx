@@ -61,6 +61,15 @@ const initialCustom: DateRange = (() => {
   return { from: yesterday, to: yesterday };
 })();
 
+const initialCustomCompare: DateRange = (() => {
+  // Default do comparativo personalizado: 7 dias antes do "yesterday" inicial.
+  const end = new Date();
+  end.setDate(end.getDate() - 8);
+  const start = new Date();
+  start.setDate(start.getDate() - 14);
+  return { from: start, to: end };
+})();
+
 export function AnaliseDashboard({
   accounts,
   campaigns,
@@ -74,6 +83,7 @@ export function AnaliseDashboard({
     preset: "7d",
     custom: initialCustom,
     compare: "none",
+    customCompare: initialCustomCompare,
   });
   const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS);
   const [sellerId, setSellerId] = useState<string>(ALL_SELLERS);
@@ -95,8 +105,8 @@ export function AnaliseDashboard({
 
   const range = useMemo(() => rangeFromPreset(period.preset, period.custom), [period]);
   const compare = useMemo(
-    () => compareRange(range, period.compare),
-    [range, period.compare],
+    () => compareRange(range, period.compare, period.customCompare),
+    [range, period.compare, period.customCompare],
   );
 
   useEffect(() => {

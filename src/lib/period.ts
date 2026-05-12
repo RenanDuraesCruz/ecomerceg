@@ -23,13 +23,14 @@ export const PERIOD_LABELS: Record<PeriodPreset, string> = {
   custom: "Personalizado",
 };
 
-export const COMPARE_OPTIONS = ["none", "previous", "year"] as const;
+export const COMPARE_OPTIONS = ["none", "previous", "year", "custom"] as const;
 export type CompareOption = (typeof COMPARE_OPTIONS)[number];
 
 export const COMPARE_LABELS: Record<CompareOption, string> = {
   none: "Sem comparação",
   previous: "Período anterior",
   year: "Ano anterior",
+  custom: "Personalizado",
 };
 
 export type DateRange = { from: Date; to: Date };
@@ -59,8 +60,19 @@ export function rangeFromPreset(preset: PeriodPreset, custom?: DateRange): DateR
   }
 }
 
-export function compareRange(range: DateRange, option: CompareOption): DateRange | null {
+export function compareRange(
+  range: DateRange,
+  option: CompareOption,
+  customCompare?: DateRange,
+): DateRange | null {
   if (option === "none") return null;
+  if (option === "custom") {
+    if (!customCompare) return null;
+    return {
+      from: startOfLocalDay(customCompare.from),
+      to: endOfLocalDay(customCompare.to),
+    };
+  }
   const fromKey = toDateKey(range.from);
   const toKey = toDateKey(range.to);
   const days = daysBetweenKeys(fromKey, toKey) + 1;
