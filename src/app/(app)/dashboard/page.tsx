@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3 } from "lucide-react";
+import { ArrowRight, BarChart3, Layers } from "lucide-react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -35,6 +35,23 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <Button variant="accent" render={<Link href="/dashboard/analise-geral-de-anuncios" />}>
+                Abrir
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <Layers className="h-5 w-5 text-primary" />
+              <CardTitle>Análise de Campanhas</CardTitle>
+              <CardDescription>
+                Performance por campanha: vendas realizadas, margem real vs
+                planejada, conversão e top SKU.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="accent" render={<Link href="/dashboard/analise-de-campanhas" />}>
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
