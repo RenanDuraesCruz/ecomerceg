@@ -46,6 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { DateRangePopover } from "@/components/date-range-popover";
 import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_LABELS,
@@ -53,6 +54,7 @@ import {
   type CampaignStatus,
 } from "@/lib/campaigns";
 import { formatMetric } from "@/lib/format";
+import { toDateKey } from "@/lib/tz";
 
 type SellerOption = { id: string; name: string };
 
@@ -292,22 +294,23 @@ export function CampaignForm({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="start">Início *</Label>
-            <Input
-              id="start"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="end">Fim *</Label>
-            <Input
-              id="end"
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+          <div className="space-y-2 md:col-span-2">
+            <Label>Período *</Label>
+            <DateRangePopover
+              value={
+                startDate && endDate
+                  ? {
+                      from: new Date(`${startDate}T00:00:00`),
+                      to: new Date(`${endDate}T00:00:00`),
+                    }
+                  : null
+              }
+              onChange={(range) => {
+                setStartDate(toDateKey(range.from));
+                setEndDate(toDateKey(range.to));
+              }}
+              placeholder="Selecione o período"
+              triggerClassName="w-full md:w-auto"
             />
           </div>
           <div className="space-y-2 md:col-span-2">
