@@ -220,3 +220,19 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    14f24ba..c87ffbb  HEAD -> main
 [2026-05-12T14:34:01Z] pushed c87ffbb
+[main b353fbe] auto: 2026-05-12T17:19:28Z
+ 24 files changed, 395 insertions(+), 92 deletions(-)
+ create mode 100644 prisma/migrations/20260512170113_add_account_responsible_seller/migration.sql
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/[id]/campaign-detail.tsx (98%)
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/[id]/page.tsx (98%)
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/campaign-form.tsx (99%)
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/campaigns-list.tsx (98%)
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/nova/page.tsx (100%)
+ rename src/app/(app)/{dashboard => cadastros}/campanhas/page.tsx (100%)
+ create mode 100644 src/app/(app)/cadastros/page.tsx
+ rename src/app/(app)/{dashboard => cadastros}/vendedores/page.tsx (100%)
+ rename src/app/(app)/{dashboard => cadastros}/vendedores/sellers-table.tsx (100%)
+ create mode 100644 src/app/(app)/integracoes/responsible-seller-select.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   c87ffbb..b353fbe  HEAD -> main
+[2026-05-12T17:19:31Z] pushed b353fbe
