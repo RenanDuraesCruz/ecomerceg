@@ -194,9 +194,6 @@ export function AnaliseDashboard({
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Filtros</CardTitle>
-          <CardDescription className="text-xs">
-            Loja, vendedor e campanha aceitam seleção múltipla. Vazio = sem filtro.
-          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} />
