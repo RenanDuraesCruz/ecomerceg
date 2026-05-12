@@ -54,7 +54,7 @@ function daysSince(iso: string): number {
 
 function daysInStatusLabel(n: number, statusLabel: string): string {
   const prefix = n === 0 ? "hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`;
-  return `${prefix} em "${statusLabel}"`;
+  return `${prefix} em ${statusLabel}`;
 }
 
 function CampaignCard({ c }: { c: CampaignRow }) {
