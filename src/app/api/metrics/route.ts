@@ -22,6 +22,7 @@ const querySchema = z.object({
   compareFrom: z.string().optional(),
   compareTo: z.string().optional(),
   accountId: z.string().optional(),
+  sellerId: z.string().optional(),
 });
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,9 +57,13 @@ function emptyPoint(date: string): DailyPoint {
 async function resolveAccountIds(opts: {
   userId: string;
   accountId?: string;
+  sellerId?: string;
 }): Promise<string[]> {
-  const accountFilter: { userId: string; id?: string } = { userId: opts.userId };
+  const accountFilter: { userId: string; id?: string; responsibleSellerId?: string } = {
+    userId: opts.userId,
+  };
   if (opts.accountId) accountFilter.id = opts.accountId;
+  if (opts.sellerId) accountFilter.responsibleSellerId = opts.sellerId;
   const accounts = await prisma.integrationAccount.findMany({
     where: accountFilter,
     select: { id: true },
@@ -215,6 +220,7 @@ export async function GET(request: Request) {
   const accountIds = await resolveAccountIds({
     userId: session.user.id,
     accountId: parsed.data.accountId,
+    sellerId: parsed.data.sellerId,
   });
 
   const sku = parsed.data.sku?.trim() || undefined;

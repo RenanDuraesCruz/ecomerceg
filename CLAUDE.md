@@ -55,7 +55,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Recharts ·
 The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell + Toaster):
 
 - `src/app/(auth)/…` — `/login`, `/signup`. Centered card layout, no sidebar, no session required.
-- `src/app/(app)/…` — `/`, `/dashboard` (hub), `/dashboard/anuncios` (análise de vendas), `/dashboard/campanhas` (lista + nova + detalhe), `/dashboard/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
+- `src/app/(app)/…` — `/`, `/dashboard` (hub de relatórios), `/dashboard/anuncios` (análise de vendas), `/cadastros` (hub de cadastros), `/cadastros/campanhas` (lista + nova + detalhe), `/cadastros/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
 
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
@@ -83,10 +83,13 @@ Schema overview:
 
 The dashboard `/api/metrics` route reads `DailyMetric` and aggregates across all of the user's accounts (or one specific `accountId`). It does **not** touch `Order`/`OrderItem` directly — those are the source of truth, `DailyMetric` is the read model. Whatever sync job we add for Mercado Livre must populate `DailyMetric` after upserting orders.
 
-### Dashboard (`/dashboard` hub + sub-rotas)
-`/dashboard/page.tsx` é um hub-card com seções **Criação** (Campanhas, Vendedores) e **Relatório** (Análise de Vendas). Sidebar destaca "Dashboard" via `pathname.startsWith("/dashboard")`.
+### Sidebar (`src/components/app-sidebar.tsx`)
+4 itens: Home / Dashboard / Cadastros / Integrações. Active state via `pathname.startsWith(item.href)` cobre sub-rotas. Sidebar usa tokens `--sidebar-*` (azul navy em ambos modos) — não os de `--card`.
 
-### Campaigns (`/dashboard/campanhas` + `/dashboard/vendedores`)
+### Dashboard (`/dashboard`)
+Hub de relatórios. Hoje só "Análise de Vendas" (`/dashboard/anuncios`). Campanhas/Vendedores moveram pra `/cadastros`.
+
+### Campaigns (`/cadastros/campanhas` + `/cadastros/vendedores`)
 Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40") com data início/fim, status (`em_aberto`/`em_andamento`/`finalizada`), vendedores (M:N via `CampaignSeller`) e items (SKU + título + preço venda + preço promo + custo). Status manual, datas obrigatórias. Items são **planejados** (não anúncios existentes no ML); ganham `externalItemId` futuramente quando publicação ML for implementada.
 
 - Schema: `Seller`, `Campaign`, `CampaignSeller`, `CampaignItem` (migration `20260511175553_add_campaigns`). Status como string + helpers em `src/lib/campaigns.ts` (`CAMPAIGN_STATUSES`, `CAMPAIGN_STATUS_LABELS`, `computeMargin`).
@@ -94,6 +97,9 @@ Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40"
 - Soft-delete em `Seller.active`: vendedor desativado some da lista mas campanhas mantêm referência (UI mostra "(inativo)").
 - UI: lista com filtros status/vendedor; form de criação reusa `CampaignForm` (também usado pelo detalhe via `CampaignDetail`). Items table inline editável; "Colar SKUs" abre dialog com textarea pra paste em massa.
 - **Filtro em `/dashboard/anuncios`** via dropdown "Campanha" (carregado server-side em `dashboard/anuncios/page.tsx`). `/api/metrics` e `/api/metrics/items` aceitam `campaignId=X`; resolvem pros SKUs distinct de `CampaignItem` e usam o mesmo branch SKU. Interseção com `sku=` quando ambos vêm. Período do dashboard continua independente das datas da campanha (decisão de UX).
+
+### Vendedor responsável por integração
+`IntegrationAccount.responsibleSellerId` (nullable FK pra `Seller`) atribui um vendedor responsável por cada conta conectada. UI em `/integracoes` mostra `<ResponsibleSellerSelect/>` por card (cliente → PATCH `/api/integrations/accounts/[id]`). Filtro VENDEDOR em `/dashboard/anuncios` traduz pra `accountIds` via `resolveAccountIds({ sellerId })` e intersecciona com filtro de Loja quando ambos setados.
 
 ### Análise de Anúncios (`/dashboard/anuncios`)
 A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
@@ -251,6 +257,11 @@ The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, et
 ## Recent changes (concise log)
 
 Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
+
+- **2026-05-12**:
+  - Sidebar ganha **Cadastros** como 4º item. `/dashboard/campanhas/*` e `/dashboard/vendedores` movidos pra `/cadastros/*`. `/dashboard` fica só com Relatórios.
+  - `IntegrationAccount.responsibleSellerId` (FK opcional pra Seller) — dropdown em `/integracoes` por card. Filtro VENDEDOR em `/dashboard/anuncios` (independente, intersecta com Loja). Migration `20260512170113_add_account_responsible_seller`.
+  - Redesign visual: paleta azul navy (oklch hue 252) + laranja terracotta (hue 45, chroma 0.16), light + dark. Sidebar navy em ambos modos com item ativo laranja. Fontes: Manrope (heading) + Inter (body) via `next/font`. CardTitle e tabela com mais respiro (radius 0.5rem, row height 44px, columns em small-caps).
 
 - **v0.2 / 2026-05-11**:
   - Sync ML refactored em `syncAccount(accountId, opts)` com `mode: "backfill" | "incremental"` adaptativo via `lastSyncAt`. Backfill com binary subdivide quando `paging.total > 1000`. Incremental usa `order.date_last_updated.from`. Rebuild parcial preserva dias não tocados. `p-limit(5)` em visits.

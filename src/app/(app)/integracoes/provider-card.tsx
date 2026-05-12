@@ -20,6 +20,7 @@ import {
 
 import { ConnectButton } from "./connect-button";
 import { DisconnectButton } from "./disconnect-button";
+import { ResponsibleSellerSelect } from "./responsible-seller-select";
 import { SyncButton } from "./sync-button";
 
 const ICONS: Record<IntegrationProvider, typeof ShoppingBag> = {
@@ -45,14 +46,19 @@ type Account = {
   externalAccountId: string | null;
   lastSyncAt: Date | null;
   lastSyncError: string | null;
+  responsibleSellerId: string | null;
 };
+
+type SellerOption = { id: string; name: string };
 
 export function ProviderCard({
   provider,
   accounts,
+  sellers,
 }: {
   provider: IntegrationProvider;
   accounts: Account[];
+  sellers: SellerOption[];
 }) {
   const Icon = ICONS[provider];
   const supportsMulti = MULTI_ACCOUNT_PROVIDERS.has(provider);
@@ -122,11 +128,18 @@ export function ProviderCard({
                       </div>
                     </div>
                     {provider === "MERCADO_LIVRE" && account.status === "CONNECTED" && (
-                      <SyncButton
-                        accountId={account.id}
-                        lastSyncAt={account.lastSyncAt}
-                        lastSyncError={account.lastSyncError}
-                      />
+                      <>
+                        <SyncButton
+                          accountId={account.id}
+                          lastSyncAt={account.lastSyncAt}
+                          lastSyncError={account.lastSyncError}
+                        />
+                        <ResponsibleSellerSelect
+                          accountId={account.id}
+                          sellers={sellers}
+                          initial={account.responsibleSellerId}
+                        />
+                      </>
                     )}
                   </li>
                 );

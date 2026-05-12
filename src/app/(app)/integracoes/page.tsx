@@ -16,10 +16,17 @@ export default async function IntegracoesPage() {
   const session = await auth();
   const user = session!.user;
 
-  const accounts = await prisma.integrationAccount.findMany({
-    where: { userId: user.id },
-    orderBy: [{ provider: "asc" }, { createdAt: "asc" }],
-  });
+  const [accounts, sellers] = await Promise.all([
+    prisma.integrationAccount.findMany({
+      where: { userId: user.id },
+      orderBy: [{ provider: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.seller.findMany({
+      where: { userId: user.id, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
   const accountsByProvider = new Map<IntegrationProvider, typeof accounts>();
   for (const provider of INTEGRATION_PROVIDERS) accountsByProvider.set(provider, []);
@@ -45,6 +52,7 @@ export default async function IntegracoesPage() {
               key={provider}
               provider={provider}
               accounts={accountsByProvider.get(provider) ?? []}
+              sellers={sellers}
             />
           ))}
         </div>

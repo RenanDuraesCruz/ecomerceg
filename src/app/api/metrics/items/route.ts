@@ -14,6 +14,7 @@ const querySchema = z.object({
   sku: z.string().optional(),
   accountId: z.string().optional(),
   campaignId: z.string().optional(),
+  sellerId: z.string().optional(),
   compareFrom: z.string().optional(),
   compareTo: z.string().optional(),
 });
@@ -203,10 +204,16 @@ export async function GET(request: Request) {
     }
   }
 
-  const accountFilter: { userId: string; id?: string } = {
+  const accountFilter: {
+    userId: string;
+    id?: string;
+    responsibleSellerId?: string;
+  } = {
     userId: session.user.id,
   };
   if (parsed.data.accountId) accountFilter.id = parsed.data.accountId;
+  if (parsed.data.sellerId)
+    accountFilter.responsibleSellerId = parsed.data.sellerId;
   const accounts = await prisma.integrationAccount.findMany({
     where: accountFilter,
     select: { id: true, label: true, provider: true },

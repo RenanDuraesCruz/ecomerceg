@@ -41,8 +41,10 @@ import { MetricChart } from "./metric-chart";
 import { PeriodPicker, type PeriodState } from "./period-picker";
 
 const ALL_CAMPAIGNS = "__all__";
+const ALL_SELLERS = "__all__";
 
 export type CampaignOption = { id: string; name: string; status: string };
+export type SellerOption = { id: string; name: string };
 
 type ApiResponse = {
   series: ReturnType<typeof pointWithDerived>[];
@@ -62,9 +64,11 @@ const initialCustom: DateRange = (() => {
 export function AnaliseDashboard({
   accounts,
   campaigns,
+  sellers,
 }: {
   accounts: AccountOption[];
   campaigns: CampaignOption[];
+  sellers: SellerOption[];
 }) {
   const [period, setPeriod] = useState<PeriodState>({
     preset: "7d",
@@ -72,6 +76,7 @@ export function AnaliseDashboard({
     compare: "none",
   });
   const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS);
+  const [sellerId, setSellerId] = useState<string>(ALL_SELLERS);
   const [campaignId, setCampaignId] = useState<string>(ALL_CAMPAIGNS);
   const [sku, setSku] = useState("");
   const [debouncedSku, setDebouncedSku] = useState("");
@@ -102,6 +107,7 @@ export function AnaliseDashboard({
     const params = new URLSearchParams(rangeToQuery(range));
     if (debouncedSku) params.set("sku", debouncedSku);
     if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
+    if (sellerId !== ALL_SELLERS) params.set("sellerId", sellerId);
     if (campaignId !== ALL_CAMPAIGNS) params.set("campaignId", campaignId);
     if (compare) {
       const cq = rangeToQuery(compare);
@@ -130,7 +136,7 @@ export function AnaliseDashboard({
     return () => {
       cancelled = true;
     };
-  }, [range, compare, debouncedSku, accountId, campaignId]);
+  }, [range, compare, debouncedSku, accountId, sellerId, campaignId]);
 
   function toggleMetric(key: MetricKey) {
     setSelectedMetrics((current) => {
@@ -161,6 +167,39 @@ export function AnaliseDashboard({
             value={accountId}
             onChange={setAccountId}
           />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Vendedor
+            </span>
+            <Select
+              value={sellerId}
+              onValueChange={(v) => setSellerId(v ?? ALL_SELLERS)}
+            >
+              <SelectTrigger className="w-[180px]">
+                <SelectValue>
+                  {(v) => {
+                    if (!v || v === ALL_SELLERS) return "Todos os vendedores";
+                    const s = sellers.find((s) => s.id === v);
+                    return s?.name ?? "Selecione";
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SELLERS}>Todos os vendedores</SelectItem>
+                {sellers.length === 0 ? (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Nenhum vendedor cadastrado.
+                  </div>
+                ) : (
+                  sellers.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               Campanha
@@ -258,6 +297,7 @@ export function AnaliseDashboard({
       <ItemsPerformance
         range={range}
         accountId={accountId}
+        sellerId={sellerId === ALL_SELLERS ? null : sellerId}
         sku={debouncedSku}
         campaignId={campaignId === ALL_CAMPAIGNS ? null : campaignId}
         compare={compare}

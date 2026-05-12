@@ -8,7 +8,7 @@ import { CampaignDetail } from "./campaign-detail";
 
 export const dynamic = "force-dynamic";
 
-export default async function CampanhaDetailPage(props: PageProps<"/dashboard/campanhas/[id]">) {
+export default async function CampanhaDetailPage(props: PageProps<"/cadastros/campanhas/[id]">) {
   const session = await auth();
   const user = session!.user;
   const { id } = await props.params;

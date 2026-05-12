@@ -121,7 +121,7 @@ export function CampaignsList({
                 {filtered.length} de {initial.length} campanha{initial.length === 1 ? "" : "s"}
               </CardDescription>
             </div>
-            <Button size="sm" render={<Link href="/dashboard/campanhas/nova" />}>
+            <Button size="sm" render={<Link href="/cadastros/campanhas/nova" />}>
               <Plus className="mr-1 h-4 w-4" />
               Nova campanha
             </Button>
@@ -221,7 +221,7 @@ export function CampaignsList({
                   <TableRow
                     key={c.id}
                     className="cursor-pointer hover:bg-accent/40"
-                    onClick={() => router.push(`/dashboard/campanhas/${c.id}`)}
+                    onClick={() => router.push(`/cadastros/campanhas/${c.id}`)}
                   >
                     <TableCell className="font-medium">{c.name}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">

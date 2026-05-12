@@ -240,7 +240,7 @@ export function CampaignForm({
       if (!res.ok) throw new Error(json.error ?? "Falha ao salvar");
       toast.success(mode === "create" ? "Campanha criada" : "Campanha atualizada");
       const id = mode === "create" ? json.campaign?.id : initial!.id;
-      router.push(id ? `/dashboard/campanhas/${id}` : "/dashboard/campanhas");
+      router.push(id ? `/cadastros/campanhas/${id}` : "/cadastros/campanhas");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado");

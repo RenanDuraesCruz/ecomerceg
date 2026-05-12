@@ -9,7 +9,7 @@ export default async function AnalisePage() {
   const session = await auth();
   const user = session!.user;
 
-  const [accounts, campaigns] = await Promise.all([
+  const [accounts, campaigns, sellers] = await Promise.all([
     prisma.integrationAccount.findMany({
       where: { userId: user.id, status: "CONNECTED" },
       orderBy: [{ provider: "asc" }, { createdAt: "asc" }],
@@ -20,17 +20,26 @@ export default async function AnalisePage() {
       orderBy: [{ status: "asc" }, { startDate: "desc" }],
       select: { id: true, name: true, status: true },
     }),
+    prisma.seller.findMany({
+      where: { userId: user.id, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
 
   return (
     <>
       <AppTopbar
         title="Análise de Anúncios"
-        subtitle="Filtre por período, loja, SKU e campanha"
+        subtitle="Filtre por período, loja, vendedor, campanha e SKU"
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">
-        <AnaliseDashboard accounts={accounts} campaigns={campaigns} />
+        <AnaliseDashboard
+          accounts={accounts}
+          campaigns={campaigns}
+          sellers={sellers}
+        />
       </main>
     </>
   );
