@@ -119,6 +119,19 @@ export function AnaliseDashboard({
     [accounts],
   );
 
+  const accountPresets = useMemo(() => {
+    const byProvider = new Map<string, string[]>();
+    for (const a of accounts) {
+      const list = byProvider.get(a.provider) ?? [];
+      list.push(a.id);
+      byProvider.set(a.provider, list);
+    }
+    return Array.from(byProvider.entries()).map(([provider, ids]) => ({
+      label: `Todas ${PROVIDER_LABELS[provider as IntegrationProvider] ?? provider}`,
+      ids,
+    }));
+  }, [accounts]);
+
   const campaignOptions = useMemo(
     () => campaigns.map((c) => ({ id: c.id, name: c.name })),
     [campaigns],
@@ -207,6 +220,7 @@ export function AnaliseDashboard({
               placeholder="Todas as lojas"
               width="w-[220px]"
               emptyMessage="Nenhuma conta conectada"
+              presets={accountPresets}
             />
           </div>
 
