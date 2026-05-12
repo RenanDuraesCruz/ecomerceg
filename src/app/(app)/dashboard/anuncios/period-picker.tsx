@@ -83,6 +83,8 @@ function DateRangePopover({
         <Calendar
           mode="range"
           numberOfMonths={1}
+          showOutsideDays={false}
+          locale={ptBR}
           defaultMonth={pending.from ?? value.from}
           selected={{ from: pending.from, to: pending.to }}
           onSelect={(range) => {
