@@ -112,6 +112,16 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   if (parsed.data.endDate !== undefined) {
     endDate = parsed.data.endDate ? parseDateKey(parsed.data.endDate) : null;
   }
+  // Auto-fill: quando o status muda PRA finalizada e a data fim ainda está
+  // vazia, preenche com hoje. Funciona em qualquer caminho (drag-drop no
+  // Kanban ou form). Usuário pode editar depois.
+  if (
+    parsed.data.status === "finalizada" &&
+    existing.status !== "finalizada" &&
+    !endDate
+  ) {
+    endDate = new Date();
+  }
   if (endDate && endDate < startDate) {
     return Response.json({ error: "Data fim antes da data início." }, { status: 400 });
   }

@@ -46,11 +46,6 @@ type CampaignRow = {
 
 type SellerOption = { id: string; name: string };
 
-function formatDateBr(iso: string) {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y.slice(2)}`;
-}
-
 function daysSince(iso: string): number {
   const then = new Date(iso).getTime();
   const now = Date.now();
@@ -105,10 +100,6 @@ function CampaignCard({ c }: { c: CampaignRow }) {
           <div className="flex items-center justify-between">
             <span>{daysLabel(days)}</span>
             <span className="tabular-nums">{c.itemsCount} itens</span>
-          </div>
-          <div className="text-[11px]">
-            {formatDateBr(c.startDate)}
-            {c.endDate ? ` → ${formatDateBr(c.endDate)}` : " → em aberto"}
           </div>
           {c.sellers.length > 0 && (
             <div className="flex flex-wrap gap-1">
