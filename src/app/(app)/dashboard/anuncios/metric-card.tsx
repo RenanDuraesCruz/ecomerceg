@@ -52,8 +52,8 @@ export function MetricCard({
       style={selected ? { boxShadow: `0 0 0 2px ${meta.color}` } : undefined}
     >
       <CardHeader className="pb-2">
-        <div className="flex min-h-[2.75rem] min-w-0 items-start gap-1.5">
-          <CardTitle className="line-clamp-2 text-base font-semibold leading-tight tracking-tight">
+        <div className="flex min-h-[2.75rem] items-start justify-between gap-2">
+          <CardTitle className="line-clamp-2 min-w-0 text-base font-semibold leading-tight tracking-tight">
             {meta.label}
           </CardTitle>
           <Tooltip>
