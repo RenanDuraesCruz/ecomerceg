@@ -81,7 +81,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
   },
   cancelledOrdersCount: {
     key: "cancelledOrdersCount",
-    label: "Vendas Canceladas e Devolvidas",
+    label: "Vendas Canceladas ou Devolvidas",
     shortLabel: "Canceladas",
     format: "number",
     hint: "É o número de pedidos cancelados ou devolvidos no período (subconjunto de Vendas Brutas).",
