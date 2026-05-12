@@ -114,12 +114,13 @@ export async function POST(request: Request) {
     }
   }
 
+  const initialStatus = parsed.data.status ?? "em_aberto";
   const campaign = await prisma.campaign.create({
     data: {
       userId: session.user.id,
       name: parsed.data.name.trim(),
       productFamily: parsed.data.productFamily?.trim() || null,
-      status: parsed.data.status ?? "em_aberto",
+      status: initialStatus,
       startDate,
       endDate,
       notes: parsed.data.notes?.trim() || null,
@@ -135,6 +136,9 @@ export async function POST(request: Request) {
           promoPrice: i.promoPrice ?? null,
           cost: i.cost ?? null,
         })),
+      },
+      statusLogs: {
+        create: { status: initialStatus },
       },
     },
     select: { id: true },

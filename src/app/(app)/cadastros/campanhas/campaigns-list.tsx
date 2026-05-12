@@ -22,6 +22,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { MultiSelectFilter } from "@/components/multi-select-filter";
 import {
   CAMPAIGN_STATUSES,
@@ -185,6 +194,11 @@ export function CampaignsList({
   const router = useRouter();
   const [campaigns, setCampaigns] = useState(initial);
   const [sellerFilter, setSellerFilter] = useState<Set<string>>(new Set());
+  const [pendingMove, setPendingMove] = useState<{
+    campaign: CampaignRow;
+    from: CampaignStatus;
+    to: CampaignStatus;
+  } | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -211,24 +225,36 @@ export function CampaignsList({
     return m;
   }, [filtered]);
 
-  async function onDragEnd(event: DragEndEvent) {
+  function onDragEnd(event: DragEndEvent) {
     const id = event.active.id as string;
     const newStatus = event.over?.id as string | undefined;
     if (!newStatus || !isCampaignStatus(newStatus)) return;
     const campaign = campaigns.find((c) => c.id === id);
     if (!campaign || campaign.status === newStatus) return;
+    if (!isCampaignStatus(campaign.status)) return;
+    setPendingMove({
+      campaign,
+      from: campaign.status,
+      to: newStatus,
+    });
+  }
 
+  async function confirmMove() {
+    if (!pendingMove) return;
+    const { campaign, to: newStatus } = pendingMove;
     const previous = campaign.status;
+    setPendingMove(null);
+
     // Otimista: atualiza local + statusChangedAt = agora; rollback se falhar.
     setCampaigns((prev) =>
       prev.map((c) =>
-        c.id === id
+        c.id === campaign.id
           ? { ...c, status: newStatus, statusChangedAt: new Date().toISOString() }
           : c,
       ),
     );
     try {
-      const res = await fetch(`/api/campaigns/${id}`, {
+      const res = await fetch(`/api/campaigns/${campaign.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
@@ -237,14 +263,12 @@ export function CampaignsList({
         const json = (await res.json()) as { error?: string };
         throw new Error(json.error ?? "Falha ao atualizar status");
       }
-      toast.success(
-        `${campaign.name} → ${CAMPAIGN_STATUS_LABELS[newStatus]}`,
-      );
+      toast.success(`${campaign.name} → ${CAMPAIGN_STATUS_LABELS[newStatus]}`);
       router.refresh();
     } catch (err) {
       setCampaigns((prev) =>
         prev.map((c) =>
-          c.id === id
+          c.id === campaign.id
             ? { ...c, status: previous, statusChangedAt: campaign.statusChangedAt }
             : c,
         ),
@@ -306,6 +330,35 @@ export function CampaignsList({
           </div>
         </DndContext>
       )}
+
+      <Dialog
+        open={pendingMove !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingMove(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mover campanha de status?</DialogTitle>
+            <DialogDescription>
+              {pendingMove && (
+                <>
+                  Mover <strong>{pendingMove.campaign.name}</strong> de{" "}
+                  <strong>{CAMPAIGN_STATUS_LABELS[pendingMove.from]}</strong>{" "}
+                  para{" "}
+                  <strong>{CAMPAIGN_STATUS_LABELS[pendingMove.to]}</strong>?
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button onClick={confirmMove}>Confirmar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

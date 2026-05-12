@@ -19,6 +19,7 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
       include: {
         sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
         items: { orderBy: { createdAt: "asc" } },
+        statusLogs: { orderBy: { enteredAt: "asc" } },
       },
     }),
     prisma.seller.findMany({
@@ -70,6 +71,10 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
               cost: i.cost,
             })),
           }}
+          statusLogs={campaign.statusLogs.map((l) => ({
+            status: l.status,
+            enteredAt: l.enteredAt.toISOString(),
+          }))}
         />
       </main>
     </>

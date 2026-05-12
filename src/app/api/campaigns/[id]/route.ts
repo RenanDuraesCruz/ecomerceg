@@ -41,6 +41,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
     include: {
       sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
       items: { orderBy: { createdAt: "asc" } },
+      statusLogs: { orderBy: { enteredAt: "asc" } },
     },
   });
   if (!c || c.userId !== session.user.id) {
@@ -162,8 +163,15 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
 
   // Substitui o set inteiro de sellers e items quando fornecido — simples e
   // atomic via tx. Items é replace-all (mais simples que diff per-item).
+  const statusChanged =
+    parsed.data.status !== undefined && parsed.data.status !== existing.status;
   await prisma.$transaction(async (tx) => {
     await tx.campaign.update({ where: { id }, data });
+    if (statusChanged && parsed.data.status) {
+      await tx.campaignStatusLog.create({
+        data: { campaignId: id, status: parsed.data.status },
+      });
+    }
     if (parsed.data.sellerIds !== undefined) {
       await tx.campaignSeller.deleteMany({ where: { campaignId: id } });
       if (parsed.data.sellerIds.length > 0) {
