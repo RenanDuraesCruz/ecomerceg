@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Info, Minus } from "lucide-react";
 
 import {
   Card,
@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatDelta, formatMetric } from "@/lib/format";
 import type { MetricMeta } from "@/lib/metrics";
@@ -52,9 +53,27 @@ export function MetricCard({
     >
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base font-semibold tracking-tight">
-            {meta.label}
-          </CardTitle>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <CardTitle className="truncate text-base font-semibold tracking-tight">
+              {meta.label}
+            </CardTitle>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Mais informações"
+                    className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  />
+                }
+              >
+                <Info className="h-3.5 w-3.5" />
+              </TooltipTrigger>
+              <TooltipContent>{meta.hint}</TooltipContent>
+            </Tooltip>
+          </div>
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
             style={{ backgroundColor: meta.color }}

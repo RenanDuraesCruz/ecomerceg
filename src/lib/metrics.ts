@@ -25,10 +25,10 @@ export type MetricMeta = {
 export const METRICS: Record<MetricKey, MetricMeta> = {
   grossSales: {
     key: "grossSales",
-    label: "Vendas Brutas",
+    label: "Valor de Vendas Brutas",
     shortLabel: "Vendas",
     format: "currency",
-    hint: "Soma de pedidos pagos + cancelados + parcialmente reembolsados (mesma regra do painel ML).",
+    hint: "É o valor gerado por todas as suas vendas no período selecionado, sem descontar cancelamentos ou devoluções.",
     color: "#2563eb",
   },
   netSales: {
@@ -36,7 +36,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Vendas Líquidas",
     shortLabel: "Líquidas",
     format: "currency",
-    hint: "Apenas pedidos pagos, sem reembolsos, devoluções ou cancelamentos.",
+    hint: "É o valor das vendas pagas no período, já descontando pedidos cancelados, devolvidos ou parcialmente reembolsados.",
     color: "#059669",
   },
   unitsSold: {
@@ -44,7 +44,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Unidades Vendidas",
     shortLabel: "Unidades",
     format: "number",
-    hint: "Soma das quantidades dos itens vendidos.",
+    hint: "É a soma de todas as unidades vendidas no período selecionado.",
     color: "#16a34a",
   },
   ordersCount: {
@@ -52,7 +52,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Quantidade de Vendas",
     shortLabel: "Pedidos",
     format: "number",
-    hint: "Número de pedidos no período.",
+    hint: "É o número de pedidos no período selecionado.",
     color: "#9333ea",
   },
   avgPrice: {
@@ -60,7 +60,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Preço Médio",
     shortLabel: "Preço médio",
     format: "currency",
-    hint: "Vendas brutas dividido por unidades vendidas.",
+    hint: "É o ticket médio — valor de vendas brutas dividido pelas unidades vendidas no período.",
     color: "#f59e0b",
   },
   visits: {
@@ -68,7 +68,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Visitas",
     shortLabel: "Visitas",
     format: "number",
-    hint: "Visitas nos anúncios consultadas via API do marketplace.",
+    hint: "É o total de visitas registradas nos seus anúncios no período selecionado.",
     color: "#06b6d4",
   },
   conversion: {
@@ -76,7 +76,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Conversão",
     shortLabel: "Conversão",
     format: "percent",
-    hint: "Pedidos divididos por visitas.",
+    hint: "É a taxa de conversão — pedidos divididos pelas visitas no período.",
     color: "#ef4444",
   },
   cancelledOrdersCount: {
@@ -84,7 +84,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Vendas Canceladas",
     shortLabel: "Canceladas",
     format: "number",
-    hint: "Quantidade de pedidos cancelados (subconjunto de Vendas Brutas).",
+    hint: "É o número de pedidos cancelados no período (subconjunto de Vendas Brutas).",
     color: "#dc2626",
   },
   cancelledSales: {
@@ -92,7 +92,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     label: "Valor Cancelado",
     shortLabel: "R$ cancelado",
     format: "currency",
-    hint: "Valor total dos pedidos cancelados (subconjunto de Vendas Brutas).",
+    hint: "É o valor total dos pedidos cancelados no período (subconjunto de Vendas Brutas).",
     color: "#b91c1c",
   },
 };

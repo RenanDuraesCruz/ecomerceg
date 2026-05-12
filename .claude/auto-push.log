@@ -283,3 +283,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    23c5c76..5f32ba8  HEAD -> main
 [2026-05-12T17:57:11Z] pushed 5f32ba8
+[main 41798fd] auto: 2026-05-12T18:06:17Z
+ 7 files changed, 130 insertions(+), 6 deletions(-)
+ create mode 100644 prisma/migrations/20260512180220_add_partially_refunded_breakdown/migration.sql
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   5f32ba8..41798fd  HEAD -> main
+[2026-05-12T18:06:20Z] pushed 41798fd
