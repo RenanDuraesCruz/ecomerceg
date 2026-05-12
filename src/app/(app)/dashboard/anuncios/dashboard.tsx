@@ -154,42 +154,62 @@ export function AnaliseDashboard({
             O comparativo desenha métricas de outro período para benchmarking.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
+        <CardContent className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} />
           <AccountFilter
             accounts={accounts}
             value={accountId}
             onChange={setAccountId}
           />
-          <Select
-            value={campaignId}
-            onValueChange={(v) => setCampaignId(v ?? ALL_CAMPAIGNS)}
-          >
-            <SelectTrigger className="w-[220px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_CAMPAIGNS}>Todas as campanhas</SelectItem>
-              {campaigns.map((c) => {
-                const statusLabel = isCampaignStatus(c.status)
-                  ? CAMPAIGN_STATUS_LABELS[c.status]
-                  : c.status;
-                return (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name} · {statusLabel}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              placeholder="Buscar SKU"
-              className="w-[220px] pl-9"
-            />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Campanha
+            </span>
+            <Select
+              value={campaignId}
+              onValueChange={(v) => setCampaignId(v ?? ALL_CAMPAIGNS)}
+            >
+              <SelectTrigger className="w-[220px]">
+                <SelectValue>
+                  {(v) => {
+                    if (!v || v === ALL_CAMPAIGNS) return "Todas as campanhas";
+                    const c = campaigns.find((c) => c.id === v);
+                    if (!c) return "Selecione";
+                    const statusLabel = isCampaignStatus(c.status)
+                      ? CAMPAIGN_STATUS_LABELS[c.status]
+                      : c.status;
+                    return `${c.name} · ${statusLabel}`;
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_CAMPAIGNS}>Todas as campanhas</SelectItem>
+                {campaigns.map((c) => {
+                  const statusLabel = isCampaignStatus(c.status)
+                    ? CAMPAIGN_STATUS_LABELS[c.status]
+                    : c.status;
+                  return (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name} · {statusLabel}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              SKU
+            </span>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="Buscar SKU"
+                className="w-[220px] pl-9"
+              />
+            </div>
           </div>
           {loading && (
             <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
