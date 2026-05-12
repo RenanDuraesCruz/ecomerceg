@@ -39,7 +39,6 @@ export default async function IntegracoesPage() {
     <>
       <AppTopbar
         title="Integrações"
-        subtitle="Conecte suas contas de marketplaces e ERPs"
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">

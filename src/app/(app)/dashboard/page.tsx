@@ -20,7 +20,6 @@ export default async function DashboardPage() {
     <>
       <AppTopbar
         title="Dashboard"
-        subtitle="Relatórios e análises"
         user={{ name: user.name, email: user.email }}
       />
       <main className="flex-1 space-y-6 p-6">

@@ -32,6 +32,7 @@ export function AppTopbar({
             variant="ghost"
             size="icon-sm"
             aria-label="Voltar"
+            className="text-accent hover:bg-accent/10 hover:text-accent"
             render={<Link href={backHref} />}
           >
             <ArrowLeft className="h-4 w-4" />
