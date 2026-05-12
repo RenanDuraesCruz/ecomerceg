@@ -415,3 +415,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    4e40876..3f3aaa0  HEAD -> main
 [2026-05-12T19:23:24Z] pushed 3f3aaa0
+[main ed1f973] auto: 2026-05-12T19:30:36Z
+ 10 files changed, 339 insertions(+), 203 deletions(-)
+ create mode 100644 prisma/migrations/20260512192729_add_status_changed_at/migration.sql
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   3f3aaa0..ed1f973  HEAD -> main
+[2026-05-12T19:30:39Z] pushed ed1f973
