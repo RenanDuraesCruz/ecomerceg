@@ -27,7 +27,6 @@ import {
 } from "@/lib/integrations";
 import { rangeToQuery, type DateRange } from "@/lib/period";
 import { cn } from "@/lib/utils";
-import { ALL_ACCOUNTS } from "./account-filter";
 
 type ItemRow = {
   externalItemId: string;
@@ -99,17 +98,17 @@ function DeltaBadge({ current, previous }: { current: number; previous: number }
 
 export function ItemsPerformance({
   range,
-  accountId,
-  sellerId,
+  accountsCsv,
+  sellersCsv,
+  campaignsCsv,
   sku,
-  campaignId,
   compare,
 }: {
   range: DateRange;
-  accountId: string;
-  sellerId: string | null;
+  accountsCsv: string | null;
+  sellersCsv: string | null;
+  campaignsCsv: string | null;
   sku: string;
-  campaignId: string | null;
   compare: DateRange | null;
 }) {
   const [data, setData] = useState<ItemsResponse | null>(null);
@@ -127,9 +126,9 @@ export function ItemsPerformance({
 
     const params = new URLSearchParams(rangeToQuery(range));
     if (sku) params.set("sku", sku);
-    if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
-    if (sellerId) params.set("sellerId", sellerId);
-    if (campaignId) params.set("campaignId", campaignId);
+    if (accountsCsv) params.set("accountId", accountsCsv);
+    if (sellersCsv) params.set("sellerId", sellersCsv);
+    if (campaignsCsv) params.set("campaignId", campaignsCsv);
     if (compare) {
       const cq = rangeToQuery(compare);
       params.set("compareFrom", cq.from);
@@ -157,7 +156,7 @@ export function ItemsPerformance({
     return () => {
       cancelled = true;
     };
-  }, [range, accountId, sellerId, sku, campaignId, compare]);
+  }, [range, accountsCsv, sellersCsv, sku, campaignsCsv, compare]);
 
   const allItems = data?.items ?? [];
   const items = includeWithoutSales

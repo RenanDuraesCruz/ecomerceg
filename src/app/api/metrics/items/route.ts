@@ -204,16 +204,24 @@ export async function GET(request: Request) {
     }
   }
 
+  const parseCsv = (v: string | undefined) => {
+    if (!v) return undefined;
+    const parts = v.split(",").map((s) => s.trim()).filter(Boolean);
+    return parts.length > 0 ? parts : undefined;
+  };
+  const accountIdsCsv = parseCsv(parsed.data.accountId);
+  const sellerIdsCsv = parseCsv(parsed.data.sellerId);
+  const campaignIdsCsv = parseCsv(parsed.data.campaignId);
+
   const accountFilter: {
     userId: string;
-    id?: string;
-    responsibleSellerId?: string;
+    id?: { in: string[] };
+    responsibleSellerId?: { in: string[] };
   } = {
     userId: session.user.id,
   };
-  if (parsed.data.accountId) accountFilter.id = parsed.data.accountId;
-  if (parsed.data.sellerId)
-    accountFilter.responsibleSellerId = parsed.data.sellerId;
+  if (accountIdsCsv) accountFilter.id = { in: accountIdsCsv };
+  if (sellerIdsCsv) accountFilter.responsibleSellerId = { in: sellerIdsCsv };
   const accounts = await prisma.integrationAccount.findMany({
     where: accountFilter,
     select: { id: true, label: true, provider: true },
@@ -230,23 +238,24 @@ export async function GET(request: Request) {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
 
   const sku = parsed.data.sku?.trim() || undefined;
-  const campaignId = parsed.data.campaignId?.trim() || undefined;
 
-  // Lista de SKUs efetiva: união do sku= isolado (1 SKU) com os SKUs da
-  // campanha (N SKUs). Interseção quando ambos vêm — sku= é o filtro mais
-  // restritivo. allowedItemIds é derivado de OrderItem que casa o filtro
-  // dentro da janela principal (não da janela de compare).
+  // Lista de SKUs efetiva: união dos SKUs de TODAS as campanhas selecionadas.
+  // Interseção com sku= quando ambos vêm. allowedItemIds é derivado de
+  // OrderItem dentro da janela principal.
   let skuFilter: string[] | null = null;
-  if (campaignId) {
-    const campaign = await prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { userId: true, items: { select: { sku: true } } },
+  if (campaignIdsCsv && campaignIdsCsv.length > 0) {
+    const campaigns = await prisma.campaign.findMany({
+      where: { id: { in: campaignIdsCsv }, userId: session.user.id },
+      select: { id: true, items: { select: { sku: true } } },
     });
-    if (!campaign || campaign.userId !== session.user.id) {
+    if (campaigns.length !== campaignIdsCsv.length) {
       return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
     }
-    const campaignSkus = Array.from(new Set(campaign.items.map((i) => i.sku)));
-    skuFilter = sku ? campaignSkus.filter((s) => s === sku) : campaignSkus;
+    const campaignSkus = new Set<string>();
+    for (const c of campaigns) for (const i of c.items) campaignSkus.add(i.sku);
+    skuFilter = sku
+      ? Array.from(campaignSkus).filter((s) => s === sku)
+      : Array.from(campaignSkus);
   } else if (sku) {
     skuFilter = [sku];
   }

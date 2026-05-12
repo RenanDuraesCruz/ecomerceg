@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
 import {
   METRIC_KEYS,
   METRICS,
@@ -24,25 +25,18 @@ import {
   rangeToQuery,
   type DateRange,
 } from "@/lib/period";
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { CAMPAIGN_STATUS_LABELS, isCampaignStatus } from "@/lib/campaigns";
+import {
+  PROVIDER_LABELS,
+  type IntegrationProvider,
+} from "@/lib/integrations";
 
-import { AccountFilter, ALL_ACCOUNTS, type AccountOption } from "./account-filter";
 import { ItemsPerformance } from "./items-performance";
 import { MetricCard } from "./metric-card";
 import { MetricChart } from "./metric-chart";
 import { PeriodPicker, type PeriodState } from "./period-picker";
 
-const ALL_CAMPAIGNS = "__all__";
-const ALL_SELLERS = "__all__";
-
+export type AccountOption = { id: string; label: string; provider: string };
 export type CampaignOption = { id: string; name: string; status: string };
 export type SellerOption = { id: string; name: string };
 
@@ -70,6 +64,14 @@ const initialCustomCompare: DateRange = (() => {
   return { from: start, to: end };
 })();
 
+function FilterLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
 export function AnaliseDashboard({
   accounts,
   campaigns,
@@ -85,9 +87,9 @@ export function AnaliseDashboard({
     compare: "none",
     customCompare: initialCustomCompare,
   });
-  const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS);
-  const [sellerId, setSellerId] = useState<string>(ALL_SELLERS);
-  const [campaignId, setCampaignId] = useState<string>(ALL_CAMPAIGNS);
+  const [accountIds, setAccountIds] = useState<Set<string>>(new Set());
+  const [sellerIds, setSellerIds] = useState<Set<string>>(new Set());
+  const [campaignIds, setCampaignIds] = useState<Set<string>>(new Set());
   const [sku, setSku] = useState("");
   const [debouncedSku, setDebouncedSku] = useState("");
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
@@ -109,6 +111,39 @@ export function AnaliseDashboard({
     [range, period.compare, period.customCompare],
   );
 
+  const accountOptions = useMemo(
+    () =>
+      accounts.map((a) => ({
+        id: a.id,
+        name: `${PROVIDER_LABELS[a.provider as IntegrationProvider] ?? a.provider} · ${a.label}`,
+      })),
+    [accounts],
+  );
+
+  const campaignOptions = useMemo(
+    () =>
+      campaigns.map((c) => {
+        const statusLabel = isCampaignStatus(c.status)
+          ? CAMPAIGN_STATUS_LABELS[c.status]
+          : c.status;
+        return { id: c.id, name: `${c.name} · ${statusLabel}` };
+      }),
+    [campaigns],
+  );
+
+  const accountsCsv = useMemo(
+    () => (accountIds.size > 0 ? Array.from(accountIds).join(",") : null),
+    [accountIds],
+  );
+  const sellersCsv = useMemo(
+    () => (sellerIds.size > 0 ? Array.from(sellerIds).join(",") : null),
+    [sellerIds],
+  );
+  const campaignsCsv = useMemo(
+    () => (campaignIds.size > 0 ? Array.from(campaignIds).join(",") : null),
+    [campaignIds],
+  );
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -116,9 +151,9 @@ export function AnaliseDashboard({
 
     const params = new URLSearchParams(rangeToQuery(range));
     if (debouncedSku) params.set("sku", debouncedSku);
-    if (accountId !== ALL_ACCOUNTS) params.set("accountId", accountId);
-    if (sellerId !== ALL_SELLERS) params.set("sellerId", sellerId);
-    if (campaignId !== ALL_CAMPAIGNS) params.set("campaignId", campaignId);
+    if (accountsCsv) params.set("accountId", accountsCsv);
+    if (sellersCsv) params.set("sellerId", sellersCsv);
+    if (campaignsCsv) params.set("campaignId", campaignsCsv);
     if (compare) {
       const cq = rangeToQuery(compare);
       params.set("compareFrom", cq.from);
@@ -146,7 +181,7 @@ export function AnaliseDashboard({
     return () => {
       cancelled = true;
     };
-  }, [range, compare, debouncedSku, accountId, sellerId, campaignId]);
+  }, [range, compare, debouncedSku, accountsCsv, sellersCsv, campaignsCsv]);
 
   function toggleMetric(key: MetricKey) {
     setSelectedMetrics((current) => {
@@ -167,89 +202,50 @@ export function AnaliseDashboard({
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Filtros</CardTitle>
           <CardDescription className="text-xs">
-            O comparativo desenha métricas de outro período para benchmarking.
+            Loja, vendedor e campanha aceitam seleção múltipla. Vazio = sem filtro.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <PeriodPicker value={period} onChange={setPeriod} />
-          <AccountFilter
-            accounts={accounts}
-            value={accountId}
-            onChange={setAccountId}
-          />
+
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Vendedor
-            </span>
-            <Select
-              value={sellerId}
-              onValueChange={(v) => setSellerId(v ?? ALL_SELLERS)}
-            >
-              <SelectTrigger className="w-[180px]">
-                <SelectValue>
-                  {(v) => {
-                    if (!v || v === ALL_SELLERS) return "Todos os vendedores";
-                    const s = sellers.find((s) => s.id === v);
-                    return s?.name ?? "Selecione";
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_SELLERS}>Todos os vendedores</SelectItem>
-                {sellers.length === 0 ? (
-                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                    Nenhum vendedor cadastrado.
-                  </div>
-                ) : (
-                  sellers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
+            <FilterLabel>Loja</FilterLabel>
+            <MultiSelectFilter
+              options={accountOptions}
+              selected={accountIds}
+              onChange={setAccountIds}
+              placeholder="Todas as lojas"
+              width="w-[220px]"
+              emptyMessage="Nenhuma conta conectada"
+            />
           </div>
+
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Campanha
-            </span>
-            <Select
-              value={campaignId}
-              onValueChange={(v) => setCampaignId(v ?? ALL_CAMPAIGNS)}
-            >
-              <SelectTrigger className="w-[220px]">
-                <SelectValue>
-                  {(v) => {
-                    if (!v || v === ALL_CAMPAIGNS) return "Todas as campanhas";
-                    const c = campaigns.find((c) => c.id === v);
-                    if (!c) return "Selecione";
-                    const statusLabel = isCampaignStatus(c.status)
-                      ? CAMPAIGN_STATUS_LABELS[c.status]
-                      : c.status;
-                    return `${c.name} · ${statusLabel}`;
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_CAMPAIGNS}>Todas as campanhas</SelectItem>
-                {campaigns.map((c) => {
-                  const statusLabel = isCampaignStatus(c.status)
-                    ? CAMPAIGN_STATUS_LABELS[c.status]
-                    : c.status;
-                  return (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name} · {statusLabel}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+            <FilterLabel>Vendedor</FilterLabel>
+            <MultiSelectFilter
+              options={sellers}
+              selected={sellerIds}
+              onChange={setSellerIds}
+              placeholder="Todos os vendedores"
+              width="w-[180px]"
+              emptyMessage="Cadastre vendedores em /cadastros/vendedores"
+            />
           </div>
+
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              SKU
-            </span>
+            <FilterLabel>Campanha</FilterLabel>
+            <MultiSelectFilter
+              options={campaignOptions}
+              selected={campaignIds}
+              onChange={setCampaignIds}
+              placeholder="Todos os anúncios"
+              width="w-[220px]"
+              emptyMessage="Nenhuma campanha cadastrada"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <FilterLabel>SKU</FilterLabel>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -260,6 +256,7 @@ export function AnaliseDashboard({
               />
             </div>
           </div>
+
           {loading && (
             <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -306,10 +303,10 @@ export function AnaliseDashboard({
 
       <ItemsPerformance
         range={range}
-        accountId={accountId}
-        sellerId={sellerId === ALL_SELLERS ? null : sellerId}
+        accountsCsv={accountsCsv}
+        sellersCsv={sellersCsv}
+        campaignsCsv={campaignsCsv}
         sku={debouncedSku}
-        campaignId={campaignId === ALL_CAMPAIGNS ? null : campaignId}
         compare={compare}
       />
     </div>
