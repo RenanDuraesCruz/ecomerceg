@@ -190,7 +190,9 @@ function PodiumCard({
         )}
       >
         <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest leading-none">
-          {rank === 1 && <Flame className="h-3 w-3" />}
+          {rank === 1 && (
+            <Flame className="h-3 w-3 animate-flame text-orange-500" />
+          )}
           Top
         </div>
         <div className="text-2xl font-black leading-none">{rank}</div>
