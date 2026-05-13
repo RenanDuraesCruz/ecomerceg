@@ -19,9 +19,12 @@ const ITEMS_MULTIGET_CHUNK = 20; // ML aceita até 20 em /items?ids=...
 const VISITS_CONCURRENCY = 5;
 
 // Overlap aplicado em `sinceUpdatedAt` no incremental — orders cuja
-// `last_updated` caia logo antes do `lastSyncAt` da run anterior podem ter
-// chegado em flight; pegamos com folga.
-const INCREMENTAL_OVERLAP_MS = 60 * 60 * 1000;
+// `last_updated` caia antes do `lastSyncAt` da run anterior podem ter
+// chegado em flight ou tido updates atrasados; pegamos com folga.
+// 24h cobre o caso de ML atualizar uma order várias horas depois do paidAt
+// (descoberto em 13/05/2026: 25 orders de dia 12 só viraram visíveis no
+// incremental após gap >1h, drift de R$ 1585 vs painel ML até o backfill).
+const INCREMENTAL_OVERLAP_MS = 24 * 60 * 60 * 1000;
 
 // Janela rolling: dados mais antigos que isso são podados a cada sync.
 // Mantém SQLite enxuto e respeita ~6 meses de histórico que o painel
