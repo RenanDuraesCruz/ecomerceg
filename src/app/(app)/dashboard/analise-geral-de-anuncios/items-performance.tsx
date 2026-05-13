@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowDownRight, ArrowUpRight, ExternalLink, Loader2, Minus } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownRight,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  ExternalLink,
+  Loader2,
+  Minus,
+} from "lucide-react";
 
 import {
   Card,
@@ -72,6 +81,73 @@ function providerLabel(provider: string): string {
   return provider;
 }
 
+type SortKey =
+  | "grossSales"
+  | "ordersCount"
+  | "avgPrice"
+  | "share"
+  | "unitsSold"
+  | "visits"
+  | "conversion";
+type SortDir = "asc" | "desc";
+
+const SORT_LABELS: Record<SortKey, string> = {
+  grossSales: "Vendas Brutas",
+  ordersCount: "Qtd. Vendas",
+  avgPrice: "Preço Médio",
+  share: "% Participação",
+  unitsSold: "Unidades",
+  visits: "Visitas",
+  conversion: "Conversão",
+};
+
+function getSortValue(item: ItemRow, key: SortKey, totalGross: number): number {
+  switch (key) {
+    case "grossSales":
+      return item.grossSales;
+    case "ordersCount":
+      return item.ordersCount;
+    case "avgPrice":
+      return item.unitsSold > 0 ? item.grossSales / item.unitsSold : 0;
+    case "share":
+      return totalGross > 0 ? item.grossSales / totalGross : 0;
+    case "unitsSold":
+      return item.unitsSold;
+    case "visits":
+      return item.visits;
+    case "conversion":
+      return item.visits > 0 ? item.ordersCount / item.visits : 0;
+  }
+}
+
+function SortableHead({
+  sortKey,
+  sort,
+  onToggle,
+}: {
+  sortKey: SortKey;
+  sort: { key: SortKey; dir: SortDir };
+  onToggle: (k: SortKey) => void;
+}) {
+  const active = sort.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "desc" ? ArrowDown : ArrowUp;
+  return (
+    <TableHead className="text-right">
+      <button
+        type="button"
+        onClick={() => onToggle(sortKey)}
+        className={cn(
+          "ml-auto inline-flex select-none items-center gap-1 transition-colors hover:text-foreground",
+          active ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {SORT_LABELS[sortKey]}
+        <Icon className={cn("h-3 w-3", !active && "opacity-40")} />
+      </button>
+    </TableHead>
+  );
+}
+
 function DeltaIcon({ direction }: { direction: DeltaDirection }) {
   if (direction === "up") return <ArrowUpRight className="h-3 w-3 text-emerald-600" />;
   if (direction === "down") return <ArrowDownRight className="h-3 w-3 text-rose-600" />;
@@ -115,6 +191,18 @@ export function ItemsPerformance({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [includeWithoutSales, setIncludeWithoutSales] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
+    key: "grossSales",
+    dir: "desc",
+  });
+
+  function toggleSort(key: SortKey) {
+    setSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: "desc" },
+    );
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -159,11 +247,21 @@ export function ItemsPerformance({
   }, [range, accountsCsv, sellersCsv, sku, campaignsCsv, compare]);
 
   const allItems = data?.items ?? [];
-  const items = includeWithoutSales
+  const filteredItems = includeWithoutSales
     ? allItems
     : allItems.filter((i) => i.grossSales > 0 || i.ordersCount > 0);
   const totalGross = data?.totals.grossSales ?? 0;
-  const hiddenCount = allItems.length - items.length;
+  const hiddenCount = allItems.length - filteredItems.length;
+
+  const items = useMemo(() => {
+    const sorted = [...filteredItems];
+    sorted.sort((a, b) => {
+      const va = getSortValue(a, sort.key, totalGross);
+      const vb = getSortValue(b, sort.key, totalGross);
+      return sort.dir === "asc" ? va - vb : vb - va;
+    });
+    return sorted;
+  }, [filteredItems, sort, totalGross]);
 
   const compareMap = useMemo(() => {
     const m = new Map<string, CompareRow>();
@@ -182,8 +280,10 @@ export function ItemsPerformance({
             <CardTitle className="text-base">Desempenho dos seus anúncios</CardTitle>
             <CardDescription className="text-xs">
               {includeWithoutSales
-                ? "Inclui anúncios com visitas mas sem vendas. Ordenado por Vendas Brutas."
-                : "Anúncios que venderam no período, ordenados por Vendas Brutas."}
+                ? "Inclui anúncios com visitas mas sem vendas."
+                : "Anúncios que venderam no período."}{" "}
+              Ordenado por {SORT_LABELS[sort.key]} (
+              {sort.dir === "desc" ? "maior → menor" : "menor → maior"}).
             </CardDescription>
           </div>
           <div className="flex items-center gap-3">
@@ -223,13 +323,13 @@ export function ItemsPerformance({
                 <TableHead>Plataforma</TableHead>
                 <TableHead>Conta</TableHead>
                 <TableHead className="min-w-[320px] max-w-[380px]">Anúncio</TableHead>
-                <TableHead className="text-right">Vendas Brutas</TableHead>
-                <TableHead className="text-right">Qtd. Vendas</TableHead>
-                <TableHead className="text-right">Preço Médio</TableHead>
-                <TableHead className="text-right">% Participação</TableHead>
-                <TableHead className="text-right">Unidades</TableHead>
-                <TableHead className="text-right">Visitas</TableHead>
-                <TableHead className="text-right">Conversão</TableHead>
+                <SortableHead sortKey="grossSales" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="ordersCount" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="avgPrice" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="share" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="unitsSold" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="visits" sort={sort} onToggle={toggleSort} />
+                <SortableHead sortKey="conversion" sort={sort} onToggle={toggleSort} />
               </TableRow>
             </TableHeader>
             <TableBody>
