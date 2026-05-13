@@ -54,6 +54,16 @@ const initialCustom: DateRange = (() => {
   return { from: yesterday, to: yesterday };
 })();
 
+function fmtDateRange(r: DateRange): string {
+  const fmt = (d: Date) =>
+    d.toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  return `${fmt(r.from)} – ${fmt(r.to)}`;
+}
+
 const initialCustomCompare: DateRange = (() => {
   // Default do comparativo personalizado: 7 dias antes do "yesterday" inicial.
   const end = new Date();
@@ -269,6 +279,17 @@ export function AnaliseDashboard({
           )}
         </CardContent>
       </Card>
+
+      <div className="text-xs text-muted-foreground">
+        Atual:{" "}
+        <span className="font-medium text-foreground">{fmtDateRange(range)}</span>
+        {compare && (
+          <>
+            {" "}· Comparado:{" "}
+            <span className="font-medium text-foreground">{fmtDateRange(compare)}</span>
+          </>
+        )}
+      </div>
 
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
