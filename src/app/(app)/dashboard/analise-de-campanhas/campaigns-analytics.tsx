@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { ImageOff, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownRight, ArrowUpRight, ImageOff, Loader2, Minus } from "lucide-react";
 
 import {
   Card,
@@ -20,11 +21,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  CAMPAIGN_STATUSES,
-  CAMPAIGN_STATUS_LABELS,
-} from "@/lib/campaigns";
-import { formatMetric } from "@/lib/format";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
+  CAMPAIGN_STATUSES,
+  CAMPAIGN_STATUS_BADGE,
+  CAMPAIGN_STATUS_LABELS,
+  daysSince,
+  isCampaignStatus,
+} from "@/lib/campaigns";
+import { formatDelta, formatMetric, type DeltaDirection } from "@/lib/format";
+import {
+  compareRange,
   PERIOD_LABELS,
   PERIOD_PRESETS,
   rangeFromPreset,
@@ -78,10 +91,12 @@ const RANK_FORMAT: Record<RankMetric, "currency" | "number"> = {
   units: "number",
 };
 
-type DashboardView = "top-campaigns";
+type DashboardView = "top-campaigns" | "review-aging" | "compare";
 
 const VIEW_LABELS: Record<DashboardView, string> = {
   "top-campaigns": "Top campanhas",
+  "review-aging": "Tempo em revisão",
+  compare: "Comparativo de períodos",
 };
 
 const initialCustom: DateRange = (() => {
@@ -355,6 +370,415 @@ function TopCampaignsChart({
   );
 }
 
+// ────────────────────────────── Resumo (KPIs) ──────────────────────────────
+
+function SummaryCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <Card>
+      <CardContent className="space-y-1 py-3">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-xl font-semibold tabular-nums">{value}</div>
+        {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SummaryHeader({
+  campaigns,
+  kpisMap,
+}: {
+  campaigns: CampaignRow[];
+  kpisMap: Record<string, Kpis>;
+}) {
+  const agg = useMemo(() => {
+    let revenue = 0;
+    let units = 0;
+    let orders = 0;
+    let visits = 0;
+    // Margem realizada ponderada por receita (apenas campanhas com margem)
+    let revenueWithMargin = 0;
+    let marginValueSum = 0;
+    for (const c of campaigns) {
+      const k = kpisMap[c.id];
+      if (!k) continue;
+      revenue += k.revenue;
+      units += k.units;
+      orders += k.ordersCount;
+      visits += k.visits;
+      if (k.realizedMargin != null) {
+        revenueWithMargin += k.revenue;
+        marginValueSum += k.realizedMargin * k.revenue;
+      }
+    }
+    const realizedMargin =
+      revenueWithMargin > 0 ? marginValueSum / revenueWithMargin : null;
+    const conversion = visits > 0 ? orders / visits : null;
+    return { revenue, units, orders, visits, realizedMargin, conversion };
+  }, [campaigns, kpisMap]);
+
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <SummaryCard label="Faturamento" value={formatMetric(agg.revenue, "currency")} />
+      <SummaryCard label="Pedidos" value={formatMetric(agg.orders, "number")} />
+      <SummaryCard label="Unidades" value={formatMetric(agg.units, "number")} />
+      <SummaryCard label="Visitas" value={formatMetric(agg.visits, "number")} />
+      <SummaryCard
+        label="Conversão"
+        value={agg.conversion != null ? formatMetric(agg.conversion, "percent") : "—"}
+        hint="pedidos / visitas"
+      />
+      <SummaryCard
+        label="Margem realizada"
+        value={
+          agg.realizedMargin != null ? formatMetric(agg.realizedMargin, "percent") : "—"
+        }
+        hint="ponderada por receita"
+      />
+    </div>
+  );
+}
+
+// ─────────────────────── Tempo em revisão (kanban) ───────────────────────
+
+const REVIEW_BUCKETS = [
+  {
+    key: "0-30",
+    label: "Recente",
+    range: "0–30 dias",
+    min: 0,
+    max: 30,
+    header: "bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-100 dark:border-emerald-900",
+  },
+  {
+    key: "31-60",
+    label: "Atenção",
+    range: "31–60 dias",
+    min: 31,
+    max: 60,
+    header: "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:border-amber-900",
+  },
+  {
+    key: "61-90",
+    label: "Crítico",
+    range: "61–90 dias",
+    min: 61,
+    max: 90,
+    header: "bg-orange-100 text-orange-900 border-orange-200 dark:bg-orange-950/40 dark:text-orange-100 dark:border-orange-900",
+  },
+  {
+    key: "91+",
+    label: "Urgente",
+    range: "91+ dias",
+    min: 91,
+    max: Infinity,
+    header: "bg-rose-100 text-rose-900 border-rose-200 dark:bg-rose-950/40 dark:text-rose-100 dark:border-rose-900",
+  },
+] as const;
+
+function ReviewCampaignCard({
+  campaign,
+  days,
+  revenue,
+}: {
+  campaign: CampaignRow;
+  days: number;
+  revenue: number;
+}) {
+  const visibleSellers = campaign.sellers.slice(0, 2);
+  const extra = campaign.sellers.length - visibleSellers.length;
+  return (
+    <Link
+      href={`/cadastros/campanhas/${campaign.id}`}
+      className="block rounded-lg border bg-card p-3 transition-colors hover:border-accent hover:bg-muted/40"
+    >
+      <div className="text-sm font-medium leading-tight">{campaign.name}</div>
+      {campaign.productFamily && (
+        <div className="mt-0.5 text-[11px] text-muted-foreground">
+          {campaign.productFamily}
+        </div>
+      )}
+      <div className="mt-2 text-base font-semibold tabular-nums">
+        {formatMetric(revenue, "currency")}
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span>{campaign.itemsCount} {campaign.itemsCount === 1 ? "item" : "itens"}</span>
+        <span>há {days} {days === 1 ? "dia" : "dias"}</span>
+      </div>
+      {visibleSellers.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {visibleSellers.map((s) => (
+            <span
+              key={s.id}
+              className={cn(
+                "inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-[10px]",
+                s.active
+                  ? "border-border bg-muted text-foreground"
+                  : "border-dashed border-border bg-transparent text-muted-foreground",
+              )}
+            >
+              <span className="truncate">{s.name}{!s.active && " (inativo)"}</span>
+            </span>
+          ))}
+          {extra > 0 && (
+            <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
+              +{extra}
+            </span>
+          )}
+        </div>
+      )}
+    </Link>
+  );
+}
+
+function ReviewAgingBoard({
+  campaigns,
+  kpisMap,
+}: {
+  campaigns: CampaignRow[];
+  kpisMap: Record<string, Kpis>;
+}) {
+  const reviewCampaigns = useMemo(
+    () => campaigns.filter((c) => c.status === "revisao"),
+    [campaigns],
+  );
+
+  const bucketed = useMemo(() => {
+    const map = new Map<string, { campaign: CampaignRow; days: number; revenue: number }[]>();
+    for (const b of REVIEW_BUCKETS) map.set(b.key, []);
+    for (const c of reviewCampaigns) {
+      const days = daysSince(c.statusChangedAt);
+      const bucket = REVIEW_BUCKETS.find((b) => days >= b.min && days <= b.max);
+      if (!bucket) continue;
+      const revenue = kpisMap[c.id]?.revenue ?? 0;
+      map.get(bucket.key)!.push({ campaign: c, days, revenue });
+    }
+    // Ordena cada coluna: mais antigo primeiro (descendente em dias)
+    for (const arr of map.values()) arr.sort((a, b) => b.days - a.days);
+    return map;
+  }, [reviewCampaigns, kpisMap]);
+
+  if (reviewCampaigns.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          Nenhuma campanha em revisão.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {REVIEW_BUCKETS.map((b) => {
+        const items = bucketed.get(b.key) ?? [];
+        return (
+          <div key={b.key} className="flex flex-col gap-2">
+            <div
+              className={cn(
+                "flex items-center justify-between rounded-md border px-3 py-2",
+                b.header,
+              )}
+            >
+              <div>
+                <div className="text-sm font-semibold leading-none">{b.label}</div>
+                <div className="mt-0.5 text-[11px] opacity-80">{b.range}</div>
+              </div>
+              <div className="text-lg font-bold tabular-nums">{items.length}</div>
+            </div>
+            <div className="flex flex-col gap-2">
+              {items.length === 0 ? (
+                <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+                  Nenhuma campanha nessa faixa.
+                </div>
+              ) : (
+                items.map(({ campaign, days, revenue }) => (
+                  <ReviewCampaignCard
+                    key={campaign.id}
+                    campaign={campaign}
+                    days={days}
+                    revenue={revenue}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ──────────────────────── Comparativo de períodos ────────────────────────
+
+function DeltaIcon({ direction }: { direction: DeltaDirection }) {
+  if (direction === "up") return <ArrowUpRight className="h-3 w-3 text-emerald-600" />;
+  if (direction === "down") return <ArrowDownRight className="h-3 w-3 text-rose-600" />;
+  return <Minus className="h-3 w-3 text-muted-foreground" />;
+}
+
+function DeltaCell({ current, previous }: { current: number; previous: number }) {
+  const { label, direction } = formatDelta(current, previous);
+  return (
+    <div className="flex items-center justify-end gap-1 text-xs">
+      <DeltaIcon direction={direction} />
+      <span
+        className={cn(
+          "tabular-nums",
+          direction === "up" && "text-emerald-600",
+          direction === "down" && "text-rose-600",
+          direction === "flat" && "text-muted-foreground",
+        )}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const s = isCampaignStatus(status) ? status : null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
+        s ? CAMPAIGN_STATUS_BADGE[s] : "border-border bg-muted text-foreground",
+      )}
+    >
+      {s ? CAMPAIGN_STATUS_LABELS[s] : status}
+    </span>
+  );
+}
+
+function ComparativoTable({
+  campaigns,
+  kpisMap,
+  kpisMapPrev,
+  range,
+  compare,
+}: {
+  campaigns: CampaignRow[];
+  kpisMap: Record<string, Kpis>;
+  kpisMapPrev: Record<string, Kpis> | null;
+  range: DateRange;
+  compare: DateRange | null;
+}) {
+  const rows = useMemo(() => {
+    const list = campaigns.map((c) => {
+      const cur = kpisMap[c.id];
+      const prev = kpisMapPrev?.[c.id];
+      return {
+        c,
+        cur: {
+          revenue: cur?.revenue ?? 0,
+          orders: cur?.ordersCount ?? 0,
+          conversion: cur && cur.visits > 0 ? cur.ordersCount / cur.visits : 0,
+        },
+        prev: {
+          revenue: prev?.revenue ?? 0,
+          orders: prev?.ordersCount ?? 0,
+          conversion: prev && prev.visits > 0 ? prev.ordersCount / prev.visits : 0,
+        },
+      };
+    });
+    return list
+      .filter((r) => r.cur.revenue > 0 || r.prev.revenue > 0)
+      .sort((a, b) => b.cur.revenue - a.cur.revenue);
+  }, [campaigns, kpisMap, kpisMapPrev]);
+
+  function fmtRange(r: DateRange) {
+    const fmt = (d: Date) =>
+      d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    return `${fmt(r.from)} – ${fmt(r.to)}`;
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <CardTitle className="text-base">Comparativo de períodos</CardTitle>
+          <div className="text-xs text-muted-foreground">
+            Atual <span className="font-medium text-foreground">{fmtRange(range)}</span>
+            {compare && (
+              <>
+                {" "}vs anterior <span className="font-medium text-foreground">{fmtRange(compare)}</span>
+              </>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Sem campanhas com vendas em nenhum dos dois períodos.
+          </div>
+        ) : (
+          <Table className="w-full text-xs [&_td]:py-2 [&_th]:h-9 [&_th]:px-2 [&_td]:px-2">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="min-w-[200px]">Campanha</TableHead>
+                <TableHead className="text-right">Faturamento</TableHead>
+                <TableHead className="text-right text-muted-foreground">Anterior</TableHead>
+                <TableHead className="text-right">Δ Faturamento</TableHead>
+                <TableHead className="text-right">Pedidos</TableHead>
+                <TableHead className="text-right">Δ Pedidos</TableHead>
+                <TableHead className="text-right">Conversão</TableHead>
+                <TableHead className="text-right">Δ Conversão</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ c, cur, prev }) => (
+                <TableRow key={c.id}>
+                  <TableCell>
+                    <Link
+                      href={`/cadastros/campanhas/${c.id}`}
+                      className="flex flex-col gap-1 hover:underline"
+                    >
+                      <span className="font-medium">{c.name}</span>
+                      <span>
+                        <StatusBadge status={c.status} />
+                      </span>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.revenue, "currency")}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                    {formatMetric(prev.revenue, "currency")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.revenue} previous={prev.revenue} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.orders, "number")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.orders} previous={prev.orders} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.conversion, "percent")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.conversion} previous={prev.conversion} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ───────────────────────────── Page (top-level) ─────────────────────────────
 
 export function CampaignsAnalytics({
@@ -376,13 +800,21 @@ export function CampaignsAnalytics({
     [],
   );
   const [kpisMap, setKpisMap] = useState<Record<string, Kpis>>({});
+  const [kpisMapPrev, setKpisMapPrev] = useState<Record<string, Kpis> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingPrev, setLoadingPrev] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<DashboardView>("top-campaigns");
 
   const range = useMemo(
     () => rangeFromPreset(period.preset, period.custom),
     [period],
+  );
+
+  // Período anterior derivado do atual (mesma duração imediatamente antes).
+  const previousRange = useMemo(
+    () => compareRange(range, "previous"),
+    [range],
   );
 
   useEffect(() => {
@@ -411,6 +843,38 @@ export function CampaignsAnalytics({
       cancelled = true;
     };
   }, [range]);
+
+  // Fetch do período anterior — só quando o usuário entra na view de
+  // comparativo. Evita chamadas extras pra quem não precisa.
+  useEffect(() => {
+    if (view !== "compare" || !previousRange) {
+      setKpisMapPrev(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPrev(true);
+    const params = new URLSearchParams(rangeToQuery(previousRange));
+    fetch(`/api/campaigns/analytics?${params.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Erro ao carregar período anterior");
+        return (await res.json()) as { kpis: Record<string, Kpis> };
+      })
+      .then((json) => {
+        if (cancelled) return;
+        setKpisMapPrev(json.kpis);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setKpisMapPrev({});
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoadingPrev(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, previousRange]);
 
   const filteredCampaigns = useMemo(() => {
     return initial.filter((c) => {
@@ -487,7 +951,7 @@ export function CampaignsAnalytics({
           </div>
 
           <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-            {loading && (
+            {(loading || loadingPrev) && (
               <span className="flex items-center gap-1.5">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 atualizando…
@@ -506,6 +970,8 @@ export function CampaignsAnalytics({
           {error}
         </div>
       )}
+
+      <SummaryHeader campaigns={filteredCampaigns} kpisMap={kpisMap} />
 
       <div className="flex flex-wrap gap-2">
         {(Object.keys(VIEW_LABELS) as DashboardView[]).map((v) => {
@@ -530,6 +996,18 @@ export function CampaignsAnalytics({
 
       {view === "top-campaigns" && (
         <TopCampaignsChart campaigns={filteredCampaigns} kpisMap={kpisMap} />
+      )}
+      {view === "review-aging" && (
+        <ReviewAgingBoard campaigns={filteredCampaigns} kpisMap={kpisMap} />
+      )}
+      {view === "compare" && (
+        <ComparativoTable
+          campaigns={filteredCampaigns}
+          kpisMap={kpisMap}
+          kpisMapPrev={kpisMapPrev}
+          range={range}
+          compare={previousRange}
+        />
       )}
     </div>
   );

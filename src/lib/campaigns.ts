@@ -33,3 +33,14 @@ export function computeMargin(price: number | null | undefined, cost: number | n
   if (price <= 0) return null;
   return (price - cost) / price;
 }
+
+// Dias de calendário no fuso local desde `iso` até agora. Compara datas (year,
+// month, day) em vez de millisegundos brutos — sem isso, mudança ontem às 18h
+// vista hoje às 9h apareceria como "0 dias" mesmo já sendo outro dia.
+export function daysSince(iso: string): number {
+  const then = new Date(iso);
+  const now = new Date();
+  const thenMidnight = Date.UTC(then.getFullYear(), then.getMonth(), then.getDate());
+  const nowMidnight = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((nowMidnight - thenMidnight) / 86_400_000));
+}

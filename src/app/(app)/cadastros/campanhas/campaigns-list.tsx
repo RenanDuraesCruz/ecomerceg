@@ -36,6 +36,7 @@ import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_BADGE,
   CAMPAIGN_STATUS_LABELS,
+  daysSince,
   type CampaignStatus,
   isCampaignStatus,
 } from "@/lib/campaigns";
@@ -54,16 +55,6 @@ type CampaignRow = {
 };
 
 type SellerOption = { id: string; name: string };
-
-function daysSince(iso: string): number {
-  // Diferença em dias de calendário no fuso local — não em janelas de 24h.
-  // Sem isso, mudança ontem às 18h vista hoje às 9h ficaria como "hoje".
-  const then = new Date(iso);
-  const now = new Date();
-  const thenMidnight = Date.UTC(then.getFullYear(), then.getMonth(), then.getDate());
-  const nowMidnight = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.max(0, Math.round((nowMidnight - thenMidnight) / 86_400_000));
-}
 
 function daysInStatusLabel(n: number, statusLabel: string): string {
   const prefix = n === 0 ? "hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`;
