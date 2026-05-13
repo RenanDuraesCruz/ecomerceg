@@ -87,6 +87,9 @@ type CampaignRow = {
   statusChangedAt: string;
   itemsCount: number;
   sellers: { id: string; name: string; active: boolean }[];
+  // Soma total de dias que a campanha passou em status=revisao (de todas as
+  // passagens). null se nunca passou por revisão.
+  revisaoDurationDays: number | null;
 };
 
 type SellerOption = { id: string; name: string };
@@ -509,13 +512,21 @@ function ReviewCampaignCard({
   campaign,
   days,
   revenue,
+  mode = "current",
 }: {
   campaign: CampaignRow;
   days: number;
   revenue: number;
+  // "current": dias desde a entrada em revisão (ainda em revisão)
+  // "completed": tempo total que passou em revisão antes de finalizar
+  mode?: "current" | "completed";
 }) {
   const visibleSellers = campaign.sellers.slice(0, 2);
   const extra = campaign.sellers.length - visibleSellers.length;
+  const daysLabel =
+    mode === "completed"
+      ? `${days} ${days === 1 ? "dia" : "dias"} em revisão`
+      : `há ${days} ${days === 1 ? "dia" : "dias"}`;
   return (
     <Link
       href={`/cadastros/campanhas/${campaign.id}`}
@@ -532,7 +543,7 @@ function ReviewCampaignCard({
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span>{campaign.itemsCount} {campaign.itemsCount === 1 ? "item" : "itens"}</span>
-        <span>há {days} {days === 1 ? "dia" : "dias"}</span>
+        <span>{daysLabel}</span>
       </div>
       {visibleSellers.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -559,6 +570,12 @@ function ReviewCampaignCard({
     </Link>
   );
 }
+
+// Header da coluna "Finalizadas (passaram por revisão)" — paleta slate pra
+// diferenciar visualmente das 4 colunas de "em revisão" (família sky), sem
+// implicar julgamento positivo/negativo.
+const FINALIZED_HEADER =
+  "bg-slate-100 text-slate-900 border-slate-200 dark:bg-slate-800/50 dark:text-slate-100 dark:border-slate-700";
 
 function ReviewAgingBoard({
   campaigns,
@@ -587,18 +604,33 @@ function ReviewAgingBoard({
     return map;
   }, [reviewCampaigns, kpisMap]);
 
-  if (reviewCampaigns.length === 0) {
+  // Finalizadas que passaram por revisão em algum momento — sorted por tempo
+  // total em revisão (desc), pra mostrar primeiro as que mais demoraram.
+  const finalized = useMemo(
+    () =>
+      campaigns
+        .filter((c) => c.status === "finalizada" && c.revisaoDurationDays != null)
+        .map((c) => ({
+          campaign: c,
+          days: c.revisaoDurationDays!,
+          revenue: kpisMap[c.id]?.revenue ?? 0,
+        }))
+        .sort((a, b) => b.days - a.days),
+    [campaigns, kpisMap],
+  );
+
+  if (reviewCampaigns.length === 0 && finalized.length === 0) {
     return (
       <Card>
         <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Nenhuma campanha em revisão.
+          Nenhuma campanha em revisão ou finalizada após revisão.
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {REVIEW_BUCKETS.map((b) => {
         const items = bucketed.get(b.key) ?? [];
         return (
@@ -631,6 +663,39 @@ function ReviewAgingBoard({
           </div>
         );
       })}
+
+      {/* 5ª coluna: finalizadas que passaram por revisão */}
+      <div className="flex flex-col gap-2">
+        <div
+          className={cn(
+            "flex items-center justify-between rounded-md border px-3 py-2",
+            FINALIZED_HEADER,
+          )}
+        >
+          <div>
+            <div className="text-sm font-semibold leading-tight">Finalizadas</div>
+            <div className="mt-0.5 text-[11px] opacity-80">passou por revisão</div>
+          </div>
+          <div className="text-lg font-bold tabular-nums">{finalized.length}</div>
+        </div>
+        <div className="flex flex-col gap-2">
+          {finalized.length === 0 ? (
+            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+              Nenhuma campanha finalizada que passou por revisão.
+            </div>
+          ) : (
+            finalized.map(({ campaign, days, revenue }) => (
+              <ReviewCampaignCard
+                key={campaign.id}
+                campaign={campaign}
+                days={days}
+                revenue={revenue}
+                mode="completed"
+              />
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }

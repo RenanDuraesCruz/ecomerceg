@@ -18,6 +18,10 @@ export default async function AnaliseDeCampanhasPage() {
         sellers: {
           include: { seller: { select: { id: true, name: true, active: true } } },
         },
+        statusLogs: {
+          orderBy: { enteredAt: "asc" },
+          select: { status: true, enteredAt: true },
+        },
       },
     }),
     prisma.seller.findMany({
@@ -26,6 +30,25 @@ export default async function AnaliseDeCampanhasPage() {
       select: { id: true, name: true },
     }),
   ]);
+
+  // Soma o tempo total que cada campanha passou em "revisao", olhando o log:
+  // pra cada entry de status=revisao, o fim é a próxima transição (ou agora,
+  // se ainda estiver em revisao). Cobre o caso de a campanha ter passado por
+  // revisão múltiplas vezes (revisao → andamento → revisao → finalizada).
+  function revisaoDurationDays(
+    logs: { status: string; enteredAt: Date }[],
+  ): number | null {
+    let totalMs = 0;
+    let hadRevisao = false;
+    for (let i = 0; i < logs.length; i++) {
+      if (logs[i].status !== "revisao") continue;
+      hadRevisao = true;
+      const end = logs[i + 1]?.enteredAt.getTime() ?? Date.now();
+      totalMs += end - logs[i].enteredAt.getTime();
+    }
+    if (!hadRevisao) return null;
+    return Math.max(0, Math.round(totalMs / 86_400_000));
+  }
 
   return (
     <>
@@ -51,6 +74,7 @@ export default async function AnaliseDeCampanhasPage() {
               name: cs.seller.name,
               active: cs.seller.active,
             })),
+            revisaoDurationDays: revisaoDurationDays(c.statusLogs),
           }))}
           sellers={sellers}
         />
