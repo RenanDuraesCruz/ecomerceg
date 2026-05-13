@@ -909,7 +909,7 @@ function ComparativoTable({
           <div>
             <CardTitle className="text-base">Comparativo de períodos</CardTitle>
             <CardDescription className="text-xs">
-              Campanhas com vendas em ao menos um dos períodos. Ordenado por{" "}
+              Resultado das campanhas no período. Ordenado por{" "}
               {COMPARE_SORT_LABELS[sort.key]} (
               {sort.key === "name"
                 ? sort.dir === "asc"
