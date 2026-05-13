@@ -175,39 +175,3 @@
   }
 }
 
-/* Pixel-flame "flicker": animação stepped (jumpy) para sensação 8-bit.
- * Cada strip da borda usa scaleY/X com transform-origin colado na imagem,
- * pra chamas só "respirarem" pra fora — nunca pra dentro do produto. */
-@keyframes pf-flick-v {
-  0% { transform: scaleY(1) scaleX(1); }
-  33% { transform: scaleY(0.7) scaleX(1.05); }
-  66% { transform: scaleY(1.15) scaleX(0.92); }
-  100% { transform: scaleY(0.9) scaleX(1); }
-}
-@keyframes pf-flick-h {
-  0% { transform: scaleX(1) scaleY(1); }
-  33% { transform: scaleX(0.7) scaleY(1.05); }
-  66% { transform: scaleX(1.15) scaleY(0.92); }
-  100% { transform: scaleX(0.9) scaleY(1); }
-}
-
-.pixel-flame-svg .pf-strip { transform-box: fill-box; }
-.pixel-flame-svg .pf-strip--top {
-  transform-origin: 50% 100%;
-  animation: pf-flick-v 0.42s steps(3) infinite;
-}
-.pixel-flame-svg .pf-strip--bottom {
-  transform-origin: 50% 0%;
-  animation: pf-flick-v 0.42s steps(3) infinite;
-  animation-delay: 0.1s;
-}
-.pixel-flame-svg .pf-strip--left {
-  transform-origin: 100% 50%;
-  animation: pf-flick-h 0.42s steps(3) infinite;
-  animation-delay: 0.06s;
-}
-.pixel-flame-svg .pf-strip--right {
-  transform-origin: 0% 50%;
-  animation: pf-flick-h 0.42s steps(3) infinite;
-  animation-delay: 0.14s;
-}

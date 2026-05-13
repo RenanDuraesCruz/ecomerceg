@@ -164,125 +164,28 @@ function Thumbnail({
   );
 }
 
-// Cores do flame, do tip (brilhante) à base (escura).
-const PF_COLORS = {
-  TIP: "#fef3c7",
-  Y: "#facc15",
-  O: "#f97316",
-  D: "#ea580c",
-  R: "#b91c1c",
-  K: "#7c2d12",
-} as const;
-
-// "Pixel art" do flame apontando pra cima — 5 art-pixels wide × 8 tall.
-// Cada linha define x0 (start), x1 (end exclusive), e cor.
-const FLAME_UP_ROWS: { y: number; x0: number; x1: number; c: string }[] = [
-  { y: 0, x0: 2, x1: 3, c: PF_COLORS.TIP }, // tip
-  { y: 1, x0: 1, x1: 4, c: PF_COLORS.Y },
-  { y: 2, x0: 0, x1: 5, c: PF_COLORS.Y },
-  { y: 3, x0: 0, x1: 5, c: PF_COLORS.O },
-  { y: 4, x0: 0, x1: 5, c: PF_COLORS.O },
-  { y: 5, x0: 0, x1: 5, c: PF_COLORS.D },
-  { y: 6, x0: 1, x1: 4, c: PF_COLORS.R }, // waist
-  { y: 7, x0: 0, x1: 5, c: PF_COLORS.K }, // base
-];
-
-type PfPixel = { x: number; y: number; c: string };
-function expand(rows: typeof FLAME_UP_ROWS): PfPixel[] {
-  const out: PfPixel[] = [];
-  for (const r of rows) {
-    for (let x = r.x0; x < r.x1; x++) out.push({ x, y: r.y, c: r.c });
-  }
-  return out;
-}
-const FLAME_UP = expand(FLAME_UP_ROWS);
-const FLAME_DOWN = FLAME_UP.map((p) => ({ ...p, y: 7 - p.y }));
-const FLAME_LEFT = FLAME_UP.map((p) => ({ x: p.y, y: p.x, c: p.c }));
-const FLAME_RIGHT = FLAME_LEFT.map((p) => ({ ...p, x: 7 - p.x }));
-
-// Cada art-pixel = ART svg units (= ART screen px). Aumentar pra flames maiores.
-const ART = 2;
-const FW = 5; // art-pixels (flame width na orientação "up")
-const FH = 8; // art-pixels (flame height na orientação "up")
-
+// Borda flamejante usando o APNG "Pixel Flames" da Steam (224×224, 8 frames em loop).
+// Usa <img> nativo (não next/image): Next converte pra WebP e perde a animação.
+// Renderiza em tamanho nativo (224×224) centralizado sobre a imagem, pra preservar o pixel-art sem downscale.
+const STEAM_FLAME_SIZE = 224;
 function FlameBorder({ size }: { size: number }) {
-  const pad = FH * ART; // padding suficiente pra acomodar a altura do flame
-  const total = size + 2 * pad;
-  const N = 6; // 6 flames por aresta
-  const step = size / N;
-  const centers = Array.from(
-    { length: N },
-    (_, i) => pad + step / 2 + i * step,
-  );
-
-  const halfW = (FW * ART) / 2;
-  const halfH = (FW * ART) / 2; // pros lados (rotacionado), "width" usa FW também
-
+  const offset = (STEAM_FLAME_SIZE - size) / 2;
   return (
-    <svg
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/decor/steam-flame.png"
+      alt=""
       aria-hidden
-      className="pointer-events-none absolute pixel-flame-svg"
-      style={{ width: total, height: total, top: -pad, left: -pad }}
-      viewBox={`0 0 ${total} ${total}`}
-      shapeRendering="crispEdges"
-    >
-      <g className="pf-strip pf-strip--top">
-        {centers.map((cx) =>
-          FLAME_UP.map((p, i) => (
-            <rect
-              key={`t${cx}-${i}`}
-              x={cx - halfW + p.x * ART}
-              y={pad - FH * ART + p.y * ART}
-              width={ART}
-              height={ART}
-              fill={p.c}
-            />
-          )),
-        )}
-      </g>
-      <g className="pf-strip pf-strip--bottom">
-        {centers.map((cx) =>
-          FLAME_DOWN.map((p, i) => (
-            <rect
-              key={`b${cx}-${i}`}
-              x={cx - halfW + p.x * ART}
-              y={pad + size + p.y * ART}
-              width={ART}
-              height={ART}
-              fill={p.c}
-            />
-          )),
-        )}
-      </g>
-      <g className="pf-strip pf-strip--left">
-        {centers.map((cy) =>
-          FLAME_LEFT.map((p, i) => (
-            <rect
-              key={`l${cy}-${i}`}
-              x={pad - FH * ART + p.x * ART}
-              y={cy - halfH + p.y * ART}
-              width={ART}
-              height={ART}
-              fill={p.c}
-            />
-          )),
-        )}
-      </g>
-      <g className="pf-strip pf-strip--right">
-        {centers.map((cy) =>
-          FLAME_RIGHT.map((p, i) => (
-            <rect
-              key={`r${cy}-${i}`}
-              x={pad + size + p.x * ART}
-              y={cy - halfH + p.y * ART}
-              width={ART}
-              height={ART}
-              fill={p.c}
-            />
-          )),
-        )}
-      </g>
-    </svg>
+      draggable={false}
+      className="pointer-events-none absolute select-none"
+      style={{
+        width: STEAM_FLAME_SIZE,
+        height: STEAM_FLAME_SIZE,
+        top: -offset,
+        left: -offset,
+        imageRendering: "pixelated",
+      }}
+    />
   );
 }
 
@@ -302,6 +205,8 @@ function PodiumCard({
     <div
       className={cn(
         "relative flex items-center gap-4 overflow-hidden rounded-xl border p-4",
+        // Top 1 ganha altura extra pra a moldura flamejante (224px) caber sem ser cortada.
+        rank === 1 && "min-h-[224px]",
         style.card,
       )}
     >
