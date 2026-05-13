@@ -9,7 +9,15 @@ import {
   toDateKey,
 } from "@/lib/tz";
 
-export const PERIOD_PRESETS = ["yesterday", "7d", "15d", "30d", "custom"] as const;
+export const PERIOD_PRESETS = [
+  "yesterday",
+  "7d",
+  "15d",
+  "30d",
+  "month-current",
+  "month-previous",
+  "custom",
+] as const;
 export type PeriodPreset = (typeof PERIOD_PRESETS)[number];
 
 // Ranges relativos terminam em "ontem" — dados do ML para o dia corrente
@@ -20,6 +28,8 @@ export const PERIOD_LABELS: Record<PeriodPreset, string> = {
   "7d": "7 dias",
   "15d": "15 dias",
   "30d": "30 dias",
+  "month-current": "Mês atual",
+  "month-previous": "Mês anterior",
   custom: "Personalizado",
 };
 
@@ -54,6 +64,25 @@ export function rangeFromPreset(preset: PeriodPreset, custom?: DateRange): DateR
       return rangeFromKeys(shiftDaysKey(todayKey, -15), yesterdayKey);
     case "30d":
       return rangeFromKeys(shiftDaysKey(todayKey, -30), yesterdayKey);
+    case "month-current": {
+      // Dia 1 do mês atual → ontem. Edge case: se hoje for dia 1, firstKey
+      // ficaria > yesterdayKey (range invertido). Clampa pra yesterdayKey.
+      const [y, m] = todayKey.split("-").map(Number);
+      const firstKey = `${y}-${String(m).padStart(2, "0")}-01`;
+      const fromKey = firstKey <= yesterdayKey ? firstKey : yesterdayKey;
+      return rangeFromKeys(fromKey, yesterdayKey);
+    }
+    case "month-previous": {
+      // Dia 1 do mês anterior → último dia do mês anterior.
+      const [y, m] = todayKey.split("-").map(Number);
+      const prevY = m === 1 ? y - 1 : y;
+      const prevM = m === 1 ? 12 : m - 1;
+      const firstKey = `${prevY}-${String(prevM).padStart(2, "0")}-01`;
+      // Day 0 do mês seguinte = último dia do mês anterior (Date interpreta).
+      const lastDay = new Date(Date.UTC(prevY, prevM, 0)).getUTCDate();
+      const lastKey = `${prevY}-${String(prevM).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      return rangeFromKeys(firstKey, lastKey);
+    }
     case "custom":
       if (!custom) return rangeFromKeys(shiftDaysKey(todayKey, -7), yesterdayKey);
       return { from: startOfLocalDay(custom.from), to: endOfLocalDay(custom.to) };
