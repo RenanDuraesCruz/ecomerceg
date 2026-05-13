@@ -472,38 +472,36 @@ function SummaryHeader({
 
 // ─────────────────────── Tempo em revisão (kanban) ───────────────────────
 
+// Faixas de tempo na etapa de revisão — escala neutra (gradiente sky), sem
+// implicar gravidade. Revisão é só uma etapa do processo, não um problema.
 const REVIEW_BUCKETS = [
   {
     key: "0-30",
-    label: "Recente",
-    range: "0–30 dias",
+    range: "Até 30 dias",
     min: 0,
     max: 30,
-    header: "bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-100 dark:border-emerald-900",
+    header: "bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-950/40 dark:text-sky-100 dark:border-sky-900",
   },
   {
     key: "31-60",
-    label: "Atenção",
-    range: "31–60 dias",
+    range: "31 a 60 dias",
     min: 31,
     max: 60,
-    header: "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:border-amber-900",
+    header: "bg-sky-100 text-sky-900 border-sky-200 dark:bg-sky-900/40 dark:text-sky-100 dark:border-sky-800",
   },
   {
     key: "61-90",
-    label: "Crítico",
-    range: "61–90 dias",
+    range: "61 a 90 dias",
     min: 61,
     max: 90,
-    header: "bg-orange-100 text-orange-900 border-orange-200 dark:bg-orange-950/40 dark:text-orange-100 dark:border-orange-900",
+    header: "bg-sky-200 text-sky-950 border-sky-300 dark:bg-sky-800/50 dark:text-sky-50 dark:border-sky-700",
   },
   {
     key: "91+",
-    label: "Urgente",
-    range: "91+ dias",
+    range: "Mais de 90 dias",
     min: 91,
     max: Infinity,
-    header: "bg-rose-100 text-rose-900 border-rose-200 dark:bg-rose-950/40 dark:text-rose-100 dark:border-rose-900",
+    header: "bg-sky-300 text-sky-950 border-sky-400 dark:bg-sky-700/50 dark:text-sky-50 dark:border-sky-600",
   },
 ] as const;
 
@@ -611,10 +609,7 @@ function ReviewAgingBoard({
                 b.header,
               )}
             >
-              <div>
-                <div className="text-sm font-semibold leading-none">{b.label}</div>
-                <div className="mt-0.5 text-[11px] opacity-80">{b.range}</div>
-              </div>
+              <div className="text-sm font-semibold leading-tight">{b.range}</div>
               <div className="text-lg font-bold tabular-nums">{items.length}</div>
             </div>
             <div className="flex flex-col gap-2">
