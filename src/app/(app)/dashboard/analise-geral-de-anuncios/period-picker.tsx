@@ -85,7 +85,7 @@ export function PeriodPicker({
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {COMPARE_OPTIONS.map((opt) => (
+            {COMPARE_OPTIONS.filter((opt) => opt !== "year").map((opt) => (
               <SelectItem key={opt} value={opt}>
                 {COMPARE_LABELS[opt]}
               </SelectItem>

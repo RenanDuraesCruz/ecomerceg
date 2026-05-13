@@ -97,9 +97,12 @@ type DashboardView = "top-campaigns" | "review-aging" | "compare";
 
 // Opções de período comparado pro comparativo. "none" não faz sentido aqui
 // (sem comparação = dashboard vazio), então fica fora.
-type CompareKind = Exclude<CompareOption, "none">;
+// Excluímos "none" (não faz sentido pro comparativo) e "year" (removido por
+// decisão do produto — a base histórica é curta e a comparação YoY raramente
+// agrega valor real pras campanhas).
+type CompareKind = Exclude<CompareOption, "none" | "year">;
 type CompareConfig = { option: CompareKind; custom?: DateRange };
-const COMPARE_KINDS: CompareKind[] = ["previous", "year", "custom"];
+const COMPARE_KINDS: CompareKind[] = ["previous", "custom"];
 
 const VIEW_LABELS: Record<DashboardView, string> = {
   "top-campaigns": "Top campanhas",
@@ -684,23 +687,21 @@ function ComparativoTable({
   onCompareChange: (next: CompareConfig) => void;
 }) {
   const rows = useMemo(() => {
-    const list = campaigns.map((c) => {
-      const cur = kpisMap[c.id];
-      const prev = kpisMapPrev?.[c.id];
+    function buildMetrics(k: Kpis | undefined) {
       return {
-        c,
-        cur: {
-          revenue: cur?.revenue ?? 0,
-          orders: cur?.ordersCount ?? 0,
-          conversion: cur && cur.visits > 0 ? cur.ordersCount / cur.visits : 0,
-        },
-        prev: {
-          revenue: prev?.revenue ?? 0,
-          orders: prev?.ordersCount ?? 0,
-          conversion: prev && prev.visits > 0 ? prev.ordersCount / prev.visits : 0,
-        },
+        revenue: k?.revenue ?? 0,
+        orders: k?.ordersCount ?? 0,
+        units: k?.units ?? 0,
+        visits: k?.visits ?? 0,
+        avgPrice: k && k.units > 0 ? k.revenue / k.units : 0,
+        conversion: k && k.visits > 0 ? k.ordersCount / k.visits : 0,
       };
-    });
+    }
+    const list = campaigns.map((c) => ({
+      c,
+      cur: buildMetrics(kpisMap[c.id]),
+      prev: buildMetrics(kpisMapPrev?.[c.id]),
+    }));
     return list
       .filter((r) => r.cur.revenue > 0 || r.prev.revenue > 0)
       .sort((a, b) => b.cur.revenue - a.cur.revenue);
@@ -708,7 +709,11 @@ function ComparativoTable({
 
   function fmtRange(r: DateRange) {
     const fmt = (d: Date) =>
-      d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      d.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
     return `${fmt(r.from)} – ${fmt(r.to)}`;
   }
 
@@ -778,13 +783,18 @@ function ComparativoTable({
             <TableHeader>
               <TableRow>
                 <TableHead className="min-w-[200px]">Campanha</TableHead>
-                <TableHead className="text-right">Faturamento</TableHead>
-                <TableHead className="text-right text-muted-foreground">Anterior</TableHead>
-                <TableHead className="text-right">Δ Faturamento</TableHead>
-                <TableHead className="text-right">Pedidos</TableHead>
-                <TableHead className="text-right">Δ Pedidos</TableHead>
+                <TableHead className="text-right">Vendas Brutas</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
+                <TableHead className="text-right">Qtd. Vendas</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
+                <TableHead className="text-right">Preço Médio</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
+                <TableHead className="text-right">Unidades</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
+                <TableHead className="text-right">Visitas</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Conversão</TableHead>
-                <TableHead className="text-right">Δ Conversão</TableHead>
+                <TableHead className="text-right">Δ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -804,9 +814,6 @@ function ComparativoTable({
                   <TableCell className="text-right tabular-nums">
                     {formatMetric(cur.revenue, "currency")}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {formatMetric(prev.revenue, "currency")}
-                  </TableCell>
                   <TableCell className="text-right">
                     <DeltaCell current={cur.revenue} previous={prev.revenue} />
                   </TableCell>
@@ -815,6 +822,24 @@ function ComparativoTable({
                   </TableCell>
                   <TableCell className="text-right">
                     <DeltaCell current={cur.orders} previous={prev.orders} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.avgPrice, "currency")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.avgPrice} previous={prev.avgPrice} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.units, "number")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.units} previous={prev.units} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMetric(cur.visits, "number")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeltaCell current={cur.visits} previous={prev.visits} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatMetric(cur.conversion, "percent")}
