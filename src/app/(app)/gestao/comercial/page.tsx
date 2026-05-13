@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Layers, Users } from "lucide-react";
+import { ArrowRight, FolderKanban, Layers, Users } from "lucide-react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -25,7 +25,7 @@ export default async function ComercialPage() {
         parents={[{ label: "Gestão", href: "/gestao" }]}
       />
       <main className="flex-1 space-y-6 p-6">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Card>
             <CardHeader>
               <Layers className="h-5 w-5 text-primary" />
@@ -59,6 +59,26 @@ export default async function ComercialPage() {
                 variant="accent"
                 nativeButton={false}
                 render={<Link href="/gestao/comercial/vendedores" />}
+              >
+                Abrir
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <FolderKanban className="h-5 w-5 text-primary" />
+              <CardTitle>Projeto</CardTitle>
+              <CardDescription>
+                Em construção — espaço pra organizar projetos comerciais maiores.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href="/gestao/comercial/projeto" />}
               >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
