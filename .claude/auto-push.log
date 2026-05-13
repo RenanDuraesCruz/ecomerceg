@@ -683,3 +683,18 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    5af6624..7caa2ec  HEAD -> main
 [2026-05-13T19:48:13Z] pushed 7caa2ec
+[main 6918bb3] auto: 2026-05-13T19:56:43Z
+ 17 files changed, 95 insertions(+), 31 deletions(-)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/[id]/campaign-detail.tsx (99%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/[id]/page.tsx (87%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/campaign-form.tsx (99%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/campaigns-list.tsx (98%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/nova/page.tsx (77%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/campanhas/page.tsx (90%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/page.tsx (85%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/vendedores/page.tsx (85%)
+ rename src/app/(app)/{cadastros => gestao/comercial}/vendedores/sellers-table.tsx (100%)
+ create mode 100644 src/app/(app)/gestao/page.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   7caa2ec..6918bb3  HEAD -> main
+[2026-05-13T19:56:46Z] pushed 6918bb3
