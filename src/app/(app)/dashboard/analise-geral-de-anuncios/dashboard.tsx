@@ -263,7 +263,7 @@ export function AnaliseDashboard({
               onChange={setSellerIds}
               placeholder="Todos os vendedores"
               width="w-[180px]"
-              emptyMessage="Cadastre vendedores em /cadastros/vendedores"
+              emptyMessage="Cadastre vendedores em /gestao/comercial/vendedores"
             />
           </div>
 

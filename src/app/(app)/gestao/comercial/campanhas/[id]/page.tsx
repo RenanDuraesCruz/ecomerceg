@@ -8,7 +8,9 @@ import { CampaignDetail } from "./campaign-detail";
 
 export const dynamic = "force-dynamic";
 
-export default async function CampanhaDetailPage(props: PageProps<"/cadastros/campanhas/[id]">) {
+export default async function CampanhaDetailPage(
+  props: PageProps<"/gestao/comercial/campanhas/[id]">,
+) {
   const session = await auth();
   const user = session!.user;
   const { id } = await props.params;
@@ -43,10 +45,11 @@ export default async function CampanhaDetailPage(props: PageProps<"/cadastros/ca
         title={campaign.name}
         subtitle={campaign.productFamily ?? undefined}
         user={{ name: user.name, email: user.email }}
-        backHref="/cadastros/campanhas"
+        backHref="/gestao/comercial/campanhas"
         parents={[
-          { label: "Cadastros", href: "/cadastros" },
-          { label: "Campanhas", href: "/cadastros/campanhas" },
+          { label: "Gestão", href: "/gestao" },
+          { label: "Comercial", href: "/gestao/comercial" },
+          { label: "Campanhas", href: "/gestao/comercial/campanhas" },
         ]}
       />
       <main className="flex-1 space-y-6 p-6">

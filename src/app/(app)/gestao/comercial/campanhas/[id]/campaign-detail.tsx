@@ -140,7 +140,7 @@ export function CampaignDetail({
         throw new Error(json.error ?? "Falha ao excluir");
       }
       toast.success("Campanha excluída");
-      router.push("/cadastros/campanhas");
+      router.push("/gestao/comercial/campanhas");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado");

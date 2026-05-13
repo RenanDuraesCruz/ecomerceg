@@ -12,15 +12,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export default async function CadastrosPage() {
+export default async function ComercialPage() {
   const session = await auth();
   const user = session!.user;
 
   return (
     <>
       <AppTopbar
-        title="Cadastros"
+        title="Comercial"
         user={{ name: user.name, email: user.email }}
+        backHref="/gestao"
+        parents={[{ label: "Gestão", href: "/gestao" }]}
       />
       <main className="flex-1 space-y-6 p-6">
         <div className="grid gap-4 md:grid-cols-2">
@@ -36,7 +38,7 @@ export default async function CadastrosPage() {
               <Button
                 variant="accent"
                 nativeButton={false}
-                render={<Link href="/cadastros/campanhas" />}
+                render={<Link href="/gestao/comercial/campanhas" />}
               >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -56,7 +58,7 @@ export default async function CadastrosPage() {
               <Button
                 variant="accent"
                 nativeButton={false}
-                render={<Link href="/cadastros/vendedores" />}
+                render={<Link href="/gestao/comercial/vendedores" />}
               >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />

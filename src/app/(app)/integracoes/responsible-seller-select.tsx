@@ -69,7 +69,7 @@ export function ResponsibleSellerSelect({
         <SelectItem value={NONE}>Sem vendedor</SelectItem>
         {sellers.length === 0 ? (
           <div className="px-2 py-1.5 text-xs text-muted-foreground">
-            Cadastre vendedores em /cadastros/vendedores
+            Cadastre vendedores em /gestao/comercial/vendedores
           </div>
         ) : (
           sellers.map((s) => (

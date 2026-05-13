@@ -88,7 +88,7 @@ function CampaignCard({ c }: { c: CampaignRow }) {
           className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
         />
         <Link
-          href={`/cadastros/campanhas/${c.id}`}
+          href={`/gestao/comercial/campanhas/${c.id}`}
           // z-20 fica acima do handle de arrasto pra clique simples virar
           // navegação. Drag tem activation distance, então não conflita.
           className="absolute right-2 top-2 z-20 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/campaign-card:opacity-100"
@@ -288,7 +288,7 @@ export function CampaignsList({
                   onChange={setSellerFilter}
                   placeholder="Todos os vendedores"
                   width="w-[220px]"
-                  emptyMessage="Cadastre vendedores em /cadastros/vendedores"
+                  emptyMessage="Cadastre vendedores em /gestao/comercial/vendedores"
                 />
               </div>
               <div className="text-xs text-muted-foreground">
@@ -300,7 +300,7 @@ export function CampaignsList({
               variant="accent"
               size="sm"
               nativeButton={false}
-              render={<Link href="/cadastros/campanhas/nova" />}
+              render={<Link href="/gestao/comercial/campanhas/nova" />}
             >
               <Plus className="mr-1 h-4 w-4" />
               Nova campanha

@@ -30,8 +30,11 @@ export default async function CampanhasPage() {
       <AppTopbar
         title="Campanhas"
         user={{ name: user.name, email: user.email }}
-        backHref="/cadastros"
-        parents={[{ label: "Cadastros", href: "/cadastros" }]}
+        backHref="/gestao/comercial"
+        parents={[
+          { label: "Gestão", href: "/gestao" },
+          { label: "Comercial", href: "/gestao/comercial" },
+        ]}
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignsList

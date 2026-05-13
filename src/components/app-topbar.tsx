@@ -20,8 +20,8 @@ export function AppTopbar({
   /** Quando setado, mostra botão "voltar" à esquerda do título. */
   backHref?: string;
   /** Cadeia de páginas-pai pra renderizar breadcrumb clicável.
-   *  Ex.: [{ label: "Cadastros", href: "/cadastros" }] →
-   *  "Cadastros / {title}". O último segmento é o `title` (sem link). */
+   *  Ex.: [{ label: "Gestão", href: "/gestao" }] →
+   *  "Gestão / {title}". O último segmento é o `title` (sem link). */
   parents?: TopbarParent[];
 }) {
   return (

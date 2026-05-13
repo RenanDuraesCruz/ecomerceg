@@ -55,7 +55,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Recharts ·
 The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell + Toaster):
 
 - `src/app/(auth)/…` — `/login`, `/signup`. Centered card layout, no sidebar, no session required.
-- `src/app/(app)/…` — `/`, `/dashboard` (hub de relatórios), `/dashboard/anuncios` (análise de vendas), `/cadastros` (hub de cadastros), `/cadastros/campanhas` (lista + nova + detalhe), `/cadastros/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
+- `src/app/(app)/…` — `/`, `/dashboard` (hub de relatórios), `/dashboard/anuncios` (análise de vendas), `/gestao` (hub de gestão), `/gestao/comercial` (hub Comercial), `/gestao/comercial/campanhas` (lista + nova + detalhe), `/gestao/comercial/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
 
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
@@ -84,12 +84,12 @@ Schema overview:
 The dashboard `/api/metrics` route reads `DailyMetric` and aggregates across all of the user's accounts (or one specific `accountId`). It does **not** touch `Order`/`OrderItem` directly — those are the source of truth, `DailyMetric` is the read model. Whatever sync job we add for Mercado Livre must populate `DailyMetric` after upserting orders.
 
 ### Sidebar (`src/components/app-sidebar.tsx`)
-4 itens: Home / Dashboard / Cadastros / Integrações. Active state via `pathname.startsWith(item.href)` cobre sub-rotas. Sidebar usa tokens `--sidebar-*` (azul navy em ambos modos) — não os de `--card`.
+4 itens: Home / Dashboard / Gestão / Integrações. Active state via `pathname.startsWith(item.href)` cobre sub-rotas. Sidebar usa tokens `--sidebar-*` (azul navy em ambos modos) — não os de `--card`.
 
 ### Dashboard (`/dashboard`)
-Hub de relatórios. Hoje só "Análise de Vendas" (`/dashboard/anuncios`). Campanhas/Vendedores moveram pra `/cadastros`.
+Hub de relatórios. Hoje só "Análise de Vendas" (`/dashboard/anuncios`). Campanhas/Vendedores moveram pra `/gestao/comercial`.
 
-### Campaigns (`/cadastros/campanhas` + `/cadastros/vendedores`)
+### Campaigns (`/gestao/comercial/campanhas` + `/gestao/comercial/vendedores`)
 Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40") com data início/fim, status (`em_aberto`/`em_andamento`/`finalizada`), vendedores (M:N via `CampaignSeller`) e items (SKU + título + preço venda + preço promo + custo). Status manual, datas obrigatórias. Items são **planejados** (não anúncios existentes no ML); ganham `externalItemId` futuramente quando publicação ML for implementada.
 
 - Schema: `Seller`, `Campaign`, `CampaignSeller`, `CampaignItem` (migration `20260511175553_add_campaigns`). Status como string + helpers em `src/lib/campaigns.ts` (`CAMPAIGN_STATUSES`, `CAMPAIGN_STATUS_LABELS`, `computeMargin`).
