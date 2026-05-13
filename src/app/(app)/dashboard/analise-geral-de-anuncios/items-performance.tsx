@@ -316,13 +316,12 @@ export function ItemsPerformance({
             Nenhum anúncio com vendas no período.
           </div>
         ) : (
-          <Table className="min-w-max">
+          <Table className="w-full text-xs [&_td]:py-2 [&_th]:h-9 [&_th]:px-2 [&_td]:px-2">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[80px] min-w-[80px]"></TableHead>
-                <TableHead>Plataforma</TableHead>
-                <TableHead>Conta</TableHead>
-                <TableHead className="min-w-[320px] max-w-[380px]">Anúncio</TableHead>
+                <TableHead className="w-[56px] min-w-[56px]"></TableHead>
+                <TableHead className="w-[100px] min-w-[100px]">Conta</TableHead>
+                <TableHead className="min-w-[180px] max-w-[240px]">Anúncio</TableHead>
                 <SortableHead sortKey="grossSales" sort={sort} onToggle={toggleSort} />
                 <SortableHead sortKey="ordersCount" sort={sort} onToggle={toggleSort} />
                 <SortableHead sortKey="avgPrice" sort={sort} onToggle={toggleSort} />
@@ -351,20 +350,22 @@ export function ItemsPerformance({
                         <Image
                           src={item.thumbnail}
                           alt=""
-                          width={64}
-                          height={64}
-                          className="h-16 w-16 rounded-md border object-cover"
+                          width={48}
+                          height={48}
+                          className="h-12 w-12 rounded-md border object-cover"
                           unoptimized
                         />
                       ) : (
-                        <div className="h-16 w-16 rounded-md border bg-muted" />
+                        <div className="h-12 w-12 rounded-md border bg-muted" />
                       )}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {providerLabel(item.provider)}
+                    <TableCell className="leading-tight">
+                      <div className="truncate font-medium">{item.accountLabel}</div>
+                      <div className="truncate text-[10px] text-muted-foreground">
+                        {providerLabel(item.provider)}
+                      </div>
                     </TableCell>
-                    <TableCell className="text-xs">{item.accountLabel}</TableCell>
-                    <TableCell className="max-w-[380px] whitespace-normal">
+                    <TableCell className="max-w-[240px] whitespace-normal">
                       {item.permalink ? (
                         <a
                           href={item.permalink}
