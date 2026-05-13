@@ -137,12 +137,12 @@ function SortableHead({
         type="button"
         onClick={() => onToggle(sortKey)}
         className={cn(
-          "ml-auto inline-flex select-none items-center gap-1 transition-colors hover:text-foreground",
+          "inline-flex select-none items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
           active ? "text-foreground" : "text-muted-foreground",
         )}
       >
         {SORT_LABELS[sortKey]}
-        <Icon className={cn("h-3 w-3", !active && "opacity-40")} />
+        <Icon className={cn("h-3 w-3 shrink-0", !active && "opacity-60")} />
       </button>
     </TableHead>
   );
