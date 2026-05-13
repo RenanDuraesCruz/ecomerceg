@@ -164,37 +164,12 @@ function Thumbnail({
   );
 }
 
-// 8 chamas posicionadas ao redor da imagem (4 cantos + meio de cada lado),
-// com delay de animação escalonado pra dar sensação de "borda viva".
-const FLAME_SLOTS: { className: string; delay: number }[] = [
-  { className: "-top-3 -left-3", delay: 0 },
-  { className: "-top-3 left-1/2 -translate-x-1/2", delay: 0.12 },
-  { className: "-top-3 -right-3", delay: 0.24 },
-  { className: "top-1/2 -right-3 -translate-y-1/2", delay: 0.36 },
-  { className: "-bottom-3 -right-3", delay: 0.48 },
-  { className: "-bottom-3 left-1/2 -translate-x-1/2", delay: 0.6 },
-  { className: "-bottom-3 -left-3", delay: 0.72 },
-  { className: "top-1/2 -left-3 -translate-y-1/2", delay: 0.84 },
-];
-
 function FlameBorder() {
   return (
-    <>
-      <div className="pointer-events-none absolute inset-0 rounded-md ring-2 ring-orange-500/40 [animation:flame-flicker_1.4s_ease-in-out_infinite] drop-shadow-[0_0_8px_rgba(251,146,60,0.55)]" />
-      {FLAME_SLOTS.map((slot, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute animate-flame select-none text-lg leading-none drop-shadow-[0_0_3px_rgba(251,146,60,0.7)]",
-            slot.className,
-          )}
-          style={{ animationDelay: `${slot.delay}s` }}
-        >
-          🔥
-        </span>
-      ))}
-    </>
+    <div
+      aria-hidden
+      className="pointer-events-none absolute -inset-2 rounded-xl flame-ring"
+    />
   );
 }
 
@@ -230,12 +205,14 @@ function PodiumCard({
       </div>
 
       <div className="relative shrink-0">
-        <Thumbnail
-          src={row.topSku?.thumbnail ?? null}
-          alt={row.topSku?.title ?? row.name}
-          size={thumbSize}
-        />
         {rank === 1 && <FlameBorder />}
+        <div className="relative">
+          <Thumbnail
+            src={row.topSku?.thumbnail ?? null}
+            alt={row.topSku?.title ?? row.name}
+            size={thumbSize}
+          />
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">

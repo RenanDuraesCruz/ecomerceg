@@ -175,26 +175,31 @@
   }
 }
 
-@keyframes flame-flicker {
-  0%, 100% {
-    transform: scale(1, 1) rotate(-2deg);
-    filter: drop-shadow(0 0 1px rgba(251, 146, 60, 0.6));
-  }
-  25% {
-    transform: scale(1.08, 1.14) rotate(3deg);
-    filter: drop-shadow(0 0 3px rgba(251, 146, 60, 0.85));
-  }
-  50% {
-    transform: scale(0.94, 1.06) rotate(-1deg);
-    filter: drop-shadow(0 0 2px rgba(251, 146, 60, 0.7));
-  }
-  75% {
-    transform: scale(1.05, 0.96) rotate(2deg);
-    filter: drop-shadow(0 0 4px rgba(251, 146, 60, 0.9));
-  }
+@keyframes flame-ring-spin {
+  to { transform: rotate(360deg); }
 }
 
-@utility animate-flame {
-  animation: flame-flicker 1.1s ease-in-out infinite;
-  transform-origin: 50% 100%;
+@keyframes flame-ring-pulse {
+  0%, 100% { opacity: 0.85; filter: blur(6px); }
+  50% { opacity: 1; filter: blur(9px); }
+}
+
+/* Anel "flamejante" — conic-gradient com cores de fogo, girando + pulsando.
+ * Aplicado num <div absolute -inset-2 rounded-xl> atrás da imagem. */
+@utility flame-ring {
+  background: conic-gradient(
+    from 0deg,
+    #fb923c 0%,
+    #facc15 12%,
+    #f97316 25%,
+    #ef4444 38%,
+    #fb923c 50%,
+    #fbbf24 62%,
+    #f97316 75%,
+    #dc2626 88%,
+    #fb923c 100%
+  );
+  animation:
+    flame-ring-spin 2.4s linear infinite,
+    flame-ring-pulse 1.3s ease-in-out infinite;
 }
