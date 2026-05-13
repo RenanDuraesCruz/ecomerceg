@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Flame, ImageOff, Loader2 } from "lucide-react";
+import { ImageOff, Loader2 } from "lucide-react";
 
 import {
   Card,
@@ -189,20 +189,28 @@ function PodiumCard({
           style.badge,
         )}
       >
-        <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest leading-none">
-          {rank === 1 && (
-            <Flame className="h-3 w-3 animate-flame text-orange-500" />
-          )}
+        <div className="text-[10px] font-bold uppercase tracking-widest leading-none">
           Top
         </div>
         <div className="text-2xl font-black leading-none">{rank}</div>
       </div>
 
-      <Thumbnail
-        src={row.topSku?.thumbnail ?? null}
-        alt={row.topSku?.title ?? row.name}
-        size={thumbSize}
-      />
+      <div className="relative shrink-0">
+        <Thumbnail
+          src={row.topSku?.thumbnail ?? null}
+          alt={row.topSku?.title ?? row.name}
+          size={thumbSize}
+        />
+        {rank === 1 && (
+          <span
+            className="pointer-events-none absolute -right-3 -top-4 animate-flame select-none text-4xl leading-none drop-shadow-[0_0_6px_rgba(251,146,60,0.6)]"
+            role="img"
+            aria-label="em alta"
+          >
+            🔥
+          </span>
+        )}
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="truncate text-base font-semibold leading-tight">
