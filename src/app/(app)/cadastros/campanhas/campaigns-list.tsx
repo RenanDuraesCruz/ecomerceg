@@ -308,6 +308,7 @@ export function CampaignsList({
             <Button
               variant="accent"
               size="sm"
+              nativeButton={false}
               render={<Link href="/cadastros/campanhas/nova" />}
             >
               <Plus className="mr-1 h-4 w-4" />

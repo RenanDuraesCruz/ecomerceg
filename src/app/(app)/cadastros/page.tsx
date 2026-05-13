@@ -33,7 +33,11 @@ export default async function CadastrosPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="accent" render={<Link href="/cadastros/campanhas" />}>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href="/cadastros/campanhas" />}
+              >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -49,7 +53,11 @@ export default async function CadastrosPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="accent" render={<Link href="/cadastros/vendedores" />}>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href="/cadastros/vendedores" />}
+              >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>

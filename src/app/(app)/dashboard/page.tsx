@@ -34,7 +34,11 @@ export default async function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="accent" render={<Link href="/dashboard/analise-geral-de-anuncios" />}>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href="/dashboard/analise-geral-de-anuncios" />}
+              >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -51,7 +55,11 @@ export default async function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="accent" render={<Link href="/dashboard/analise-de-campanhas" />}>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href="/dashboard/analise-de-campanhas" />}
+              >
                 Abrir
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
