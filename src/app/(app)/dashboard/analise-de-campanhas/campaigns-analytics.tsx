@@ -29,9 +29,7 @@ import {
 } from "@/components/ui/select";
 import {
   CAMPAIGN_STATUSES,
-  CAMPAIGN_STATUS_BADGE,
   CAMPAIGN_STATUS_LABELS,
-  type CampaignStatus,
 } from "@/lib/campaigns";
 import { formatMetric } from "@/lib/format";
 import {
@@ -205,8 +203,17 @@ export function CampaignsAnalytics({
     preset: PeriodPreset;
     custom: DateRange;
   }>({ preset: "30d", custom: initialCustom });
-  const [statusFilter, setStatusFilter] = useState<Set<CampaignStatus>>(new Set());
+  const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
   const [sellerFilter, setSellerFilter] = useState<Set<string>>(new Set());
+
+  const statusOptions = useMemo(
+    () => CAMPAIGN_STATUSES.map((s) => ({ id: s, name: CAMPAIGN_STATUS_LABELS[s] })),
+    [],
+  );
+  const statusPresets = useMemo(
+    () => [{ label: "Todos", ids: CAMPAIGN_STATUSES.map((s) => s as string) }],
+    [],
+  );
   const [kpisMap, setKpisMap] = useState<Record<string, Kpis>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -246,8 +253,7 @@ export function CampaignsAnalytics({
 
   const filteredCampaigns = useMemo(() => {
     return initial.filter((c) => {
-      if (statusFilter.size > 0 && !statusFilter.has(c.status as CampaignStatus))
-        return false;
+      if (statusFilter.size > 0 && !statusFilter.has(c.status)) return false;
       if (sellerFilter.size > 0) {
         const hit = c.sellers.some((s) => sellerFilter.has(s.id));
         if (!hit) return false;
@@ -255,15 +261,6 @@ export function CampaignsAnalytics({
       return true;
     });
   }, [initial, statusFilter, sellerFilter]);
-
-  function toggleStatus(s: CampaignStatus) {
-    setStatusFilter((prev) => {
-      const next = new Set(prev);
-      if (next.has(s)) next.delete(s);
-      else next.add(s);
-      return next;
-    });
-  }
 
   return (
     <div className="space-y-6">
@@ -307,26 +304,14 @@ export function CampaignsAnalytics({
 
           <div className="flex flex-col gap-1.5">
             <FilterLabel>Status</FilterLabel>
-            <div className="flex flex-wrap gap-2">
-              {CAMPAIGN_STATUSES.map((s) => {
-                const active = statusFilter.has(s);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => toggleStatus(s)}
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                      active
-                        ? CAMPAIGN_STATUS_BADGE[s]
-                        : "border-border bg-background text-muted-foreground hover:bg-accent",
-                    )}
-                  >
-                    {CAMPAIGN_STATUS_LABELS[s]}
-                  </button>
-                );
-              })}
-            </div>
+            <MultiSelectFilter
+              options={statusOptions}
+              selected={statusFilter}
+              onChange={setStatusFilter}
+              placeholder="Todos os status"
+              width="w-[200px]"
+              presets={statusPresets}
+            />
           </div>
 
           <div className="flex flex-col gap-1.5">
