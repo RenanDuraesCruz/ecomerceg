@@ -4,7 +4,10 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowDownRight,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
@@ -696,6 +699,56 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+type CompareSortKey =
+  | "name"
+  | "revenue"
+  | "orders"
+  | "avgPrice"
+  | "units"
+  | "visits"
+  | "conversion";
+type SortDir = "asc" | "desc";
+
+const COMPARE_SORT_LABELS: Record<CompareSortKey, string> = {
+  name: "Campanha",
+  revenue: "Vendas Brutas",
+  orders: "Qtd. Vendas",
+  avgPrice: "Preço Médio",
+  units: "Unidades",
+  visits: "Visitas",
+  conversion: "Conversão",
+};
+
+function CompareSortableHead({
+  sortKey,
+  sort,
+  onToggle,
+  align = "right",
+}: {
+  sortKey: CompareSortKey;
+  sort: { key: CompareSortKey; dir: SortDir };
+  onToggle: (k: CompareSortKey) => void;
+  align?: "left" | "right";
+}) {
+  const active = sort.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "desc" ? ArrowDown : ArrowUp;
+  return (
+    <TableHead className={align === "right" ? "text-right" : ""}>
+      <button
+        type="button"
+        onClick={() => onToggle(sortKey)}
+        className={cn(
+          "inline-flex select-none items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
+          active ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {COMPARE_SORT_LABELS[sortKey]}
+        <Icon className={cn("h-3 w-3 shrink-0", !active && "opacity-60")} />
+      </button>
+    </TableHead>
+  );
+}
+
 type ItemDetail = {
   sku: string;
   title: string;
@@ -741,6 +794,18 @@ function ComparativoTable({
     Record<string, { current: CampaignDetail; previous: CampaignDetail }>
   >({});
   const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<{ key: CompareSortKey; dir: SortDir }>({
+    key: "revenue",
+    dir: "desc",
+  });
+
+  function toggleSort(key: CompareSortKey) {
+    setSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "desc" ? "asc" : "desc" }
+        : { key, dir: key === "name" ? "asc" : "desc" },
+    );
+  }
 
   // Invalida cache + colapsa tudo quando o período (atual ou comparado) muda.
   useEffect(() => {
@@ -813,10 +878,18 @@ function ComparativoTable({
       cur: buildMetrics(kpisMap[c.id]),
       prev: buildMetrics(kpisMapPrev?.[c.id]),
     }));
-    return list
-      .filter((r) => r.cur.revenue > 0 || r.prev.revenue > 0)
-      .sort((a, b) => b.cur.revenue - a.cur.revenue);
-  }, [campaigns, kpisMap, kpisMapPrev]);
+    const filtered = list.filter((r) => r.cur.revenue > 0 || r.prev.revenue > 0);
+    filtered.sort((a, b) => {
+      if (sort.key === "name") {
+        const cmp = a.c.name.localeCompare(b.c.name, "pt-BR");
+        return sort.dir === "asc" ? cmp : -cmp;
+      }
+      const va = a.cur[sort.key];
+      const vb = b.cur[sort.key];
+      return sort.dir === "asc" ? va - vb : vb - va;
+    });
+    return filtered;
+  }, [campaigns, kpisMap, kpisMapPrev, sort]);
 
   function fmtRange(r: DateRange) {
     const fmt = (d: Date) =>
@@ -852,9 +925,20 @@ function ComparativoTable({
               </span>
               <Select
                 value={compareConfig.option}
-                onValueChange={(v) =>
-                  onCompareChange({ ...compareConfig, option: v as CompareKind })
-                }
+                onValueChange={(v) => {
+                  const next = v as CompareKind;
+                  // Ao trocar pra "custom" sem datas setadas ainda, pré-popula
+                  // com o período anterior — caso contrário, o popover não
+                  // teria value inicial e o user não conseguiria abrir.
+                  if (next === "custom" && !compareConfig.custom) {
+                    const fallback = compareRange(range, "previous");
+                    if (fallback) {
+                      onCompareChange({ option: "custom", custom: fallback });
+                      return;
+                    }
+                  }
+                  onCompareChange({ ...compareConfig, option: next });
+                }}
               >
                 <SelectTrigger size="sm" className="w-[180px]">
                   <SelectValue>
@@ -870,13 +954,13 @@ function ComparativoTable({
                 </SelectContent>
               </Select>
             </div>
-            {compareConfig.option === "custom" && compare && (
+            {compareConfig.option === "custom" && compareConfig.custom && (
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                   Datas
                 </span>
                 <DateRangePopover
-                  value={compareConfig.custom ?? compare}
+                  value={compareConfig.custom}
                   onChange={(custom) => onCompareChange({ ...compareConfig, custom })}
                 />
               </div>
@@ -894,13 +978,18 @@ function ComparativoTable({
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[28px] min-w-[28px] p-0"></TableHead>
-                <TableHead className="min-w-[200px]">Campanha</TableHead>
-                <TableHead className="text-right">Vendas Brutas</TableHead>
-                <TableHead className="text-right">Qtd. Vendas</TableHead>
-                <TableHead className="text-right">Preço Médio</TableHead>
-                <TableHead className="text-right">Unidades</TableHead>
-                <TableHead className="text-right">Visitas</TableHead>
-                <TableHead className="text-right">Conversão</TableHead>
+                <CompareSortableHead
+                  sortKey="name"
+                  sort={sort}
+                  onToggle={toggleSort}
+                  align="left"
+                />
+                <CompareSortableHead sortKey="revenue" sort={sort} onToggle={toggleSort} />
+                <CompareSortableHead sortKey="orders" sort={sort} onToggle={toggleSort} />
+                <CompareSortableHead sortKey="avgPrice" sort={sort} onToggle={toggleSort} />
+                <CompareSortableHead sortKey="units" sort={sort} onToggle={toggleSort} />
+                <CompareSortableHead sortKey="visits" sort={sort} onToggle={toggleSort} />
+                <CompareSortableHead sortKey="conversion" sort={sort} onToggle={toggleSort} />
               </TableRow>
             </TableHeader>
             <TableBody>
