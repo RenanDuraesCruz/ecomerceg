@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, ImageOff, Loader2, Minus } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  ImageOff,
+  Loader2,
+  Minus,
+} from "lucide-react";
 
 import {
   Card,
@@ -636,14 +644,13 @@ function DeltaIcon({ direction }: { direction: DeltaDirection }) {
   return <Minus className="h-3 w-3 text-muted-foreground" />;
 }
 
-function DeltaCell({ current, previous }: { current: number; previous: number }) {
+function DeltaBadge({ current, previous }: { current: number; previous: number }) {
   const { label, direction } = formatDelta(current, previous);
   return (
-    <div className="flex items-center justify-end gap-1 text-xs">
+    <div className="mt-0.5 flex items-center justify-end gap-0.5 text-[10px]">
       <DeltaIcon direction={direction} />
       <span
         className={cn(
-          "tabular-nums",
           direction === "up" && "text-emerald-600",
           direction === "down" && "text-rose-600",
           direction === "flat" && "text-muted-foreground",
@@ -652,6 +659,26 @@ function DeltaCell({ current, previous }: { current: number; previous: number })
         {label}
       </span>
     </div>
+  );
+}
+
+type MetricFormat = "currency" | "number" | "percent";
+function ValueCell({
+  value,
+  previous,
+  format,
+  showDelta = true,
+}: {
+  value: number;
+  previous: number;
+  format: MetricFormat;
+  showDelta?: boolean;
+}) {
+  return (
+    <TableCell className="text-right tabular-nums">
+      {formatMetric(value, format)}
+      {showDelta && <DeltaBadge current={value} previous={previous} />}
+    </TableCell>
   );
 }
 
@@ -667,6 +694,29 @@ function StatusBadge({ status }: { status: string }) {
       {s ? CAMPAIGN_STATUS_LABELS[s] : status}
     </span>
   );
+}
+
+type ItemDetail = {
+  sku: string;
+  title: string;
+  externalItemId: string;
+  thumbnail: string | null;
+  revenue: number;
+  units: number;
+  orders: number;
+  visits: number;
+};
+type CampaignDetail = { items: ItemDetail[] };
+
+function itemMetrics(i: ItemDetail | undefined) {
+  return {
+    revenue: i?.revenue ?? 0,
+    orders: i?.orders ?? 0,
+    units: i?.units ?? 0,
+    visits: i?.visits ?? 0,
+    avgPrice: i && i.units > 0 ? i.revenue / i.units : 0,
+    conversion: i && i.visits > 0 ? i.orders / i.visits : 0,
+  };
 }
 
 function ComparativoTable({
@@ -686,6 +736,67 @@ function ComparativoTable({
   compareConfig: CompareConfig;
   onCompareChange: (next: CompareConfig) => void;
 }) {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [details, setDetails] = useState<
+    Record<string, { current: CampaignDetail; previous: CampaignDetail }>
+  >({});
+  const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
+
+  // Invalida cache + colapsa tudo quando o período (atual ou comparado) muda.
+  useEffect(() => {
+    setDetails({});
+    setExpanded(new Set());
+  }, [range.from, range.to, compare?.from, compare?.to]);
+
+  async function fetchDetail(id: string) {
+    setLoadingIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    try {
+      const curParams = new URLSearchParams(rangeToQuery(range));
+      const fetches: Promise<Response>[] = [
+        fetch(`/api/campaigns/analytics/${id}?${curParams.toString()}`),
+      ];
+      if (compare) {
+        const prevParams = new URLSearchParams(rangeToQuery(compare));
+        fetches.push(fetch(`/api/campaigns/analytics/${id}?${prevParams.toString()}`));
+      }
+      const responses = await Promise.all(fetches);
+      const [cur, prev] = await Promise.all(
+        responses.map((r) => r.json() as Promise<CampaignDetail>),
+      );
+      setDetails((d) => ({
+        ...d,
+        [id]: { current: cur, previous: prev ?? { items: [] } },
+      }));
+    } catch {
+      // silencioso — usuário fecha e tenta de novo
+    } finally {
+      setLoadingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
+  function toggle(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+        if (!details[id] && !loadingIds.has(id)) {
+          fetchDetail(id);
+        }
+      }
+      return next;
+    });
+  }
+
   const rows = useMemo(() => {
     function buildMetrics(k: Kpis | undefined) {
       return {
@@ -782,73 +893,115 @@ function ComparativoTable({
           <Table className="w-full text-xs [&_td]:py-2 [&_th]:h-9 [&_th]:px-2 [&_td]:px-2">
             <TableHeader>
               <TableRow>
+                <TableHead className="w-[28px] min-w-[28px] p-0"></TableHead>
                 <TableHead className="min-w-[200px]">Campanha</TableHead>
                 <TableHead className="text-right">Vendas Brutas</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Qtd. Vendas</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Preço Médio</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Unidades</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Visitas</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
                 <TableHead className="text-right">Conversão</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map(({ c, cur, prev }) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <Link
-                      href={`/cadastros/campanhas/${c.id}`}
-                      className="flex flex-col gap-1 hover:underline"
-                    >
-                      <span className="font-medium">{c.name}</span>
-                      <span>
-                        <StatusBadge status={c.status} />
-                      </span>
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.revenue, "currency")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.revenue} previous={prev.revenue} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.orders, "number")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.orders} previous={prev.orders} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.avgPrice, "currency")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.avgPrice} previous={prev.avgPrice} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.units, "number")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.units} previous={prev.units} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.visits, "number")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.visits} previous={prev.visits} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMetric(cur.conversion, "percent")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DeltaCell current={cur.conversion} previous={prev.conversion} />
-                  </TableCell>
-                </TableRow>
-              ))}
+              {rows.map(({ c, cur, prev }) => {
+                const isExpanded = expanded.has(c.id);
+                const isLoading = loadingIds.has(c.id);
+                const detail = details[c.id];
+                return (
+                  <Fragment key={c.id}>
+                    <TableRow>
+                      <TableCell className="p-0 text-center align-middle">
+                        <button
+                          type="button"
+                          onClick={() => toggle(c.id)}
+                          aria-label={isExpanded ? "Recolher" : "Expandir"}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded hover:bg-muted"
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          href={`/cadastros/campanhas/${c.id}`}
+                          className="flex flex-col gap-1 hover:underline"
+                        >
+                          <span className="font-medium">{c.name}</span>
+                          <span>
+                            <StatusBadge status={c.status} />
+                          </span>
+                        </Link>
+                      </TableCell>
+                      <ValueCell value={cur.revenue} previous={prev.revenue} format="currency" />
+                      <ValueCell value={cur.orders} previous={prev.orders} format="number" />
+                      <ValueCell value={cur.avgPrice} previous={prev.avgPrice} format="currency" />
+                      <ValueCell value={cur.units} previous={prev.units} format="number" />
+                      <ValueCell value={cur.visits} previous={prev.visits} format="number" />
+                      <ValueCell value={cur.conversion} previous={prev.conversion} format="percent" />
+                    </TableRow>
+
+                    {isExpanded && isLoading && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="bg-muted/40 text-center text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5 text-xs">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            carregando itens…
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    )}
+
+                    {isExpanded && !isLoading && detail && detail.current.items.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="bg-muted/40 text-center text-xs text-muted-foreground">
+                          Nenhum item com venda nessa campanha no período atual.
+                        </TableCell>
+                      </TableRow>
+                    )}
+
+                    {isExpanded && !isLoading && detail &&
+                      detail.current.items.map((item) => {
+                        const prevItem = detail.previous.items.find(
+                          (p) => p.sku === item.sku,
+                        );
+                        const m = itemMetrics(item);
+                        const pm = itemMetrics(prevItem);
+                        return (
+                          <TableRow key={`${c.id}:${item.sku}`} className="bg-muted/30">
+                            <TableCell className="p-0"></TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2 pl-2">
+                                <Thumbnail
+                                  src={item.thumbnail}
+                                  alt={item.title}
+                                  size={36}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-xs font-medium">
+                                    {item.title}
+                                  </div>
+                                  <div className="truncate text-[10px] text-muted-foreground">
+                                    {item.sku} · {item.externalItemId}
+                                  </div>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <ValueCell value={m.revenue} previous={pm.revenue} format="currency" />
+                            <ValueCell value={m.orders} previous={pm.orders} format="number" />
+                            <ValueCell value={m.avgPrice} previous={pm.avgPrice} format="currency" />
+                            <ValueCell value={m.units} previous={pm.units} format="number" />
+                            <ValueCell value={m.visits} previous={pm.visits} format="number" />
+                            <ValueCell value={m.conversion} previous={pm.conversion} format="percent" />
+                          </TableRow>
+                        );
+                      })}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         )}

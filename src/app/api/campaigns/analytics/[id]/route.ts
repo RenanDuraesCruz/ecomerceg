@@ -76,6 +76,7 @@ export async function GET(
     },
     select: {
       sku: true,
+      externalItemId: true,
       quantity: true,
       unitPrice: true,
       title: true,
@@ -88,7 +89,14 @@ export async function GET(
       oi.sku != null && SALE_STATUSES.has(oi.order.status),
   );
 
-  type ItemAgg = { sku: string; title: string; revenue: number; units: number; orders: Set<string> };
+  type ItemAgg = {
+    sku: string;
+    title: string;
+    externalItemId: string;
+    revenue: number;
+    units: number;
+    orders: Set<string>;
+  };
   const byItem = new Map<string, ItemAgg>();
   const ordersByDay = new Map<string, Set<string>>();
   for (const oi of valid) {
@@ -96,6 +104,7 @@ export async function GET(
     const item = byItem.get(oi.sku) ?? {
       sku: oi.sku,
       title: oi.title,
+      externalItemId: oi.externalItemId,
       revenue: 0,
       units: 0,
       orders: new Set<string>(),
@@ -120,13 +129,51 @@ export async function GET(
     if (bucket) bucket.orders = set.size;
   }
 
+  // Batch lookup: thumbnails (MlItem) e visits (DailyItemMetric agregadas no
+  // período) — 1 query cada, indexada por externalItemId.
+  const externalItemIds = Array.from(
+    new Set(Array.from(byItem.values()).map((a) => a.externalItemId)),
+  );
+  const thumbByItem = new Map<string, string | null>();
+  const visitsByItem = new Map<string, number>();
+  if (externalItemIds.length > 0) {
+    const [mlItems, visitRows] = await Promise.all([
+      prisma.mlItem.findMany({
+        where: { accountId: { in: accountIds }, externalItemId: { in: externalItemIds } },
+        select: { externalItemId: true, thumbnail: true },
+      }),
+      prisma.dailyItemMetric.findMany({
+        where: {
+          accountId: { in: accountIds },
+          externalItemId: { in: externalItemIds },
+          date: { gte: from, lte: to },
+        },
+        select: { externalItemId: true, visits: true },
+      }),
+    ]);
+    for (const i of mlItems) {
+      if (!thumbByItem.has(i.externalItemId) || (i.thumbnail && !thumbByItem.get(i.externalItemId))) {
+        thumbByItem.set(i.externalItemId, i.thumbnail);
+      }
+    }
+    for (const r of visitRows) {
+      visitsByItem.set(
+        r.externalItemId,
+        (visitsByItem.get(r.externalItemId) ?? 0) + r.visits,
+      );
+    }
+  }
+
   const items = Array.from(byItem.values())
     .map((a) => ({
       sku: a.sku,
       title: a.title,
+      externalItemId: a.externalItemId,
+      thumbnail: thumbByItem.get(a.externalItemId) ?? null,
       revenue: a.revenue,
       units: a.units,
       orders: a.orders.size,
+      visits: visitsByItem.get(a.externalItemId) ?? 0,
     }))
     .sort((a, b) => b.revenue - a.revenue);
 
