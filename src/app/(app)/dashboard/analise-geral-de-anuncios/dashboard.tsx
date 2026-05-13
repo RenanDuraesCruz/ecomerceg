@@ -64,6 +64,27 @@ function fmtDateRange(r: DateRange): string {
   return `${fmt(r.from)} – ${fmt(r.to)}`;
 }
 
+function DateRangeBanner({
+  range,
+  compare,
+}: {
+  range: DateRange;
+  compare: DateRange | null;
+}) {
+  return (
+    <div className="text-xs text-muted-foreground">
+      Atual:{" "}
+      <span className="font-medium text-foreground">{fmtDateRange(range)}</span>
+      {compare && (
+        <>
+          {" "}· Comparado:{" "}
+          <span className="font-medium text-foreground">{fmtDateRange(compare)}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 const initialCustomCompare: DateRange = (() => {
   // Default do comparativo personalizado: 7 dias antes do "yesterday" inicial.
   const end = new Date();
@@ -280,16 +301,7 @@ export function AnaliseDashboard({
         </CardContent>
       </Card>
 
-      <div className="text-xs text-muted-foreground">
-        Atual:{" "}
-        <span className="font-medium text-foreground">{fmtDateRange(range)}</span>
-        {compare && (
-          <>
-            {" "}· Comparado:{" "}
-            <span className="font-medium text-foreground">{fmtDateRange(compare)}</span>
-          </>
-        )}
-      </div>
+      <DateRangeBanner range={range} compare={compare} />
 
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -310,6 +322,8 @@ export function AnaliseDashboard({
         ))}
       </div>
 
+      <DateRangeBanner range={range} compare={compare} />
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
@@ -325,6 +339,8 @@ export function AnaliseDashboard({
           <MetricChart series={data?.series ?? []} selected={selectedMetrics} />
         </CardContent>
       </Card>
+
+      <DateRangeBanner range={range} compare={compare} />
 
       <ItemsPerformance
         range={range}

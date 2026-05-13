@@ -20,6 +20,10 @@ export type MetricMeta = {
   hint: string;
   /** Color used in the chart (HSL/CSS variable usable from Tailwind/Recharts). */
   color: string;
+  /** Quando true, a direção do delta é invertida na coloração: "up" vira ruim
+   *  (vermelho) e "down" vira bom (verde). Usado em métricas onde aumentar é
+   *  pior (ex.: cancelamentos). */
+  lowerIsBetter?: boolean;
 };
 
 export const METRICS: Record<MetricKey, MetricMeta> = {
@@ -86,6 +90,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     format: "number",
     hint: "É o número de pedidos cancelados ou devolvidos no período (subconjunto de Vendas Brutas).",
     color: "#dc2626",
+    lowerIsBetter: true,
   },
   cancelledSales: {
     key: "cancelledSales",
@@ -94,6 +99,7 @@ export const METRICS: Record<MetricKey, MetricMeta> = {
     format: "currency",
     hint: "É o valor total dos pedidos cancelados ou devolvidos no período (subconjunto de Vendas Brutas).",
     color: "#b91c1c",
+    lowerIsBetter: true,
   },
 };
 

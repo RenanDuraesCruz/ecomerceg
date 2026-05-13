@@ -10,8 +10,16 @@ import {
 } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { formatDelta, formatMetric } from "@/lib/format";
+import { formatDelta, formatMetric, type DeltaDirection } from "@/lib/format";
 import type { MetricMeta } from "@/lib/metrics";
+
+// Cor do delta. Em métricas normais "up" = bom (verde); em métricas onde
+// "menos é melhor" (cancelamentos), a lógica inverte.
+function deltaToneClass(direction: DeltaDirection, lowerIsBetter: boolean): string {
+  if (direction === "flat") return "text-muted-foreground";
+  const isGood = lowerIsBetter ? direction === "down" : direction === "up";
+  return isGood ? "text-emerald-600" : "text-rose-600";
+}
 
 export function MetricCard({
   meta,
@@ -80,14 +88,11 @@ export function MetricCard({
         </div>
         {delta && (
           <div className="mt-1 flex items-center gap-1 text-xs">
-            <DeltaIcon direction={delta.direction} />
-            <span
-              className={cn(
-                delta.direction === "up" && "text-emerald-600",
-                delta.direction === "down" && "text-rose-600",
-                delta.direction === "flat" && "text-muted-foreground",
-              )}
-            >
+            <DeltaIcon
+              direction={delta.direction}
+              lowerIsBetter={meta.lowerIsBetter ?? false}
+            />
+            <span className={deltaToneClass(delta.direction, meta.lowerIsBetter ?? false)}>
               {delta.label}
             </span>
             <span className="text-muted-foreground">
@@ -100,8 +105,15 @@ export function MetricCard({
   );
 }
 
-function DeltaIcon({ direction }: { direction: "up" | "down" | "flat" }) {
-  if (direction === "up") return <ArrowUpRight className="h-3 w-3 text-emerald-600" />;
-  if (direction === "down") return <ArrowDownRight className="h-3 w-3 text-rose-600" />;
-  return <Minus className="h-3 w-3 text-muted-foreground" />;
+function DeltaIcon({
+  direction,
+  lowerIsBetter,
+}: {
+  direction: DeltaDirection;
+  lowerIsBetter: boolean;
+}) {
+  if (direction === "flat") return <Minus className="h-3 w-3 text-muted-foreground" />;
+  const cls = deltaToneClass(direction, lowerIsBetter);
+  if (direction === "up") return <ArrowUpRight className={cn("h-3 w-3", cls)} />;
+  return <ArrowDownRight className={cn("h-3 w-3", cls)} />;
 }
