@@ -175,31 +175,39 @@
   }
 }
 
-@keyframes flame-ring-spin {
-  to { transform: rotate(360deg); }
+/* Pixel-flame "flicker": animação stepped (jumpy) para sensação 8-bit.
+ * Cada strip da borda usa scaleY/X com transform-origin colado na imagem,
+ * pra chamas só "respirarem" pra fora — nunca pra dentro do produto. */
+@keyframes pf-flick-v {
+  0% { transform: scaleY(1) scaleX(1); }
+  33% { transform: scaleY(0.7) scaleX(1.05); }
+  66% { transform: scaleY(1.15) scaleX(0.92); }
+  100% { transform: scaleY(0.9) scaleX(1); }
+}
+@keyframes pf-flick-h {
+  0% { transform: scaleX(1) scaleY(1); }
+  33% { transform: scaleX(0.7) scaleY(1.05); }
+  66% { transform: scaleX(1.15) scaleY(0.92); }
+  100% { transform: scaleX(0.9) scaleY(1); }
 }
 
-@keyframes flame-ring-pulse {
-  0%, 100% { opacity: 0.85; filter: blur(6px); }
-  50% { opacity: 1; filter: blur(9px); }
+.pixel-flame-svg .pf-strip { transform-box: fill-box; }
+.pixel-flame-svg .pf-strip--top {
+  transform-origin: 50% 100%;
+  animation: pf-flick-v 0.42s steps(3) infinite;
 }
-
-/* Anel "flamejante" — conic-gradient com cores de fogo, girando + pulsando.
- * Aplicado num <div absolute -inset-2 rounded-xl> atrás da imagem. */
-@utility flame-ring {
-  background: conic-gradient(
-    from 0deg,
-    #fb923c 0%,
-    #facc15 12%,
-    #f97316 25%,
-    #ef4444 38%,
-    #fb923c 50%,
-    #fbbf24 62%,
-    #f97316 75%,
-    #dc2626 88%,
-    #fb923c 100%
-  );
-  animation:
-    flame-ring-spin 2.4s linear infinite,
-    flame-ring-pulse 1.3s ease-in-out infinite;
+.pixel-flame-svg .pf-strip--bottom {
+  transform-origin: 50% 0%;
+  animation: pf-flick-v 0.42s steps(3) infinite;
+  animation-delay: 0.1s;
+}
+.pixel-flame-svg .pf-strip--left {
+  transform-origin: 100% 50%;
+  animation: pf-flick-h 0.42s steps(3) infinite;
+  animation-delay: 0.06s;
+}
+.pixel-flame-svg .pf-strip--right {
+  transform-origin: 0% 50%;
+  animation: pf-flick-h 0.42s steps(3) infinite;
+  animation-delay: 0.14s;
 }
