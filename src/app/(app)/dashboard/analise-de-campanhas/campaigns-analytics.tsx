@@ -210,10 +210,6 @@ export function CampaignsAnalytics({
     () => CAMPAIGN_STATUSES.map((s) => ({ id: s, name: CAMPAIGN_STATUS_LABELS[s] })),
     [],
   );
-  const statusPresets = useMemo(
-    () => [{ label: "Todos", ids: CAMPAIGN_STATUSES.map((s) => s as string) }],
-    [],
-  );
   const [kpisMap, setKpisMap] = useState<Record<string, Kpis>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -310,7 +306,6 @@ export function CampaignsAnalytics({
               onChange={setStatusFilter}
               placeholder="Todos os status"
               width="w-[200px]"
-              presets={statusPresets}
             />
           </div>
 
