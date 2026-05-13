@@ -203,7 +203,7 @@ function PodiumCard({
         />
         {rank === 1 && (
           <span
-            className="pointer-events-none absolute -right-3 -top-4 animate-flame select-none text-4xl leading-none drop-shadow-[0_0_6px_rgba(251,146,60,0.6)]"
+            className="pointer-events-none absolute -bottom-3 -left-3 animate-flame select-none text-4xl leading-none drop-shadow-[0_0_6px_rgba(251,146,60,0.6)]"
             role="img"
             aria-label="em alta"
           >
