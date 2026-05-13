@@ -83,7 +83,7 @@ export function AnaliseDashboard({
   const [period, setPeriod] = useState<PeriodState>({
     preset: "7d",
     custom: initialCustom,
-    compare: "none",
+    compare: "previous",
     customCompare: initialCustomCompare,
   });
   const [accountIds, setAccountIds] = useState<Set<string>>(new Set());
