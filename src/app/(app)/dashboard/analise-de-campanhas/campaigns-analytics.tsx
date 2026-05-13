@@ -333,13 +333,15 @@ function TopCampaignsChart({
           topSku: k?.topSku ?? null,
         };
       })
-      .filter((r) => r.value > 0)
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 10);
+      .sort((a, b) => b.value - a.value);
   }, [campaigns, kpisMap, metric]);
 
-  const podium = data.slice(0, 3);
-  const rest = data.slice(3);
+  // Pódio só pra quem teve venda (TOP 1 com R$ 0 fica estranho).
+  // O resto cai pras linhas — incluindo campanhas sem vendas no período.
+  const withSales = data.filter((r) => r.value > 0);
+  const podium = withSales.slice(0, 3);
+  const podiumIds = new Set(podium.map((r) => r.id));
+  const rest = data.filter((r) => !podiumIds.has(r.id));
 
   return (
     <Card>
@@ -382,7 +384,7 @@ function TopCampaignsChart({
                 {rest.map((row, i) => (
                   <RankRowItem
                     key={row.id}
-                    rank={i + 4}
+                    rank={podium.length + i + 1}
                     row={row}
                     metric={metric}
                   />
@@ -939,7 +941,10 @@ function ComparativoTable({
       cur: buildMetrics(kpisMap[c.id]),
       prev: buildMetrics(kpisMapPrev?.[c.id]),
     }));
-    const filtered = list.filter((r) => r.cur.revenue > 0 || r.prev.revenue > 0);
+    // Não filtra campanhas sem vendas: mostrar todas as filtradas pelos
+    // filtros do topo, mesmo as com zero no período (relevante pra ver quais
+    // estão paradas).
+    const filtered = [...list];
     filtered.sort((a, b) => {
       if (sort.key === "name") {
         const cmp = a.c.name.localeCompare(b.c.name, "pt-BR");
