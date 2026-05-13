@@ -37,11 +37,13 @@ import {
 } from "@/lib/campaigns";
 import { formatDelta, formatMetric, type DeltaDirection } from "@/lib/format";
 import {
+  COMPARE_LABELS,
   compareRange,
   PERIOD_LABELS,
   PERIOD_PRESETS,
   rangeFromPreset,
   rangeToQuery,
+  type CompareOption,
   type DateRange,
   type PeriodPreset,
 } from "@/lib/period";
@@ -92,6 +94,12 @@ const RANK_FORMAT: Record<RankMetric, "currency" | "number"> = {
 };
 
 type DashboardView = "top-campaigns" | "review-aging" | "compare";
+
+// Opções de período comparado pro comparativo. "none" não faz sentido aqui
+// (sem comparação = dashboard vazio), então fica fora.
+type CompareKind = Exclude<CompareOption, "none">;
+type CompareConfig = { option: CompareKind; custom?: DateRange };
+const COMPARE_KINDS: CompareKind[] = ["previous", "year", "custom"];
 
 const VIEW_LABELS: Record<DashboardView, string> = {
   "top-campaigns": "Top campanhas",
@@ -664,12 +672,16 @@ function ComparativoTable({
   kpisMapPrev,
   range,
   compare,
+  compareConfig,
+  onCompareChange,
 }: {
   campaigns: CampaignRow[];
   kpisMap: Record<string, Kpis>;
   kpisMapPrev: Record<string, Kpis> | null;
   range: DateRange;
   compare: DateRange | null;
+  compareConfig: CompareConfig;
+  onCompareChange: (next: CompareConfig) => void;
 }) {
   const rows = useMemo(() => {
     const list = campaigns.map((c) => {
@@ -703,14 +715,55 @@ function ComparativoTable({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <CardTitle className="text-base">Comparativo de períodos</CardTitle>
-          <div className="text-xs text-muted-foreground">
-            Atual <span className="font-medium text-foreground">{fmtRange(range)}</span>
-            {compare && (
-              <>
-                {" "}vs anterior <span className="font-medium text-foreground">{fmtRange(compare)}</span>
-              </>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">Comparativo de períodos</CardTitle>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Atual:{" "}
+              <span className="font-medium text-foreground">{fmtRange(range)}</span>
+              {compare && (
+                <>
+                  {" "}· Comparado:{" "}
+                  <span className="font-medium text-foreground">{fmtRange(compare)}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                Comparar com
+              </span>
+              <Select
+                value={compareConfig.option}
+                onValueChange={(v) =>
+                  onCompareChange({ ...compareConfig, option: v as CompareKind })
+                }
+              >
+                <SelectTrigger size="sm" className="w-[180px]">
+                  <SelectValue>
+                    {(v) => COMPARE_LABELS[v as CompareOption] ?? "Selecione"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {COMPARE_KINDS.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {COMPARE_LABELS[k]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {compareConfig.option === "custom" && compare && (
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Datas
+                </span>
+                <DateRangePopover
+                  value={compareConfig.custom ?? compare}
+                  onChange={(custom) => onCompareChange({ ...compareConfig, custom })}
+                />
+              </div>
             )}
           </div>
         </div>
@@ -794,10 +847,15 @@ export function CampaignsAnalytics({
   }>({ preset: "30d", custom: initialCustom });
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
   const [sellerFilter, setSellerFilter] = useState<Set<string>>(new Set());
+  const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
 
   const statusOptions = useMemo(
     () => CAMPAIGN_STATUSES.map((s) => ({ id: s, name: CAMPAIGN_STATUS_LABELS[s] })),
     [],
+  );
+  const campaignOptions = useMemo(
+    () => initial.map((c) => ({ id: c.id, name: c.name })),
+    [initial],
   );
   const [kpisMap, setKpisMap] = useState<Record<string, Kpis>>({});
   const [kpisMapPrev, setKpisMapPrev] = useState<Record<string, Kpis> | null>(null);
@@ -805,16 +863,22 @@ export function CampaignsAnalytics({
   const [loadingPrev, setLoadingPrev] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<DashboardView>("top-campaigns");
+  const [compareConfig, setCompareConfig] = useState<CompareConfig>({
+    option: "previous",
+  });
 
   const range = useMemo(
     () => rangeFromPreset(period.preset, period.custom),
     [period],
   );
 
-  // Período anterior derivado do atual (mesma duração imediatamente antes).
+  // Período comparado, escolhido pelo usuário dentro do Comparativo.
+  // - "previous": mesma duração imediatamente antes
+  // - "year": mesmo intervalo no ano anterior
+  // - "custom": datas livres
   const previousRange = useMemo(
-    () => compareRange(range, "previous"),
-    [range],
+    () => compareRange(range, compareConfig.option, compareConfig.custom),
+    [range, compareConfig],
   );
 
   useEffect(() => {
@@ -878,6 +942,7 @@ export function CampaignsAnalytics({
 
   const filteredCampaigns = useMemo(() => {
     return initial.filter((c) => {
+      if (campaignFilter.size > 0 && !campaignFilter.has(c.id)) return false;
       if (statusFilter.size > 0 && !statusFilter.has(c.status)) return false;
       if (sellerFilter.size > 0) {
         const hit = c.sellers.some((s) => sellerFilter.has(s.id));
@@ -885,7 +950,7 @@ export function CampaignsAnalytics({
       }
       return true;
     });
-  }, [initial, statusFilter, sellerFilter]);
+  }, [initial, campaignFilter, statusFilter, sellerFilter]);
 
   return (
     <div className="space-y-6">
@@ -950,6 +1015,18 @@ export function CampaignsAnalytics({
             />
           </div>
 
+          <div className="flex flex-col gap-1.5">
+            <FilterLabel>Campanhas</FilterLabel>
+            <MultiSelectFilter
+              options={campaignOptions}
+              selected={campaignFilter}
+              onChange={setCampaignFilter}
+              placeholder="Todas as campanhas"
+              width="w-[220px]"
+              emptyMessage="Nenhuma campanha cadastrada"
+            />
+          </div>
+
           <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
             {(loading || loadingPrev) && (
               <span className="flex items-center gap-1.5">
@@ -1007,6 +1084,8 @@ export function CampaignsAnalytics({
           kpisMapPrev={kpisMapPrev}
           range={range}
           compare={previousRange}
+          compareConfig={compareConfig}
+          onCompareChange={setCompareConfig}
         />
       )}
     </div>
