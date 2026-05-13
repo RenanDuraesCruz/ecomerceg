@@ -19,6 +19,7 @@ import {
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -907,6 +908,18 @@ function ComparativoTable({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base">Comparativo de períodos</CardTitle>
+            <CardDescription className="text-xs">
+              Campanhas com vendas em ao menos um dos períodos. Ordenado por{" "}
+              {COMPARE_SORT_LABELS[sort.key]} (
+              {sort.key === "name"
+                ? sort.dir === "asc"
+                  ? "A → Z"
+                  : "Z → A"
+                : sort.dir === "desc"
+                  ? "maior → menor"
+                  : "menor → maior"}
+              ).
+            </CardDescription>
             <div className="mt-1 text-xs text-muted-foreground">
               Atual:{" "}
               <span className="font-medium text-foreground">{fmtRange(range)}</span>
