@@ -164,28 +164,14 @@ function Thumbnail({
   );
 }
 
-// Borda flamejante usando o APNG "Pixel Flames" da Steam (224×224, 8 frames em loop).
-// Usa <img> nativo (não next/image): Next converte pra WebP e perde a animação.
-// Renderiza em tamanho nativo (224×224) centralizado sobre a imagem, pra preservar o pixel-art sem downscale.
-const STEAM_FLAME_SIZE = 224;
-function FlameBorder({ size }: { size: number }) {
-  const offset = (STEAM_FLAME_SIZE - size) / 2;
+function FlameBorder() {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src="/decor/steam-flame.png"
-      alt=""
+    <span
       aria-hidden
-      draggable={false}
-      className="pointer-events-none absolute select-none"
-      style={{
-        width: STEAM_FLAME_SIZE,
-        height: STEAM_FLAME_SIZE,
-        top: -offset,
-        left: -offset,
-        imageRendering: "pixelated",
-      }}
-    />
+      className="pointer-events-none absolute -bottom-3 -right-3 animate-flame select-none text-4xl leading-none drop-shadow-[0_0_6px_rgba(251,146,60,0.6)]"
+    >
+      🔥
+    </span>
   );
 }
 
@@ -199,15 +185,12 @@ function PodiumCard({
   metric: RankMetric;
 }) {
   const style = MEDAL_STYLES[rank - 1];
-  // 112 no top 1 pra preencher exatamente o "vão" interno do frame Steam (224 - 2*56 = 112).
-  const thumbSize = rank === 1 ? 112 : 72;
+  const thumbSize = rank === 1 ? 80 : 72;
 
   return (
     <div
       className={cn(
         "relative flex items-center gap-4 overflow-hidden rounded-xl border p-4",
-        // Top 1 ganha altura extra pra a moldura flamejante (224px) caber sem ser cortada.
-        rank === 1 && "min-h-[224px]",
         style.card,
       )}
     >
@@ -224,14 +207,12 @@ function PodiumCard({
       </div>
 
       <div className="relative shrink-0">
-        {rank === 1 && <FlameBorder size={thumbSize} />}
-        <div className="relative">
-          <Thumbnail
-            src={row.topSku?.thumbnail ?? null}
-            alt={row.topSku?.title ?? row.name}
-            size={thumbSize}
-          />
-        </div>
+        <Thumbnail
+          src={row.topSku?.thumbnail ?? null}
+          alt={row.topSku?.title ?? row.name}
+          size={thumbSize}
+        />
+        {rank === 1 && <FlameBorder />}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
