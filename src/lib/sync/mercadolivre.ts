@@ -174,11 +174,11 @@ export async function syncAccount(
       orderedItemIds.add(row.externalItemId);
       fallbackTitles.set(row.externalItemId, row.title);
     }
-    const activeItemIds = await fetchActiveItemIds({
+    const sellerItemIds = await fetchSellerItemIds({
       account,
       sellerId: account.externalAccountId,
     });
-    const itemIds = new Set<string>([...orderedItemIds, ...activeItemIds]);
+    const itemIds = new Set<string>([...orderedItemIds, ...sellerItemIds]);
     const itemIdList = Array.from(itemIds);
 
     const metadata = await fetchItemMetadata({
@@ -371,12 +371,14 @@ async function fetchOrdersIncremental(args: {
   return { orders: all, hitCap };
 }
 
-// Lista todos os items ativos do seller (MLB...). Sem cap — quantidade é
-// bounded em ordem de centenas pra um seller típico, e cada chamada retorna
-// só IDs (payload pequeno). É o set base do denominador de visits/conversion;
-// `syncAccount` faz union com os items das orders no período pra cobrir items
-// pausados após uma venda.
-async function fetchActiveItemIds(args: {
+// Lista todos os items do seller (MLB...), de qualquer status (active, paused,
+// under_review, closed). Sem filtro porque items pausados/fechados também
+// recebem visitas no painel ML enquanto estiveram visíveis no período — se
+// não inclui-los aqui, o denominador de visits/conversion fica baixo (caso
+// real: 115 visitas perdidas em 12 dias por filtrar status=active).
+// Quantidade é bounded em centenas pra um seller típico; cada chamada retorna
+// só IDs (payload pequeno).
+async function fetchSellerItemIds(args: {
   account: Parameters<typeof mlFetch>[0];
   sellerId: string;
 }): Promise<string[]> {
@@ -384,7 +386,6 @@ async function fetchActiveItemIds(args: {
   let offset = 0;
   while (true) {
     const params = new URLSearchParams({
-      status: "active",
       offset: String(offset),
       limit: String(ITEMS_PAGE_SIZE),
     });
