@@ -22,7 +22,12 @@ type CampaignKpis = {
   conversion: number | null;
   realizedMargin: number | null;
   plannedMargin: number | null;
-  topSku: { sku: string; title: string; revenue: number } | null;
+  topSku: {
+    sku: string;
+    title: string;
+    revenue: number;
+    thumbnail: string | null;
+  } | null;
 };
 
 function computePlannedMargin(
@@ -149,7 +154,10 @@ export async function GET(request: Request) {
     let revenue = 0;
     let units = 0;
     const orderIds = new Set<string>();
-    const skuAgg = new Map<string, { revenue: number; title: string }>();
+    const skuAgg = new Map<
+      string,
+      { revenue: number; title: string; externalItemId: string }
+    >();
     const externalItemIds = new Set<string>();
     for (const oi of matching) {
       const r = oi.unitPrice * oi.quantity;
@@ -158,7 +166,12 @@ export async function GET(request: Request) {
       orderIds.add(oi.order.id);
       const entry = skuAgg.get(oi.sku);
       if (entry) entry.revenue += r;
-      else skuAgg.set(oi.sku, { revenue: r, title: oi.title });
+      else
+        skuAgg.set(oi.sku, {
+          revenue: r,
+          title: oi.title,
+          externalItemId: oi.externalItemId,
+        });
       externalItemIds.add(oi.externalItemId);
     }
 
@@ -196,6 +209,7 @@ export async function GET(request: Request) {
           sku: topSkuKey,
           title: skuAgg.get(topSkuKey)!.title,
           revenue: skuAgg.get(topSkuKey)!.revenue,
+          externalItemId: skuAgg.get(topSkuKey)!.externalItemId,
         }
       : null;
 
@@ -207,8 +221,46 @@ export async function GET(request: Request) {
       conversion: visits > 0 ? orderIds.size / visits : null,
       realizedMargin,
       plannedMargin: computePlannedMargin(c.items),
-      topSku,
-    };
+      // thumbnail resolvido depois em batch
+      topSku: topSku
+        ? { sku: topSku.sku, title: topSku.title, revenue: topSku.revenue, thumbnail: null }
+        : null,
+      _topExternalItemId: topSku?.externalItemId ?? null,
+    } as CampaignKpis & { _topExternalItemId: string | null };
+  }
+
+  // Batch lookup de thumbnails — 1 query pra todos os tops.
+  const topExternalIds = Array.from(
+    new Set(
+      Object.values(result)
+        .map((r) => (r as unknown as { _topExternalItemId: string | null })._topExternalItemId)
+        .filter((id): id is string => id != null),
+    ),
+  );
+  if (topExternalIds.length > 0) {
+    const items = await prisma.mlItem.findMany({
+      where: { accountId: { in: accountIds }, externalItemId: { in: topExternalIds } },
+      select: { externalItemId: true, thumbnail: true },
+    });
+    const thumbByItem = new Map<string, string | null>();
+    for (const i of items) {
+      // Mesmo externalItemId pode existir em mais de uma conta; primeiro com thumbnail vence.
+      if (!thumbByItem.has(i.externalItemId) || (i.thumbnail && !thumbByItem.get(i.externalItemId))) {
+        thumbByItem.set(i.externalItemId, i.thumbnail);
+      }
+    }
+    for (const c of campaigns) {
+      const r = result[c.id] as CampaignKpis & { _topExternalItemId: string | null };
+      if (r.topSku && r._topExternalItemId) {
+        r.topSku.thumbnail = thumbByItem.get(r._topExternalItemId) ?? null;
+      }
+    }
+  }
+
+  // Limpa campo interno antes de devolver.
+  for (const c of campaigns) {
+    delete (result[c.id] as unknown as { _topExternalItemId?: string | null })
+      ._topExternalItemId;
   }
 
   return Response.json({ kpis: result });

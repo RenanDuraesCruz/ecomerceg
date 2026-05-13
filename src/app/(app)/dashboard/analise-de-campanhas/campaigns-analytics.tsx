@@ -1,16 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip as RTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import Image from "next/image";
+import { Flame, ImageOff, Loader2 } from "lucide-react";
 
 import {
   Card,
@@ -50,7 +42,12 @@ type Kpis = {
   conversion: number | null;
   realizedMargin: number | null;
   plannedMargin: number | null;
-  topSku: { sku: string; title: string; revenue: number } | null;
+  topSku: {
+    sku: string;
+    title: string;
+    revenue: number;
+    thumbnail: string | null;
+  } | null;
 };
 
 type CampaignRow = {
@@ -103,6 +100,160 @@ function FilterLabel({ children }: { children: React.ReactNode }) {
 
 // ────────────────────────────── Top campanhas ──────────────────────────────
 
+type RankRow = {
+  id: string;
+  name: string;
+  value: number;
+  topSku: { sku: string; title: string; revenue: number; thumbnail: string | null } | null;
+};
+
+// Estilos das medalhas — ouro, prata, bronze.
+const MEDAL_STYLES = [
+  {
+    badge:
+      "bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 border-amber-400 shadow-amber-200/60 dark:from-amber-400 dark:to-amber-600 dark:text-amber-50 dark:border-amber-500 dark:shadow-amber-900/40",
+    card:
+      "border-amber-400/70 bg-gradient-to-br from-amber-50 via-background to-background dark:from-amber-950/30 dark:via-background",
+    accent: "text-amber-600 dark:text-amber-400",
+  },
+  {
+    badge:
+      "bg-gradient-to-br from-slate-200 to-slate-400 text-slate-900 border-slate-300 shadow-slate-200/60 dark:from-slate-400 dark:to-slate-600 dark:text-slate-50 dark:border-slate-500 dark:shadow-slate-800/40",
+    card:
+      "border-slate-300/70 bg-gradient-to-br from-slate-50 via-background to-background dark:from-slate-900/40 dark:via-background",
+    accent: "text-slate-500 dark:text-slate-300",
+  },
+  {
+    badge:
+      "bg-gradient-to-br from-orange-300 to-orange-600 text-orange-950 border-orange-400 shadow-orange-200/60 dark:from-orange-500 dark:to-orange-700 dark:text-orange-50 dark:border-orange-600 dark:shadow-orange-900/40",
+    card:
+      "border-orange-400/70 bg-gradient-to-br from-orange-50 via-background to-background dark:from-orange-950/30 dark:via-background",
+    accent: "text-orange-600 dark:text-orange-400",
+  },
+] as const;
+
+function Thumbnail({
+  src,
+  alt,
+  size,
+}: {
+  src: string | null;
+  alt: string;
+  size: number;
+}) {
+  if (!src) {
+    return (
+      <div
+        className="flex shrink-0 items-center justify-center rounded-md border border-dashed bg-muted text-muted-foreground"
+        style={{ width: size, height: size }}
+      >
+        <ImageOff className="h-1/3 w-1/3" />
+      </div>
+    );
+  }
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      unoptimized
+      className="shrink-0 rounded-md border bg-muted object-cover"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+function PodiumCard({
+  rank,
+  row,
+  metric,
+}: {
+  rank: 1 | 2 | 3;
+  row: RankRow;
+  metric: RankMetric;
+}) {
+  const style = MEDAL_STYLES[rank - 1];
+  const thumbSize = rank === 1 ? 96 : 72;
+
+  return (
+    <div
+      className={cn(
+        "relative flex items-center gap-4 overflow-hidden rounded-xl border p-4",
+        style.card,
+      )}
+    >
+      <div
+        className={cn(
+          "flex shrink-0 flex-col items-center justify-center rounded-lg border px-3 py-2 text-center shadow-sm",
+          style.badge,
+        )}
+      >
+        <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest leading-none">
+          {rank === 1 && <Flame className="h-3 w-3" />}
+          Top
+        </div>
+        <div className="text-2xl font-black leading-none">{rank}</div>
+      </div>
+
+      <Thumbnail
+        src={row.topSku?.thumbnail ?? null}
+        alt={row.topSku?.title ?? row.name}
+        size={thumbSize}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="truncate text-base font-semibold leading-tight">
+          {row.name}
+        </div>
+        <div className={cn("text-2xl font-bold tabular-nums", style.accent)}>
+          {formatMetric(row.value, RANK_FORMAT[metric])}
+        </div>
+        {row.topSku && (
+          <div className="truncate text-xs text-muted-foreground">
+            Mais vendido:{" "}
+            <span className="text-foreground">{row.topSku.title}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RankRowItem({
+  rank,
+  row,
+  metric,
+}: {
+  rank: number;
+  row: RankRow;
+  metric: RankMetric;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-2">
+      <div className="w-7 shrink-0 text-center text-sm font-semibold text-muted-foreground tabular-nums">
+        {rank}
+      </div>
+      <Thumbnail
+        src={row.topSku?.thumbnail ?? null}
+        alt={row.topSku?.title ?? row.name}
+        size={40}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{row.name}</div>
+        {row.topSku && (
+          <div className="truncate text-[11px] text-muted-foreground">
+            {row.topSku.title}
+          </div>
+        )}
+      </div>
+      <div className="shrink-0 text-sm font-semibold tabular-nums">
+        {formatMetric(row.value, RANK_FORMAT[metric])}
+      </div>
+    </div>
+  );
+}
+
 function TopCampaignsChart({
   campaigns,
   kpisMap,
@@ -112,22 +263,29 @@ function TopCampaignsChart({
 }) {
   const [metric, setMetric] = useState<RankMetric>("revenue");
 
-  const data = useMemo(() => {
+  const data = useMemo<RankRow[]>(() => {
     return campaigns
       .map((c) => {
         const k = kpisMap[c.id];
-        return {
-          id: c.id,
-          name: c.name,
+        const all = {
           revenue: k?.revenue ?? 0,
           ordersCount: k?.ordersCount ?? 0,
           units: k?.units ?? 0,
         };
+        return {
+          id: c.id,
+          name: c.name,
+          value: all[metric],
+          topSku: k?.topSku ?? null,
+        };
       })
-      .filter((r) => r[metric] > 0)
-      .sort((a, b) => b[metric] - a[metric])
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value)
       .slice(0, 10);
   }, [campaigns, kpisMap, metric]);
+
+  const podium = data.slice(0, 3);
+  const rest = data.slice(3);
 
   return (
     <Card>
@@ -154,35 +312,29 @@ function TopCampaignsChart({
             Sem dados pra ranquear no período.
           </div>
         ) : (
-          <div style={{ height: Math.max(220, data.length * 40 + 60) }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data}
-                layout="vertical"
-                margin={{ top: 4, right: 24, bottom: 4, left: 8 }}
-              >
-                <CartesianGrid horizontal={false} stroke="var(--border)" />
-                <XAxis
-                  type="number"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  tickFormatter={(v) => formatMetric(v, RANK_FORMAT[metric])}
+          <div className="space-y-4">
+            <div className="space-y-3">
+              {podium.map((row, i) => (
+                <PodiumCard
+                  key={row.id}
+                  rank={(i + 1) as 1 | 2 | 3}
+                  row={row}
+                  metric={metric}
                 />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={160}
-                  tick={{ fontSize: 12, fill: "var(--foreground)" }}
-                />
-                <RTooltip
-                  formatter={(value) => {
-                    const v = typeof value === "number" ? value : 0;
-                    return [formatMetric(v, RANK_FORMAT[metric]), RANK_LABELS[metric]];
-                  }}
-                  cursor={{ fill: "var(--muted)" }}
-                />
-                <Bar dataKey={metric} fill="var(--accent)" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+              ))}
+            </div>
+            {rest.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {rest.map((row, i) => (
+                  <RankRowItem
+                    key={row.id}
+                    rank={i + 4}
+                    row={row}
+                    metric={metric}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </CardContent>
