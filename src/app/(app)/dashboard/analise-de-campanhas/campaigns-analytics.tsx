@@ -199,7 +199,8 @@ function PodiumCard({
   metric: RankMetric;
 }) {
   const style = MEDAL_STYLES[rank - 1];
-  const thumbSize = rank === 1 ? 96 : 72;
+  // 112 no top 1 pra preencher exatamente o "vão" interno do frame Steam (224 - 2*56 = 112).
+  const thumbSize = rank === 1 ? 112 : 72;
 
   return (
     <div

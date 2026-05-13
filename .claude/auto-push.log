@@ -562,3 +562,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    12ed02f..7752fa9  HEAD -> main
 [2026-05-13T14:24:26Z] pushed 7752fa9
+[main 0e38d47] auto: 2026-05-13T14:45:13Z
+ 4 files changed, 26 insertions(+), 152 deletions(-)
+ create mode 100644 public/decor/steam-flame.png
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   7752fa9..0e38d47  HEAD -> main
+[2026-05-13T14:45:16Z] pushed 0e38d47
