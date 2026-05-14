@@ -7,26 +7,18 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   PRODUTOS_NOVOS: "Produtos Novos",
 };
 
-// Mesmo conjunto de Campaign — reuso paleta/UX.
-export const PROJECT_STATUSES = [
-  "em_aberto",
-  "em_andamento",
-  "revisao",
-  "finalizada",
-] as const;
+// Projetos têm fluxo binário: aberto (sendo trabalhado) → finalizado.
+// Campaign tem 4 statuses; aqui o gestor não pediu intermediários.
+export const PROJECT_STATUSES = ["em_aberto", "finalizada"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   em_aberto: "Aberto",
-  em_andamento: "Andamento",
-  revisao: "Revisão",
   finalizada: "Finalizado",
 };
 
 export const PROJECT_STATUS_BADGE: Record<ProjectStatus, string> = {
   em_aberto: "bg-amber-100 text-amber-900 border-amber-200",
-  em_andamento: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  revisao: "bg-sky-100 text-sky-900 border-sky-200",
   finalizada: "bg-slate-100 text-slate-700 border-slate-200",
 };
 
