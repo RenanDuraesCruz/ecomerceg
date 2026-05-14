@@ -703,3 +703,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    6918bb3..57ef15c  HEAD -> main
 [2026-05-13T19:57:45Z] pushed 57ef15c
+[main 5ef6b19] auto: 2026-05-13T19:59:41Z
+ 3 files changed, 63 insertions(+), 2 deletions(-)
+ create mode 100644 src/app/(app)/gestao/comercial/projeto/page.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   57ef15c..5ef6b19  HEAD -> main
+[2026-05-13T19:59:44Z] pushed 5ef6b19
