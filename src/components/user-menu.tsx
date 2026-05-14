@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut, User as UserIcon } from "lucide-react";
+import Link from "next/link";
+import { LogOut, User as UserIcon, UserCog } from "lucide-react";
 import { signOut } from "next-auth/react";
 
 import {
@@ -43,6 +44,11 @@ export function UserMenu({ name, email }: { name?: string | null; email?: string
             <span className="text-xs text-muted-foreground">{email}</span>
           )}
         </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/perfil" />}>
+          <UserCog className="mr-2 h-4 w-4" />
+          Meu Perfil
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
