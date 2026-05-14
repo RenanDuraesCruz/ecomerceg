@@ -1,0 +1,174 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { PROJECT_STATUSES } from "@/lib/projects";
+
+const PROJECT_TYPE = "PRODUTOS_NOVOS";
+
+const patchSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  status: z.enum(PROJECT_STATUSES).optional(),
+});
+
+export async function GET(
+  _request: Request,
+  ctx: RouteContext<"/api/produtos-novos/[id]">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const project = await prisma.project.findUnique({
+    where: { id },
+    include: {
+      items: { orderBy: { createdAt: "asc" } },
+      statusLogs: { orderBy: { enteredAt: "asc" } },
+    },
+  });
+  if (
+    !project ||
+    project.userId !== session.user.id ||
+    project.type !== PROJECT_TYPE
+  ) {
+    return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
+  }
+
+  // Cruza SKUs com outros projetos do mesmo user/type pra construir "Também em".
+  const skus = project.items.map((i) => i.sku);
+  const alsoInBySku = new Map<string, { id: string; name: string }[]>();
+  if (skus.length > 0) {
+    const others = await prisma.projectItem.findMany({
+      where: {
+        sku: { in: skus },
+        projectId: { not: id },
+        project: { userId: session.user.id, type: PROJECT_TYPE },
+      },
+      select: {
+        sku: true,
+        project: { select: { id: true, name: true } },
+      },
+    });
+    for (const o of others) {
+      const list = alsoInBySku.get(o.sku) ?? [];
+      list.push({ id: o.project.id, name: o.project.name });
+      alsoInBySku.set(o.sku, list);
+    }
+  }
+
+  return Response.json({
+    project: {
+      id: project.id,
+      name: project.name,
+      status: project.status,
+      statusChangedAt: project.statusChangedAt.toISOString(),
+      createdAt: project.createdAt.toISOString(),
+      items: project.items.map((i) => ({
+        id: i.id,
+        sku: i.sku,
+        name: i.name,
+        createdAt: i.createdAt.toISOString(),
+        alsoIn: alsoInBySku.get(i.sku) ?? [],
+      })),
+      statusLogs: project.statusLogs.map((l) => ({
+        status: l.status,
+        enteredAt: l.enteredAt.toISOString(),
+      })),
+    },
+  });
+}
+
+export async function PATCH(
+  request: Request,
+  ctx: RouteContext<"/api/produtos-novos/[id]">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const existing = await prisma.project.findUnique({
+    where: { id },
+    select: { id: true, userId: true, type: true, status: true },
+  });
+  if (
+    !existing ||
+    existing.userId !== session.user.id ||
+    existing.type !== PROJECT_TYPE
+  ) {
+    return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  const data: Parameters<typeof prisma.project.update>[0]["data"] = {};
+  if (parsed.data.name !== undefined) data.name = parsed.data.name.trim();
+  const statusChanged =
+    parsed.data.status !== undefined && parsed.data.status !== existing.status;
+  if (parsed.data.status !== undefined) {
+    data.status = parsed.data.status;
+    if (statusChanged) data.statusChangedAt = new Date();
+  }
+  if (Object.keys(data).length === 0) {
+    return Response.json({ error: "Nada pra atualizar" }, { status: 400 });
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.project.update({ where: { id }, data });
+      if (statusChanged && parsed.data.status) {
+        await tx.projectStatusLog.create({
+          data: { projectId: id, status: parsed.data.status },
+        });
+      }
+    });
+    return Response.json({ updated: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Erro inesperado";
+    if (message.includes("Unique") || message.includes("UNIQUE")) {
+      return Response.json(
+        { error: "Já existe um projeto com esse nome." },
+        { status: 409 },
+      );
+    }
+    return Response.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  ctx: RouteContext<"/api/produtos-novos/[id]">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const existing = await prisma.project.findUnique({
+    where: { id },
+    select: { id: true, userId: true, type: true },
+  });
+  if (
+    !existing ||
+    existing.userId !== session.user.id ||
+    existing.type !== PROJECT_TYPE
+  ) {
+    return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
+  }
+
+  await prisma.project.delete({ where: { id } });
+  return Response.json({ deleted: true });
+}

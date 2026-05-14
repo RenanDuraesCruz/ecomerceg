@@ -1,0 +1,100 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import type { ItemWarning } from "@/types/projects";
+
+const PROJECT_TYPE = "PRODUTOS_NOVOS";
+
+const itemSchema = z.object({
+  sku: z.string().min(1).max(120),
+  name: z.string().max(200).optional().default(""),
+});
+
+const bodySchema = z.union([
+  itemSchema,
+  z.object({ items: z.array(itemSchema).min(1).max(500) }),
+]);
+
+export async function POST(
+  request: Request,
+  ctx: RouteContext<"/api/produtos-novos/[id]/items">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await ctx.params;
+  const existing = await prisma.project.findUnique({
+    where: { id },
+    select: { id: true, userId: true, type: true },
+  });
+  if (
+    !existing ||
+    existing.userId !== session.user.id ||
+    existing.type !== PROJECT_TYPE
+  ) {
+    return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  const rawItems = "items" in parsed.data ? parsed.data.items : [parsed.data];
+  // Dedup SKU dentro do payload — se vier o mesmo SKU 2x, fica 1 (último nome).
+  const bySku = new Map<string, { sku: string; name: string }>();
+  for (const i of rawItems) {
+    const sku = i.sku.trim();
+    if (!sku) continue;
+    bySku.set(sku, { sku, name: i.name?.trim() ?? "" });
+  }
+  const items = [...bySku.values()];
+  if (items.length === 0) {
+    return Response.json({ error: "Nenhum SKU informado." }, { status: 400 });
+  }
+
+  // Procura duplicatas em outros projetos do mesmo user/type ANTES do insert.
+  const skus = items.map((i) => i.sku);
+  const collisions = await prisma.projectItem.findMany({
+    where: {
+      sku: { in: skus },
+      projectId: { not: id },
+      project: { userId: session.user.id, type: PROJECT_TYPE },
+    },
+    select: {
+      sku: true,
+      project: { select: { id: true, name: true } },
+    },
+  });
+  const warningsBySku = new Map<string, { id: string; name: string }[]>();
+  for (const c of collisions) {
+    const list = warningsBySku.get(c.sku) ?? [];
+    list.push({ id: c.project.id, name: c.project.name });
+    warningsBySku.set(c.sku, list);
+  }
+
+  const result = await prisma.projectItem.createMany({
+    data: items.map((i) => ({
+      projectId: id,
+      sku: i.sku,
+      name: i.name,
+    })),
+    skipDuplicates: true,
+  });
+
+  const warnings: ItemWarning[] = [];
+  for (const [sku, otherProjects] of warningsBySku) {
+    warnings.push({ sku, otherProjects });
+  }
+
+  return Response.json({ created: result.count, warnings });
+}

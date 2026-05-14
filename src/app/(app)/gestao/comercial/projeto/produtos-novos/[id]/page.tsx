@@ -1,0 +1,95 @@
+import { notFound } from "next/navigation";
+
+import { auth } from "@/auth";
+import { AppTopbar } from "@/components/app-topbar";
+import { prisma } from "@/lib/prisma";
+import type { ProjectWithItems } from "@/types/projects";
+import { ProjectDetail } from "./project-detail";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProjectPage({
+  params,
+}: PageProps<"/gestao/comercial/projeto/produtos-novos/[id]">) {
+  const { id } = await params;
+  const session = await auth();
+  const user = session!.user;
+
+  const project = await prisma.project.findUnique({
+    where: { id },
+    include: {
+      items: { orderBy: { createdAt: "asc" } },
+      statusLogs: { orderBy: { enteredAt: "asc" } },
+    },
+  });
+  if (
+    !project ||
+    project.userId !== user.id ||
+    project.type !== "PRODUTOS_NOVOS"
+  ) {
+    notFound();
+  }
+
+  // Mapa de SKUs em outros projetos do mesmo user/type pra coluna "Também em".
+  const skus = project.items.map((i) => i.sku);
+  const alsoInBySku = new Map<string, { id: string; name: string }[]>();
+  if (skus.length > 0) {
+    const others = await prisma.projectItem.findMany({
+      where: {
+        sku: { in: skus },
+        projectId: { not: id },
+        project: { userId: user.id, type: "PRODUTOS_NOVOS" },
+      },
+      select: {
+        sku: true,
+        project: { select: { id: true, name: true } },
+      },
+    });
+    for (const o of others) {
+      const list = alsoInBySku.get(o.sku) ?? [];
+      list.push({ id: o.project.id, name: o.project.name });
+      alsoInBySku.set(o.sku, list);
+    }
+  }
+
+  const initial: ProjectWithItems = {
+    id: project.id,
+    name: project.name,
+    status: project.status,
+    statusChangedAt: project.statusChangedAt.toISOString(),
+    createdAt: project.createdAt.toISOString(),
+    items: project.items.map((i) => ({
+      id: i.id,
+      sku: i.sku,
+      name: i.name,
+      createdAt: i.createdAt.toISOString(),
+      alsoIn: alsoInBySku.get(i.sku) ?? [],
+    })),
+    statusLogs: project.statusLogs.map((l) => ({
+      status: l.status,
+      enteredAt: l.enteredAt.toISOString(),
+    })),
+  };
+
+  return (
+    <>
+      <AppTopbar
+        title={project.name}
+        user={{ name: user.name, email: user.email }}
+        backHref="/gestao/comercial/projeto/produtos-novos"
+        parents={[
+          { label: "Gestão", href: "/gestao" },
+          { label: "Comercial", href: "/gestao/comercial" },
+          { label: "Projeto", href: "/gestao/comercial/projeto" },
+          {
+            label: "Produtos Novos",
+            href: "/gestao/comercial/projeto/produtos-novos",
+          },
+        ]}
+      />
+      <main className="flex-1 space-y-6 p-6">
+        <ProjectDetail initial={initial} />
+      </main>
+    </>
+  );
+}
