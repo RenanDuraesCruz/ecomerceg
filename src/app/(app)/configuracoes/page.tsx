@@ -22,8 +22,7 @@ type SettingsCard = {
 const SETTINGS_CARDS: SettingsCard[] = [
   {
     title: "Home",
-    description:
-      "Configurações da página inicial: o que aparece e como o calendário considera sábados e domingos.",
+    description: "Configurações da página inicial.",
     href: "/configuracoes/home",
     icon: HomeIcon,
   },

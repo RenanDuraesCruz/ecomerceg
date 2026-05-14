@@ -945,3 +945,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    34496aa..4c2e04d  HEAD -> main
 [2026-05-14T20:02:34Z] pushed 4c2e04d
+[main 61f4ecb] auto: 2026-05-14T20:06:07Z
+ 4 files changed, 97 insertions(+), 5 deletions(-)
+ create mode 100644 src/app/(app)/configuracoes/home/page.tsx
+ rename src/app/(app)/configuracoes/{ => home}/settings-form.tsx (100%)
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   4c2e04d..61f4ecb  HEAD -> main
+[2026-05-14T20:06:09Z] pushed 61f4ecb
