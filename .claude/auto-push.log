@@ -910,3 +910,13 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    8e434ae..1818b02  HEAD -> main
 [2026-05-14T19:33:15Z] pushed 1818b02
+[main b409705] auto: 2026-05-14T19:48:31Z
+ 10 files changed, 593 insertions(+), 115 deletions(-)
+ create mode 100644 prisma/migrations/20260514194114_add_user_settings/migration.sql
+ create mode 100644 src/app/(app)/configuracoes/page.tsx
+ create mode 100644 src/app/(app)/configuracoes/settings-form.tsx
+ create mode 100644 src/app/api/settings/route.ts
+ create mode 100644 src/lib/user-settings.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   1818b02..b409705  HEAD -> main
+[2026-05-14T19:48:33Z] pushed b409705
