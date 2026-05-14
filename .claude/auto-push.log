@@ -768,3 +768,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    1f515f8..a4725d6  HEAD -> main
 [2026-05-14T13:34:56Z] pushed a4725d6
+[main f5d0815] auto: 2026-05-14T13:37:39Z
+ 3 files changed, 298 insertions(+), 7 deletions(-)
+ create mode 100644 scripts/verify-produtos-novos.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   a4725d6..f5d0815  HEAD -> main
+[2026-05-14T13:37:41Z] pushed f5d0815
