@@ -127,13 +127,13 @@ export function SettingsForm({ initial }: { initial: UserSettings }) {
         <CardContent className="space-y-3">
           <ToggleRow
             label="Trabalho aos sábados"
-            description="Quando desligado, sábados não contam como período de campanhas/projetos."
+            description="Quando desligado, sábados não contam como período de atividades."
             checked={settings.workOnSaturday}
             onChange={(v) => update("workOnSaturday", v)}
           />
           <ToggleRow
             label="Trabalho aos domingos"
-            description="Quando desligado, domingos não contam como período de campanhas/projetos."
+            description="Quando desligado, domingos não contam como período de atividades."
             checked={settings.workOnSunday}
             onChange={(v) => update("workOnSunday", v)}
           />
