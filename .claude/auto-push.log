@@ -904,3 +904,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    d111637..8e434ae  HEAD -> main
 [2026-05-14T19:28:30Z] pushed 8e434ae
+[main 1818b02] auto: 2026-05-14T19:33:13Z
+ 3 files changed, 290 insertions(+), 3 deletions(-)
+ create mode 100644 src/app/(app)/home-calendar.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   8e434ae..1818b02  HEAD -> main
+[2026-05-14T19:33:15Z] pushed 1818b02

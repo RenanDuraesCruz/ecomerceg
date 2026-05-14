@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Home,
   Plug,
+  Settings,
   Sparkles,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/gestao", label: "Gestão", icon: ClipboardList },
   { href: "/integracoes", label: "Integrações", icon: Plug },
+  { href: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
 const COLLAPSE_KEY = "ecomerceg.sidebar.collapsed";

@@ -22,6 +22,20 @@ model User {
   sellers       Seller[]
   campaigns     Campaign[]
   projects      Project[]
+  settings      UserSettings?
+}
+
+// Preferências por usuário. Linha criada lazy via GET /api/settings — se não
+// existir, defaults são retornados sem persistir; PATCH cria/upserta.
+model UserSettings {
+  userId           String   @id
+  homeShowWelcome  Boolean  @default(true)
+  homeShowCalendar Boolean  @default(true)
+  workOnSaturday   Boolean  @default(false)
+  workOnSunday     Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Session {
