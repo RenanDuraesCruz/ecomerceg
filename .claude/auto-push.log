@@ -972,3 +972,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    4b5277e..0052add  HEAD -> main
 [2026-05-14T20:27:09Z] pushed 0052add
+[main cadc120] auto: 2026-05-14T20:31:19Z
+ 3 files changed, 316 insertions(+)
+ create mode 100644 src/app/api/produtos-novos/[id]/pull-from-parent/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   0052add..cadc120  HEAD -> main
+[2026-05-14T20:31:21Z] pushed cadc120
