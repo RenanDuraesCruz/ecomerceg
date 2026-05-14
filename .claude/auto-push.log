@@ -797,3 +797,16 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    1e60e4b..435d582  HEAD -> main
 [2026-05-14T14:15:13Z] pushed 435d582
+[main 3c07a49] auto: 2026-05-14T14:43:05Z
+ 12 files changed, 206 insertions(+), 48 deletions(-)
+ create mode 100644 prisma/migrations/20260514143208_add_campaign_type/migration.sql
+ rename src/app/(app)/gestao/comercial/campanhas/{ => anuncios}/[id]/campaign-detail.tsx (99%)
+ rename src/app/(app)/gestao/comercial/campanhas/{ => anuncios}/[id]/page.tsx (91%)
+ rename src/app/(app)/gestao/comercial/campanhas/{ => anuncios}/campaign-form.tsx (99%)
+ rename src/app/(app)/gestao/comercial/campanhas/{ => anuncios}/campaigns-list.tsx (98%)
+ rename src/app/(app)/gestao/comercial/campanhas/{ => anuncios}/nova/page.tsx (84%)
+ create mode 100644 src/app/(app)/gestao/comercial/campanhas/anuncios/page.tsx
+ create mode 100644 src/lib/campaign-types.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   435d582..3c07a49  HEAD -> main
+[2026-05-14T14:43:07Z] pushed 3c07a49
