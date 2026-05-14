@@ -23,7 +23,7 @@ const CAMPAIGN_TYPE_CARDS: CampaignTypeCard[] = [
   {
     title: "Campanha de Anúncios",
     description:
-      "Planejar produtos, atribuir vendedores e acompanhar margem das campanhas que viram anúncios.",
+      "Conjunto estruturado e temporário de ações de um projeto de produtos novos.",
     href: "/gestao/comercial/campanhas/anuncios",
     icon: Megaphone,
   },
