@@ -891,3 +891,11 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    fc49401..e3c0f0d  HEAD -> main
 [2026-05-14T18:55:16Z] pushed e3c0f0d
+[main d111637] auto: 2026-05-14T19:07:36Z
+ 6 files changed, 382 insertions(+), 2 deletions(-)
+ create mode 100644 src/app/(app)/perfil/page.tsx
+ create mode 100644 src/app/(app)/perfil/profile-form.tsx
+ create mode 100644 src/app/api/profile/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   e3c0f0d..d111637  HEAD -> main
+[2026-05-14T19:07:38Z] pushed d111637
