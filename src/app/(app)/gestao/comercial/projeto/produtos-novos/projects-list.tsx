@@ -12,7 +12,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { GripVertical, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
           className="absolute right-2 top-2 z-20 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/project-card:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
-          <GripVertical className="h-3.5 w-3.5 rotate-90" aria-hidden />
+          <Pencil className="h-3.5 w-3.5" aria-hidden />
         </Link>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{p.name}</CardTitle>
