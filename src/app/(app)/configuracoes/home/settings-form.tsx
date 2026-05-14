@@ -27,13 +27,7 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-md border border-border p-3 transition-colors hover:bg-muted/40">
-      <div className="space-y-0.5">
-        <div className="text-sm font-medium">{label}</div>
-        {description && (
-          <div className="text-xs text-muted-foreground">{description}</div>
-        )}
-      </div>
+    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 transition-colors hover:bg-muted/40">
       <button
         type="button"
         role="switch"
@@ -41,7 +35,7 @@ function ToggleRow({
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative h-6 w-11 shrink-0 rounded-full border transition-colors",
+          "relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors",
           checked
             ? "border-accent bg-accent"
             : "border-border bg-muted",
@@ -54,6 +48,12 @@ function ToggleRow({
           )}
         />
       </button>
+      <div className="space-y-0.5">
+        <div className="text-sm font-medium">{label}</div>
+        {description && (
+          <div className="text-xs text-muted-foreground">{description}</div>
+        )}
+      </div>
     </label>
   );
 }
