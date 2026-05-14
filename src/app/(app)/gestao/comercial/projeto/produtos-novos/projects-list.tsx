@@ -12,7 +12,8 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Plus, Search, X } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
+import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SingleDatePopover } from "@/components/single-date-popover";
 import { daysSince } from "@/lib/campaigns";
 import {
   PROJECT_STATUSES,
@@ -160,7 +162,7 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
     to: ProjectStatus;
   } | null>(null);
   const [nameFilter, setNameFilter] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<Date | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -173,17 +175,18 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
   // hoje se ainda ativo). Compara só por dia (YYYY-MM-DD) pra evitar timezone.
   const filtered = useMemo(() => {
     const term = nameFilter.trim().toLowerCase();
+    const periodDay = periodFilter ? format(periodFilter, "yyyy-MM-dd") : null;
     return projects.filter((p) => {
       if (term) {
         const haystack = `${p.name} ${p.parentName ?? ""}`.toLowerCase();
         if (!haystack.includes(term)) return false;
       }
-      if (periodFilter) {
+      if (periodDay) {
         const createdDay = p.createdAt.slice(0, 10);
-        if (createdDay > periodFilter) return false;
+        if (createdDay > periodDay) return false;
         if (p.finalizedAt) {
           const finalizedDay = p.finalizedAt.slice(0, 10);
-          if (finalizedDay < periodFilter) return false;
+          if (finalizedDay < periodDay) return false;
         }
       }
       return true;
@@ -296,27 +299,15 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
               </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Período
+                  Período do projeto
                 </span>
-                <div className="flex items-center gap-1">
-                  <Input
-                    type="date"
-                    value={periodFilter}
-                    onChange={(e) => setPeriodFilter(e.target.value)}
-                    className="h-9 w-[160px]"
-                  />
-                  {periodFilter && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setPeriodFilter("")}
-                      aria-label="Limpar período"
-                      className="h-9 w-9 p-0"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </div>
+                <SingleDatePopover
+                  value={periodFilter}
+                  onChange={setPeriodFilter}
+                  placeholder="Selecione uma data"
+                  clearable
+                  triggerClassName="h-9 w-[200px]"
+                />
               </div>
               <div className="pb-2 text-xs text-muted-foreground">
                 {filtered.length} de {projects.length}{" "}
