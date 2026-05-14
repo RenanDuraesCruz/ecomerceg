@@ -82,14 +82,25 @@ export async function POST(
     warningsBySku.set(c.sku, list);
   }
 
-  const result = await prisma.projectItem.createMany({
-    data: items.map((i) => ({
-      projectId: id,
-      sku: i.sku,
-      name: i.name,
-    })),
-    skipDuplicates: true,
+  // Filtra SKUs que já existem neste mesmo projeto — SQLite via driver adapter
+  // não aceita skipDuplicates, então fazemos o dedup manualmente.
+  const existing = await prisma.projectItem.findMany({
+    where: { projectId: id, sku: { in: skus } },
+    select: { sku: true },
   });
+  const alreadyHere = new Set(existing.map((e) => e.sku));
+  const toInsert = items.filter((i) => !alreadyHere.has(i.sku));
+
+  const result =
+    toInsert.length === 0
+      ? { count: 0 }
+      : await prisma.projectItem.createMany({
+          data: toInsert.map((i) => ({
+            projectId: id,
+            sku: i.sku,
+            name: i.name,
+          })),
+        });
 
   const warnings: ItemWarning[] = [];
   for (const [sku, otherProjects] of warningsBySku) {

@@ -753,3 +753,18 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    d5567ff..1f515f8  HEAD -> main
 [2026-05-14T13:06:26Z] pushed 1f515f8
+[main a4725d6] auto: 2026-05-14T13:34:54Z
+ 13 files changed, 1718 insertions(+), 12 deletions(-)
+ create mode 100644 prisma/migrations/20260514132454_add_projects/migration.sql
+ create mode 100644 src/app/(app)/gestao/comercial/projeto/produtos-novos/[id]/page.tsx
+ create mode 100644 src/app/(app)/gestao/comercial/projeto/produtos-novos/[id]/project-detail.tsx
+ create mode 100644 src/app/(app)/gestao/comercial/projeto/produtos-novos/projects-list.tsx
+ create mode 100644 src/app/api/produtos-novos/[id]/items/[itemId]/route.ts
+ create mode 100644 src/app/api/produtos-novos/[id]/items/route.ts
+ create mode 100644 src/app/api/produtos-novos/[id]/route.ts
+ create mode 100644 src/app/api/produtos-novos/route.ts
+ create mode 100644 src/lib/projects.ts
+ create mode 100644 src/types/projects.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   1f515f8..a4725d6  HEAD -> main
+[2026-05-14T13:34:56Z] pushed a4725d6
