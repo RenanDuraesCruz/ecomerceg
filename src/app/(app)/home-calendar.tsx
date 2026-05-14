@@ -39,6 +39,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
 import { cn } from "@/lib/utils";
 
 export type CalendarItem = {
@@ -49,12 +50,9 @@ export type CalendarItem = {
   end: string | null;
 };
 
-type FilterKind = "all" | "campaign" | "project";
-
-const FILTERS: { value: FilterKind; label: string }[] = [
-  { value: "all", label: "Todos" },
-  { value: "campaign", label: "Campanhas" },
-  { value: "project", label: "Projetos" },
+const KIND_OPTIONS = [
+  { id: "campaign", name: "Campanhas" },
+  { id: "project", name: "Projetos" },
 ];
 
 const WEEKDAY_LABELS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -92,14 +90,15 @@ export function HomeCalendar({
   workOnSunday: boolean;
 }) {
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
-  const [filter, setFilter] = useState<FilterKind>("all");
+  const [kindFilter, setKindFilter] = useState<Set<string>>(new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
 
+  // Nenhuma seleção = todos os tipos passam (UX igual ao filtro de vendedor).
   const filteredItems = useMemo(() => {
-    if (filter === "all") return items;
-    return items.filter((i) => i.kind === filter);
-  }, [items, filter]);
+    if (kindFilter.size === 0) return items;
+    return items.filter((i) => kindFilter.has(i.kind));
+  }, [items, kindFilter]);
 
   const gridDays = useMemo(() => {
     const start = startOfWeek(startOfMonth(cursor), { weekStartsOn: 0 });
@@ -225,18 +224,17 @@ export function HomeCalendar({
               <ArrowRight className="mr-1.5 h-3.5 w-3.5 rotate-180" />
               Voltar pra hoje
             </Button>
-            <div className="flex gap-1">
-              {FILTERS.map((f) => (
-                <Button
-                  key={f.value}
-                  size="sm"
-                  variant={filter === f.value ? "accent" : "outline"}
-                  onClick={() => setFilter(f.value)}
-                  className="h-9"
-                >
-                  {f.label}
-                </Button>
-              ))}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Tipo de atividade
+              </span>
+              <MultiSelectFilter
+                options={KIND_OPTIONS}
+                selected={kindFilter}
+                onChange={setKindFilter}
+                placeholder="Todos"
+                width="w-[180px]"
+              />
             </div>
           </div>
         </div>
