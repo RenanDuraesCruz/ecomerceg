@@ -161,8 +161,7 @@ export function HomeCalendar({
               Sistema de organização e medição do tempo
             </CardTitle>
             <CardDescription className="text-xs">
-              Visualize atividades anteriores, de hoje e previstas. Clique em
-              um dia pra ver tudo daquele dia.
+              Visualize atividades anteriores, de hoje e previstas.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
