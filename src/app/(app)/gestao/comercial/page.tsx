@@ -1,6 +1,29 @@
 import Link from "next/link";
 import { ArrowRight, FolderKanban, Layers, Users } from "lucide-react";
 
+const NAV_CARDS = [
+  {
+    title: "Campanhas",
+    description: "Planeje produtos, atribua vendedores e acompanhe margem.",
+    href: "/gestao/comercial/campanhas",
+    icon: Layers,
+  },
+  {
+    title: "Projeto",
+    description:
+      "Em construção — espaço pra organizar projetos comerciais maiores.",
+    href: "/gestao/comercial/projeto",
+    icon: FolderKanban,
+  },
+  {
+    title: "Vendedores",
+    description:
+      "Gerencie a equipe que trabalha nas campanhas e em cada loja.",
+    href: "/gestao/comercial/vendedores",
+    icon: Users,
+  },
+].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { Button } from "@/components/ui/button";
@@ -26,65 +49,25 @@ export default async function ComercialPage() {
       />
       <main className="flex-1 space-y-6 p-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <Layers className="h-5 w-5 text-primary" />
-              <CardTitle>Campanhas</CardTitle>
-              <CardDescription>
-                Planeje produtos, atribua vendedores e acompanhe margem.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                variant="accent"
-                nativeButton={false}
-                render={<Link href="/gestao/comercial/campanhas" />}
-              >
-                Abrir
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <Users className="h-5 w-5 text-primary" />
-              <CardTitle>Vendedores</CardTitle>
-              <CardDescription>
-                Gerencie a equipe que trabalha nas campanhas e em cada loja.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                variant="accent"
-                nativeButton={false}
-                render={<Link href="/gestao/comercial/vendedores" />}
-              >
-                Abrir
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <FolderKanban className="h-5 w-5 text-primary" />
-              <CardTitle>Projeto</CardTitle>
-              <CardDescription>
-                Em construção — espaço pra organizar projetos comerciais maiores.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                variant="accent"
-                nativeButton={false}
-                render={<Link href="/gestao/comercial/projeto" />}
-              >
-                Abrir
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </CardContent>
-          </Card>
+          {NAV_CARDS.map(({ title, description, href, icon: Icon }) => (
+            <Card key={href}>
+              <CardHeader>
+                <Icon className="h-5 w-5 text-primary" />
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="accent"
+                  nativeButton={false}
+                  render={<Link href={href} />}
+                >
+                  Abrir
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       </main>
     </>
