@@ -13,12 +13,20 @@ export type ProjectStatusLogEntry = {
   enteredAt: string;
 };
 
+// Referência cruzada de um SKU. Pode ser outro projeto Produtos Novos OU uma
+// campanha (Campanha de Anúncios). O `kind` define o tipo e a URL de destino.
+export type AlsoInRef = {
+  kind: "project" | "campaign";
+  id: string;
+  name: string;
+};
+
 export type ProjectItemRow = {
   id: string;
   sku: string;
   name: string;
   createdAt: string;
-  alsoIn: { id: string; name: string }[];
+  alsoIn: AlsoInRef[];
 };
 
 export type ProjectWithItems = {
@@ -33,7 +41,7 @@ export type ProjectWithItems = {
 
 export type ItemWarning = {
   sku: string;
-  otherProjects: { id: string; name: string }[];
+  otherProjects: AlsoInRef[];
 };
 
 export type AddItemsResponse = {

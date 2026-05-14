@@ -137,8 +137,10 @@ function StatusLogTimeline({ logs }: { logs: ProjectStatusLogEntry[] }) {
 function warningSummary(warnings: AddItemsResponse["warnings"]): string {
   if (warnings.length === 0) return "";
   const head = warnings.slice(0, 3).map((w) => {
-    const proj = w.otherProjects.map((p) => p.name).join(", ");
-    return `${w.sku} (em ${proj})`;
+    const refs = w.otherProjects
+      .map((p) => `${p.kind === "campaign" ? "Campanha" : "Projeto"}: ${p.name}`)
+      .join(", ");
+    return `${w.sku} (em ${refs})`;
   });
   const rest = warnings.length - head.length;
   return rest > 0 ? `${head.join("; ")} e mais ${rest}` : head.join("; ");
@@ -469,15 +471,27 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
                         <span className="text-xs text-muted-foreground">—</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
-                          {item.alsoIn.map((p) => (
-                            <Link
-                              key={p.id}
-                              href={`/gestao/comercial/projeto/produtos-novos/${p.id}`}
-                              className="rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-900 hover:bg-amber-100"
-                            >
-                              {p.name}
-                            </Link>
-                          ))}
+                          {item.alsoIn.map((p) => {
+                            const href =
+                              p.kind === "campaign"
+                                ? `/gestao/comercial/campanhas/anuncios/${p.id}`
+                                : `/gestao/comercial/projeto/produtos-novos/${p.id}`;
+                            const prefix =
+                              p.kind === "campaign" ? "Campanha" : "Projeto";
+                            const palette =
+                              p.kind === "campaign"
+                                ? "border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100"
+                                : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100";
+                            return (
+                              <Link
+                                key={`${p.kind}-${p.id}`}
+                                href={href}
+                                className={`rounded-full border px-1.5 py-0.5 text-[10px] ${palette}`}
+                              >
+                                {prefix}: {p.name}
+                              </Link>
+                            );
+                          })}
                         </div>
                       )}
                     </TableCell>

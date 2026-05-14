@@ -62,23 +62,37 @@ export async function POST(
     return Response.json({ error: "Nenhum SKU informado." }, { status: 400 });
   }
 
-  // Procura duplicatas em outros projetos do mesmo user/type ANTES do insert.
+  // Procura duplicatas em outros projetos + campanhas do user ANTES do insert.
   const skus = items.map((i) => i.sku);
-  const collisions = await prisma.projectItem.findMany({
-    where: {
-      sku: { in: skus },
-      projectId: { not: id },
-      project: { userId: session.user.id, type: PROJECT_TYPE },
-    },
-    select: {
-      sku: true,
-      project: { select: { id: true, name: true } },
-    },
-  });
-  const warningsBySku = new Map<string, { id: string; name: string }[]>();
-  for (const c of collisions) {
+  const [projectCollisions, campaignCollisions] = await Promise.all([
+    prisma.projectItem.findMany({
+      where: {
+        sku: { in: skus },
+        projectId: { not: id },
+        project: { userId: session.user.id, type: PROJECT_TYPE },
+      },
+      select: { sku: true, project: { select: { id: true, name: true } } },
+    }),
+    prisma.campaignItem.findMany({
+      where: {
+        sku: { in: skus },
+        campaign: { userId: session.user.id },
+      },
+      select: { sku: true, campaign: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const warningsBySku = new Map<
+    string,
+    { kind: "project" | "campaign"; id: string; name: string }[]
+  >();
+  for (const c of projectCollisions) {
     const list = warningsBySku.get(c.sku) ?? [];
-    list.push({ id: c.project.id, name: c.project.name });
+    list.push({ kind: "project", id: c.project.id, name: c.project.name });
+    warningsBySku.set(c.sku, list);
+  }
+  for (const c of campaignCollisions) {
+    const list = warningsBySku.get(c.sku) ?? [];
+    list.push({ kind: "campaign", id: c.campaign.id, name: c.campaign.name });
     warningsBySku.set(c.sku, list);
   }
 

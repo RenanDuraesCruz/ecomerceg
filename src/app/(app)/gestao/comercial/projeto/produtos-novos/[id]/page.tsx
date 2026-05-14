@@ -30,25 +30,39 @@ export default async function ProjectPage({
     notFound();
   }
 
-  // Mapa de SKUs em outros projetos do mesmo user/type pra coluna "Também em".
+  // Mapa de SKUs em outros projetos + campanhas do user — coluna "Também em".
   const skus = project.items.map((i) => i.sku);
-  const alsoInBySku = new Map<string, { id: string; name: string }[]>();
+  const alsoInBySku = new Map<
+    string,
+    { kind: "project" | "campaign"; id: string; name: string }[]
+  >();
   if (skus.length > 0) {
-    const others = await prisma.projectItem.findMany({
-      where: {
-        sku: { in: skus },
-        projectId: { not: id },
-        project: { userId: user.id, type: "PRODUTOS_NOVOS" },
-      },
-      select: {
-        sku: true,
-        project: { select: { id: true, name: true } },
-      },
-    });
-    for (const o of others) {
+    const [otherProjectItems, campaignItems] = await Promise.all([
+      prisma.projectItem.findMany({
+        where: {
+          sku: { in: skus },
+          projectId: { not: id },
+          project: { userId: user.id, type: "PRODUTOS_NOVOS" },
+        },
+        select: { sku: true, project: { select: { id: true, name: true } } },
+      }),
+      prisma.campaignItem.findMany({
+        where: {
+          sku: { in: skus },
+          campaign: { userId: user.id },
+        },
+        select: { sku: true, campaign: { select: { id: true, name: true } } },
+      }),
+    ]);
+    for (const o of otherProjectItems) {
       const list = alsoInBySku.get(o.sku) ?? [];
-      list.push({ id: o.project.id, name: o.project.name });
+      list.push({ kind: "project", id: o.project.id, name: o.project.name });
       alsoInBySku.set(o.sku, list);
+    }
+    for (const c of campaignItems) {
+      const list = alsoInBySku.get(c.sku) ?? [];
+      list.push({ kind: "campaign", id: c.campaign.id, name: c.campaign.name });
+      alsoInBySku.set(c.sku, list);
     }
   }
 
