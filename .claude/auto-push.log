@@ -742,3 +742,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    697581f..a5d547e  HEAD -> main
 [2026-05-14T12:54:28Z] pushed a5d547e
+[main d5567ff] auto: 2026-05-14T13:02:06Z
+ 3 files changed, 116 insertions(+), 12 deletions(-)
+ create mode 100644 src/app/(app)/gestao/comercial/projeto/produtos-novos/page.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   a5d547e..d5567ff  HEAD -> main
+[2026-05-14T13:02:08Z] pushed d5567ff
