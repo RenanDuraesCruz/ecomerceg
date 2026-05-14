@@ -12,7 +12,8 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
+import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MultiSelectFilter } from "@/components/multi-select-filter";
+import { SingleDatePopover } from "@/components/single-date-popover";
+import { Input } from "@/components/ui/input";
 import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_BADGE,
@@ -189,6 +192,8 @@ export function CampaignsList({
   const router = useRouter();
   const [campaigns, setCampaigns] = useState(initial);
   const [sellerFilter, setSellerFilter] = useState<Set<string>>(new Set());
+  const [nameFilter, setNameFilter] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<Date | null>(null);
   const [pendingMove, setPendingMove] = useState<{
     campaign: CampaignRow;
     from: CampaignStatus;
@@ -202,12 +207,27 @@ export function CampaignsList({
     }),
   );
 
+  // Filtro composto: vendedor + nome (substring case-insensitive em
+  // name/productFamily) + data dentro do período da campanha
+  // (startDate ≤ data ≤ endDate, endDate null = ainda ativa).
   const filtered = useMemo(() => {
-    if (sellerFilter.size === 0) return campaigns;
-    return campaigns.filter((c) =>
-      c.sellers.some((s) => sellerFilter.has(s.id)),
-    );
-  }, [campaigns, sellerFilter]);
+    const term = nameFilter.trim().toLowerCase();
+    const periodDay = periodFilter ? format(periodFilter, "yyyy-MM-dd") : null;
+    return campaigns.filter((c) => {
+      if (sellerFilter.size > 0) {
+        if (!c.sellers.some((s) => sellerFilter.has(s.id))) return false;
+      }
+      if (term) {
+        const haystack = `${c.name} ${c.productFamily ?? ""}`.toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      if (periodDay) {
+        if (c.startDate.slice(0, 10) > periodDay) return false;
+        if (c.endDate && c.endDate.slice(0, 10) < periodDay) return false;
+      }
+      return true;
+    });
+  }, [campaigns, sellerFilter, nameFilter, periodFilter]);
 
   const byStatus = useMemo(() => {
     const m = new Map<CampaignStatus, CampaignRow[]>();
@@ -277,7 +297,33 @@ export function CampaignsList({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex items-end gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Nome
+                </span>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={nameFilter}
+                    onChange={(e) => setNameFilter(e.target.value)}
+                    placeholder="Buscar campanha…"
+                    className="h-9 w-[220px] pl-8"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Período da campanha
+                </span>
+                <SingleDatePopover
+                  value={periodFilter}
+                  onChange={setPeriodFilter}
+                  placeholder="Selecione uma data"
+                  clearable
+                  triggerClassName="h-9 w-[200px]"
+                />
+              </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Vendedor
@@ -291,7 +337,7 @@ export function CampaignsList({
                   emptyMessage="Cadastre vendedores em /gestao/comercial/vendedores"
                 />
               </div>
-              <div className="text-xs text-muted-foreground">
+              <div className="pb-2 text-xs text-muted-foreground">
                 {filtered.length} de {campaigns.length}{" "}
                 {campaigns.length === 1 ? "campanha" : "campanhas"}
               </div>
