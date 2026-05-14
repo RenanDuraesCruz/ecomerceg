@@ -35,7 +35,7 @@ function ToggleRow({
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors",
+          "relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors",
           checked
             ? "border-accent bg-accent"
             : "border-border bg-muted",
@@ -43,8 +43,8 @@ function ToggleRow({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-transform",
-            checked ? "translate-x-6" : "translate-x-0.5",
+            "absolute h-4 w-4 rounded-full bg-background shadow transition-all",
+            checked ? "left-[calc(100%-1.125rem)]" : "left-0.5",
           )}
         />
       </button>
