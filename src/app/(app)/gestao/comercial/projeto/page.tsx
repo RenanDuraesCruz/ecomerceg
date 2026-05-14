@@ -23,7 +23,7 @@ const PROJECT_TYPES: ProjectType[] = [
   {
     title: "Produtos Novos",
     description:
-      "Planejar o lançamento de produtos novos: pesquisa, cadastro e acompanhamento inicial.",
+      "Processo estruturado que transforma uma ideia inicial em um item comercializável.",
     href: "/gestao/comercial/projeto/produtos-novos",
     icon: PackagePlus,
   },
