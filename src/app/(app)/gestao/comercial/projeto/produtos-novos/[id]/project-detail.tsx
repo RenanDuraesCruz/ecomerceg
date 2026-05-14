@@ -204,6 +204,12 @@ export function ProjectDetail({
   const [spawnEndDate, setSpawnEndDate] = useState("");
   const [spawnSellerIds, setSpawnSellerIds] = useState<Set<string>>(new Set());
   const [spawnItems, setSpawnItems] = useState<CampaignDraftItem[]>([]);
+  const [pullOpen, setPullOpen] = useState(false);
+  const [pullLoading, setPullLoading] = useState(false);
+  const [pullParentItems, setPullParentItems] = useState<
+    { id: string; sku: string; name: string }[]
+  >([]);
+  const [pullSelected, setPullSelected] = useState<Set<string>>(new Set());
 
   const sortedOtherProjects = useMemo(
     () =>
@@ -554,6 +560,91 @@ export function ProjectDetail({
     }
   }
 
+  async function openPullDialog() {
+    if (!project.parentProjectId) return;
+    setPullLoading(true);
+    setPullOpen(true);
+    setPullSelected(new Set());
+    try {
+      const res = await fetch(
+        `/api/produtos-novos/${project.parentProjectId}`,
+      );
+      if (!res.ok) throw new Error("Falha ao carregar pai.");
+      const json = (await res.json()) as {
+        project: { items: { id: string; sku: string; name: string }[] };
+      };
+      setPullParentItems(
+        json.project.items.map((i) => ({
+          id: i.id,
+          sku: i.sku,
+          name: i.name,
+        })),
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+      setPullOpen(false);
+    } finally {
+      setPullLoading(false);
+    }
+  }
+
+  function togglePullItem(itemId: string) {
+    setPullSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }
+
+  async function onPullSubmit() {
+    if (pullSelected.size === 0) {
+      toast.error("Selecione ao menos 1 SKU.");
+      return;
+    }
+    setPending(true);
+    try {
+      const res = await fetch(
+        `/api/produtos-novos/${project.id}/pull-from-parent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ itemIds: [...pullSelected] }),
+        },
+      );
+      const json = (await res.json()) as {
+        error?: string;
+        moved?: number;
+        addedToCampaign?: number;
+        campaignId?: string | null;
+      };
+      if (!res.ok) throw new Error(json.error ?? "Falha ao adicionar.");
+      const moved = json.moved ?? 0;
+      toast.success(
+        moved === 1 ? "SKU adicionado" : `${moved} SKUs adicionados`,
+      );
+      if (json.addedToCampaign && json.addedToCampaign > 0) {
+        toast.info(
+          json.addedToCampaign === 1
+            ? "Também incluído na campanha linkada."
+            : `${json.addedToCampaign} também incluídos na campanha linkada.`,
+        );
+      }
+      setPullOpen(false);
+      setPullSelected(new Set());
+      setPullParentItems([]);
+      await refresh();
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const canPullFromParent =
+    project.parentProjectId !== null && project.status !== "finalizada";
+
   return (
     <div className="space-y-6">
       <Card>
@@ -653,6 +744,17 @@ export function ProjectDetail({
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
+              {canPullFromParent && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={openPullDialog}
+                  title="Trazer SKUs do projeto pai pra cá (e pra campanha linkada)"
+                >
+                  <ArrowRightLeft className="mr-1 h-4 w-4 rotate-180" />
+                  Trazer do pai
+                </Button>
+              )}
               <Button
                 variant="accent"
                 size="sm"
@@ -1164,6 +1266,74 @@ export function ProjectDetail({
             </DialogClose>
             <Button onClick={onSpawnSubmit} disabled={pending}>
               Criar campanha
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={pullOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPullOpen(false);
+            setPullSelected(new Set());
+            setPullParentItems([]);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>Trazer SKUs do projeto pai</DialogTitle>
+            <DialogDescription>
+              Os SKUs marcados são movidos pra cá. Se este sub-projeto tem
+              campanha linkada ativa, os SKUs também entram lá.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] space-y-1 overflow-y-auto">
+            {pullLoading ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                Carregando…
+              </div>
+            ) : pullParentItems.length === 0 ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                O pai não tem mais SKUs disponíveis.
+              </div>
+            ) : (
+              pullParentItems.map((it) => {
+                const checked = pullSelected.has(it.id);
+                return (
+                  <label
+                    key={it.id}
+                    className="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-2 hover:bg-muted/40"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePullItem(it.id)}
+                      className="h-4 w-4 cursor-pointer"
+                    />
+                    <div className="flex flex-1 flex-col">
+                      <span className="font-mono text-xs">{it.sku}</span>
+                      {it.name && (
+                        <span className="text-xs text-muted-foreground">
+                          {it.name}
+                        </span>
+                      )}
+                    </div>
+                  </label>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              onClick={onPullSubmit}
+              disabled={pending || pullSelected.size === 0}
+            >
+              Adicionar ({pullSelected.size})
             </Button>
           </DialogFooter>
         </DialogContent>
