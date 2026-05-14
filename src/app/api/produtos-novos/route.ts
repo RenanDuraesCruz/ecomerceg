@@ -65,8 +65,8 @@ export async function POST(request: Request) {
         userId: session.user.id,
         type: PROJECT_TYPE,
         name,
-        status: "em_andamento",
-        statusLogs: { create: { status: "em_andamento" } },
+        status: "em_aberto",
+        statusLogs: { create: { status: "em_aberto" } },
       },
       select: { id: true },
     });

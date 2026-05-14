@@ -835,3 +835,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    07c9f01..6a95ad7  HEAD -> main
 [2026-05-14T16:46:37Z] pushed 6a95ad7
+[main 0623e03] auto: 2026-05-14T16:51:17Z
+ 9 files changed, 65 insertions(+), 18 deletions(-)
+ create mode 100644 prisma/migrations/20260514164826_drop_em_aberto_status/migration.sql
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   6a95ad7..0623e03  HEAD -> main
+[2026-05-14T16:51:19Z] pushed 0623e03
