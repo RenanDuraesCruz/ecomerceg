@@ -163,67 +163,78 @@ export function HomeCalendar({
               Visualize atividades anteriores, de hoje e previstas.
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-              <PopoverTrigger
-                render={
-                  <Button variant="outline" size="sm" className="h-9 capitalize">
-                    <CalendarDays className="mr-2 h-4 w-4" />
-                    {format(cursor, "MMMM 'de' yyyy", { locale: ptBR })}
-                  </Button>
-                }
-              />
-              <PopoverContent align="end" className="w-auto p-3">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => pickYear(currentYear - 1)}
-                      aria-label="Ano anterior"
-                    >
-                      &minus;
-                    </Button>
-                    <span className="font-medium tabular-nums">
-                      {currentYear}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => pickYear(currentYear + 1)}
-                      aria-label="Próximo ano"
-                    >
-                      +
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {MONTH_NAMES.map((m, i) => (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Período
+              </span>
+              <div className="flex items-center gap-2">
+                <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                  <PopoverTrigger
+                    render={
                       <Button
-                        key={m}
+                        variant="outline"
                         size="sm"
-                        variant={i === currentMonth ? "accent" : "ghost"}
-                        onClick={() => pickMonth(i)}
-                        className="h-8 px-2 capitalize"
+                        className="h-9 capitalize"
                       >
-                        {m}
+                        <CalendarDays className="mr-2 h-4 w-4" />
+                        {format(cursor, "MMMM 'de' yyyy", { locale: ptBR })}
                       </Button>
-                    ))}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-            <Button
-              variant={isOnToday ? "outline" : "accent"}
-              size="sm"
-              className="h-9"
-              onClick={() => setCursor(startOfMonth(new Date()))}
-              disabled={isOnToday}
-            >
-              <ArrowRight className="mr-1.5 h-3.5 w-3.5 rotate-180" />
-              Voltar pra hoje
-            </Button>
+                    }
+                  />
+                  <PopoverContent align="end" className="w-auto p-3">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => pickYear(currentYear - 1)}
+                          aria-label="Ano anterior"
+                        >
+                          &minus;
+                        </Button>
+                        <span className="font-medium tabular-nums">
+                          {currentYear}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => pickYear(currentYear + 1)}
+                          aria-label="Próximo ano"
+                        >
+                          +
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {MONTH_NAMES.map((m, i) => (
+                          <Button
+                            key={m}
+                            size="sm"
+                            variant={i === currentMonth ? "accent" : "ghost"}
+                            onClick={() => pickMonth(i)}
+                            className="h-8 px-2 capitalize"
+                          >
+                            {m}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                <Button
+                  variant={isOnToday ? "outline" : "accent"}
+                  size="sm"
+                  className="h-9"
+                  onClick={() => setCursor(startOfMonth(new Date()))}
+                  disabled={isOnToday}
+                >
+                  <ArrowRight className="mr-1.5 h-3.5 w-3.5 rotate-180" />
+                  Voltar pra hoje
+                </Button>
+              </div>
+            </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 Tipo de atividade
