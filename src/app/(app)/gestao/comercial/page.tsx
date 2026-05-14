@@ -4,14 +4,14 @@ import { ArrowRight, FolderKanban, Layers, Users } from "lucide-react";
 const NAV_CARDS = [
   {
     title: "Campanhas",
-    description: "Planeje produtos, atribua vendedores e acompanhe margem.",
+    description: "Conjunto estruturado e temporário de ações de um projeto.",
     href: "/gestao/comercial/campanhas",
     icon: Layers,
   },
   {
     title: "Projeto",
     description:
-      "Em construção — espaço pra organizar projetos comerciais maiores.",
+      "Esforço temporário, com início e fim definidos, realizado para criar um produto, serviço ou resultado exclusivo.",
     href: "/gestao/comercial/projeto",
     icon: FolderKanban,
   },
