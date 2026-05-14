@@ -17,8 +17,17 @@ export default async function ProdutosNovosPage() {
       name: true,
       status: true,
       statusChangedAt: true,
+      createdAt: true,
       parentProjectId: true,
       parent: { select: { name: true } },
+      // Última entry com status=finalizada. Permite projetos que voltaram
+      // pra andamento ainda manterem registro de quando finalizaram antes.
+      statusLogs: {
+        where: { status: "finalizada" },
+        orderBy: { enteredAt: "desc" },
+        take: 1,
+        select: { enteredAt: true },
+      },
       _count: { select: { items: true } },
     },
   });
@@ -42,6 +51,8 @@ export default async function ProdutosNovosPage() {
             name: p.name,
             status: p.status,
             statusChangedAt: p.statusChangedAt.toISOString(),
+            createdAt: p.createdAt.toISOString(),
+            finalizedAt: p.statusLogs[0]?.enteredAt.toISOString() ?? null,
             itemsCount: p._count.items,
             parentProjectId: p.parentProjectId,
             parentName: p.parent?.name ?? null,

@@ -8,6 +8,10 @@ export type ProjectListRow = {
   itemsCount: number;
   parentProjectId: string | null;
   parentName: string | null;
+  createdAt: string;
+  // ISO da transição PRA finalizada. Null se o projeto ainda não finalizou.
+  // Usado pelo filtro "vivo nessa data" no kanban.
+  finalizedAt: string | null;
 };
 
 export type ProjectStatusLogEntry = {

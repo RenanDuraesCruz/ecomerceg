@@ -12,7 +12,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -159,6 +159,8 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
     from: ProjectStatus;
     to: ProjectStatus;
   } | null>(null);
+  const [nameFilter, setNameFilter] = useState("");
+  const [periodFilter, setPeriodFilter] = useState("");
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -166,16 +168,38 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
     }),
   );
 
+  // Filtro composto: nome (substring case-insensitive em name/parent) + data
+  // dentro do período de vida do projeto (createdAt ≤ data ≤ finalizadoAt ou
+  // hoje se ainda ativo). Compara só por dia (YYYY-MM-DD) pra evitar timezone.
+  const filtered = useMemo(() => {
+    const term = nameFilter.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (term) {
+        const haystack = `${p.name} ${p.parentName ?? ""}`.toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      if (periodFilter) {
+        const createdDay = p.createdAt.slice(0, 10);
+        if (createdDay > periodFilter) return false;
+        if (p.finalizedAt) {
+          const finalizedDay = p.finalizedAt.slice(0, 10);
+          if (finalizedDay < periodFilter) return false;
+        }
+      }
+      return true;
+    });
+  }, [projects, nameFilter, periodFilter]);
+
   const byStatus = useMemo(() => {
     const m = new Map<ProjectStatus, ProjectListRow[]>();
     for (const s of PROJECT_STATUSES) m.set(s, []);
-    for (const p of projects) {
+    for (const p of filtered) {
       if (isProjectStatus(p.status)) {
         m.get(p.status)!.push(p);
       }
     }
     return m;
-  }, [projects]);
+  }, [filtered]);
 
   function onDragEnd(event: DragEndEvent) {
     const id = event.active.id as string;
@@ -255,9 +279,49 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="text-xs text-muted-foreground">
-              {projects.length}{" "}
-              {projects.length === 1 ? "projeto" : "projetos"}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Nome
+                </span>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={nameFilter}
+                    onChange={(e) => setNameFilter(e.target.value)}
+                    placeholder="Buscar projeto…"
+                    className="h-9 w-[220px] pl-8"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Período
+                </span>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="date"
+                    value={periodFilter}
+                    onChange={(e) => setPeriodFilter(e.target.value)}
+                    className="h-9 w-[160px]"
+                  />
+                  {periodFilter && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPeriodFilter("")}
+                      aria-label="Limpar período"
+                      className="h-9 w-9 p-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="pb-2 text-xs text-muted-foreground">
+                {filtered.length} de {projects.length}{" "}
+                {projects.length === 1 ? "projeto" : "projetos"}
+              </div>
             </div>
             <Button
               variant="accent"
