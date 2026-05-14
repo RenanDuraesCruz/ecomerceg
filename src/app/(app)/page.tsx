@@ -12,14 +12,59 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
+import { HomeCalendar, type CalendarItem } from "./home-calendar";
+
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const session = await auth();
   const user = session!.user;
 
-  const accountsCount = await prisma.integrationAccount.count({
-    where: { userId: user.id, status: "CONNECTED" },
-  });
+  const [accountsCount, campaigns, projects] = await Promise.all([
+    prisma.integrationAccount.count({
+      where: { userId: user.id, status: "CONNECTED" },
+    }),
+    prisma.campaign.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        name: true,
+        startDate: true,
+        endDate: true,
+      },
+    }),
+    prisma.project.findMany({
+      where: { userId: user.id, type: "PRODUTOS_NOVOS" },
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        statusLogs: {
+          where: { status: "finalizada" },
+          orderBy: { enteredAt: "desc" },
+          take: 1,
+          select: { enteredAt: true },
+        },
+      },
+    }),
+  ]);
+
+  const calendarItems: CalendarItem[] = [
+    ...campaigns.map((c) => ({
+      kind: "campaign" as const,
+      id: c.id,
+      name: c.name,
+      start: c.startDate.toISOString(),
+      end: c.endDate?.toISOString() ?? null,
+    })),
+    ...projects.map((p) => ({
+      kind: "project" as const,
+      id: p.id,
+      name: p.name,
+      start: p.createdAt.toISOString(),
+      end: p.statusLogs[0]?.enteredAt.toISOString() ?? null,
+    })),
+  ];
 
   return (
     <>
@@ -57,6 +102,8 @@ export default async function HomePage() {
             </Button>
           </CardContent>
         </Card>
+
+        <HomeCalendar items={calendarItems} />
       </main>
     </>
   );
