@@ -273,9 +273,6 @@ export function CampaignForm({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Informações</CardTitle>
-          <CardDescription className="text-xs">
-            Nome, produto, período, status, vendedores e notas.
-          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2 md:col-span-2">
