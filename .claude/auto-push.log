@@ -857,3 +857,12 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    b06c1cb..cf01183  HEAD -> main
 [2026-05-14T17:08:31Z] pushed cf01183
+[main f259242] auto: 2026-05-14T18:06:54Z
+ 14 files changed, 1508 insertions(+), 7 deletions(-)
+ create mode 100644 prisma/migrations/20260514175754_link_project_campaign_split/migration.sql
+ create mode 100644 scripts/verify-spawn-campaign.ts
+ create mode 100644 src/app/api/produtos-novos/[id]/items/[itemId]/move/route.ts
+ create mode 100644 src/app/api/produtos-novos/[id]/spawn-campaign/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   cf01183..f259242  HEAD -> main
+[2026-05-14T18:06:56Z] pushed f259242

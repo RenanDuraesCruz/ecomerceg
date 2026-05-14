@@ -992,10 +992,6 @@ export function ProjectDetail({
         <DialogContent className="sm:max-w-[760px]">
           <DialogHeader>
             <DialogTitle>Criar campanha</DialogTitle>
-            <DialogDescription>
-              Selecione os SKUs deste projeto pra virar campanha. Se sobrar
-              SKU, é criado um sub-projeto numerado (#2, #3…) já em Andamento.
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
             <div className="grid gap-3 sm:grid-cols-2">
