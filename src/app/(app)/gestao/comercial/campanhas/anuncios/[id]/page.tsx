@@ -37,7 +37,7 @@ export default async function CampanhaDetailPage(
 
   const status: CampaignStatus = isCampaignStatus(campaign.status)
     ? campaign.status
-    : "em_aberto";
+    : "em_andamento";
 
   return (
     <>

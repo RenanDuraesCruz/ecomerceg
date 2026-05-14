@@ -234,7 +234,7 @@ model Campaign {
   type            String   @default("ANUNCIOS") // "ANUNCIOS" hoje; novos tipos em src/lib/campaign-types.ts
   name            String
   productFamily   String?  // ex.: "Acabamento C40" — livre
-  status          String   @default("em_aberto") // em_aberto | em_andamento | revisao | finalizada (ver src/lib/campaigns.ts)
+  status          String   @default("em_andamento") // em_andamento | revisao | finalizada (ver src/lib/campaigns.ts)
   // Atualizado toda vez que `status` muda. Usado pra mostrar "há X dias neste
   // status" no Kanban — `updatedAt` muda em qualquer edit, não serve.
   statusChangedAt DateTime @default(now())
@@ -313,7 +313,7 @@ model Project {
   userId          String
   type            String             // "PRODUTOS_NOVOS" hoje; novos tipos no array em src/lib/projects.ts
   name            String
-  status          String             @default("em_aberto")
+  status          String             @default("em_andamento")
   statusChangedAt DateTime           @default(now())
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt

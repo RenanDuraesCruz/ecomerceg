@@ -1,5 +1,4 @@
 export const CAMPAIGN_STATUSES = [
-  "em_aberto",
   "em_andamento",
   "revisao",
   "finalizada",
@@ -7,7 +6,6 @@ export const CAMPAIGN_STATUSES = [
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
 export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
-  em_aberto: "Aberto",
   em_andamento: "Andamento",
   revisao: "Revisão",
   finalizada: "Finalizado",
@@ -16,7 +14,6 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
 // Cores pra Badge (Tailwind class tokens). Mesma paleta usada nos Card de
 // integração — mantém consistência visual.
 export const CAMPAIGN_STATUS_BADGE: Record<CampaignStatus, string> = {
-  em_aberto: "bg-amber-100 text-amber-900 border-amber-200",
   em_andamento: "bg-emerald-100 text-emerald-900 border-emerald-200",
   revisao: "bg-sky-100 text-sky-900 border-sky-200",
   finalizada: "bg-slate-100 text-slate-700 border-slate-200",

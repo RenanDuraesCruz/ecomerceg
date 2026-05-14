@@ -124,7 +124,7 @@ export function CampaignForm({
   const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
   const [productFamily, setProductFamily] = useState(initial?.productFamily ?? "");
-  const [status, setStatus] = useState<CampaignStatus>(initial?.status ?? "em_aberto");
+  const [status, setStatus] = useState<CampaignStatus>(initial?.status ?? "em_andamento");
   // Default startDate = hoje (em modo create); edit preserva o valor do servidor.
   const [startDate, setStartDate] = useState(
     initial?.startDate ?? (mode === "create" ? toDateKey(new Date()) : ""),

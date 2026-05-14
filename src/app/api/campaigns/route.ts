@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const initialStatus = parsed.data.status ?? "em_aberto";
+  const initialStatus = parsed.data.status ?? "em_andamento";
   const campaign = await prisma.campaign.create({
     data: {
       userId: session.user.id,

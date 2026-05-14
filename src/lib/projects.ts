@@ -7,22 +7,16 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   PRODUTOS_NOVOS: "Produtos Novos",
 };
 
-// Fluxo: aberto → andamento → finalizado. Sem revisão (gestor não pediu).
-export const PROJECT_STATUSES = [
-  "em_aberto",
-  "em_andamento",
-  "finalizada",
-] as const;
+// Fluxo: andamento → finalizado. Não existe "em aberto" (gestor decidiu).
+export const PROJECT_STATUSES = ["em_andamento", "finalizada"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  em_aberto: "Aberto",
   em_andamento: "Andamento",
   finalizada: "Finalizado",
 };
 
 export const PROJECT_STATUS_BADGE: Record<ProjectStatus, string> = {
-  em_aberto: "bg-amber-100 text-amber-900 border-amber-200",
   em_andamento: "bg-emerald-100 text-emerald-900 border-emerald-200",
   finalizada: "bg-slate-100 text-slate-700 border-slate-200",
 };
