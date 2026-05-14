@@ -405,18 +405,6 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Histórico de status</CardTitle>
-          <CardDescription className="text-xs">
-            Linha do tempo de transições + tempo em cada etapa.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <StatusLogTimeline logs={project.statusLogs} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="text-base">Itens</CardTitle>
@@ -510,6 +498,18 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
               </TableBody>
             </Table>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Histórico de status</CardTitle>
+          <CardDescription className="text-xs">
+            Linha do tempo de transições + tempo em cada etapa.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <StatusLogTimeline logs={project.statusLogs} />
         </CardContent>
       </Card>
 
