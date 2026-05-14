@@ -1,29 +1,37 @@
+import Link from "next/link";
+import { ArrowRight, Megaphone, Sparkles } from "lucide-react";
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
-import { prisma } from "@/lib/prisma";
-import { CampaignsList } from "./campaigns-list";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
-export const dynamic = "force-dynamic";
+type CampaignTypeCard = {
+  title: string;
+  description: string;
+  href: string | null;
+  icon: typeof Megaphone;
+};
 
-export default async function CampanhasPage() {
+const CAMPAIGN_TYPE_CARDS: CampaignTypeCard[] = [
+  {
+    title: "Campanha de Anúncios",
+    description:
+      "Planejar produtos, atribuir vendedores e acompanhar margem das campanhas que viram anúncios.",
+    href: "/gestao/comercial/campanhas/anuncios",
+    icon: Megaphone,
+  },
+].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+
+export default async function CampanhasHubPage() {
   const session = await auth();
   const user = session!.user;
-
-  const [campaigns, sellers] = await Promise.all([
-    prisma.campaign.findMany({
-      where: { userId: user.id },
-      orderBy: { startDate: "desc" },
-      include: {
-        sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
-        _count: { select: { items: true } },
-      },
-    }),
-    prisma.seller.findMany({
-      where: { userId: user.id, active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-  ]);
 
   return (
     <>
@@ -37,24 +45,56 @@ export default async function CampanhasPage() {
         ]}
       />
       <main className="flex-1 space-y-6 p-6">
-        <CampaignsList
-          initial={campaigns.map((c) => ({
-            id: c.id,
-            name: c.name,
-            productFamily: c.productFamily,
-            status: c.status,
-            startDate: c.startDate.toISOString().slice(0, 10),
-            endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
-            statusChangedAt: c.statusChangedAt.toISOString(),
-            itemsCount: c._count.items,
-            sellers: c.sellers.map((cs) => ({
-              id: cs.seller.id,
-              name: cs.seller.name,
-              active: cs.seller.active,
-            })),
-          }))}
-          sellers={sellers}
-        />
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Tipo de Campanha
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Escolha o tipo de campanha que você quer abrir.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {CAMPAIGN_TYPE_CARDS.map(
+            ({ title, description, href, icon: Icon }) => (
+              <Card key={title}>
+                <CardHeader>
+                  <Icon className="h-5 w-5 text-primary" />
+                  <CardTitle>{title}</CardTitle>
+                  <CardDescription>{description}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {href ? (
+                    <Button
+                      variant="accent"
+                      nativeButton={false}
+                      render={<Link href={href} />}
+                    >
+                      Abrir
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button variant="accent" disabled>
+                      Em breve
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ),
+          )}
+
+          <Card className="border-dashed">
+            <CardHeader>
+              <Sparkles className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-muted-foreground">
+                Mais tipos em breve
+              </CardTitle>
+              <CardDescription>
+                Outros tipos de campanha serão adicionados aqui.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
       </main>
     </>
   );

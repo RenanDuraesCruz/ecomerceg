@@ -531,7 +531,7 @@ function ReviewCampaignCard({
       : `há ${days} ${days === 1 ? "dia" : "dias"}`;
   return (
     <Link
-      href={`/gestao/comercial/campanhas/${campaign.id}`}
+      href={`/gestao/comercial/campanhas/anuncios/${campaign.id}`}
       className="block rounded-lg border bg-card p-3 transition-colors hover:border-accent hover:bg-muted/40"
     >
       <div className="text-sm font-medium leading-tight">{campaign.name}</div>
@@ -1094,7 +1094,7 @@ function ComparativoTable({
                       </TableCell>
                       <TableCell>
                         <Link
-                          href={`/gestao/comercial/campanhas/${c.id}`}
+                          href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
                           className="flex flex-col gap-1 hover:underline"
                         >
                           <span className="font-medium">{c.name}</span>

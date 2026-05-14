@@ -20,11 +20,15 @@ export default async function NovaCampanhaPage() {
       <AppTopbar
         title="Nova campanha"
         user={{ name: user.name, email: user.email }}
-        backHref="/gestao/comercial/campanhas"
+        backHref="/gestao/comercial/campanhas/anuncios"
         parents={[
           { label: "Gestão", href: "/gestao" },
           { label: "Comercial", href: "/gestao/comercial" },
           { label: "Campanhas", href: "/gestao/comercial/campanhas" },
+          {
+            label: "Campanha de Anúncios",
+            href: "/gestao/comercial/campanhas/anuncios",
+          },
         ]}
       />
       <main className="flex-1 space-y-6 p-6">

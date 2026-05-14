@@ -231,6 +231,7 @@ model Seller {
 model Campaign {
   id              String   @id @default(cuid())
   userId          String
+  type            String   @default("ANUNCIOS") // "ANUNCIOS" hoje; novos tipos em src/lib/campaign-types.ts
   name            String
   productFamily   String?  // ex.: "Acabamento C40" — livre
   status          String   @default("em_aberto") // em_aberto | em_andamento | revisao | finalizada (ver src/lib/campaigns.ts)
@@ -252,7 +253,7 @@ model Campaign {
   items      CampaignItem[]
   statusLogs CampaignStatusLog[]
 
-  @@index([userId, status])
+  @@index([userId, type, status])
   @@index([userId, startDate, endDate])
 }
 
