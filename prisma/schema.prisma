@@ -248,6 +248,12 @@ model Campaign {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  // Projeto vinculado: campanha pode ter sido criada via spawn do detalhe de
+  // um projeto Produtos Novos. Quando esta campanha vai pra revisao/finalizada
+  // o projeto linkado é finalizado automaticamente (sync em PATCH).
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
   user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   sellers    CampaignSeller[]
   items      CampaignItem[]
@@ -255,6 +261,7 @@ model Campaign {
 
   @@index([userId, type, status])
   @@index([userId, startDate, endDate])
+  @@index([projectId])
 }
 
 // Histórico de transições de status. Cada row marca "a campanha entrou nesse
@@ -315,15 +322,23 @@ model Project {
   name            String
   status          String             @default("em_aberto")
   statusChangedAt DateTime           @default(now())
+  // Spawn de campanha pode dividir um projeto: SKUs selecionados viram filho
+  // (#2, #3...) com seu próprio status. parentProjectId aponta pra origem.
+  // SetNull em vez de Cascade pra preservar histórico se pai for deletado.
+  parentProjectId String?
+  parent          Project?           @relation("ProjectChildren", fields: [parentProjectId], references: [id], onDelete: SetNull)
+  children        Project[]          @relation("ProjectChildren")
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   items      ProjectItem[]
   statusLogs ProjectStatusLog[]
+  campaigns  Campaign[]
 
   @@unique([userId, type, name])
   @@index([userId, type, status])
+  @@index([parentProjectId])
 }
 
 // Item do projeto = SKU + Nome manual. Nome vira read-only quando Tiny ERP

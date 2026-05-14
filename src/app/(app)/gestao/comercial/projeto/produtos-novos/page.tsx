@@ -17,6 +17,8 @@ export default async function ProdutosNovosPage() {
       name: true,
       status: true,
       statusChangedAt: true,
+      parentProjectId: true,
+      parent: { select: { name: true } },
       _count: { select: { items: true } },
     },
   });
@@ -41,6 +43,8 @@ export default async function ProdutosNovosPage() {
             status: p.status,
             statusChangedAt: p.statusChangedAt.toISOString(),
             itemsCount: p._count.items,
+            parentProjectId: p.parentProjectId,
+            parentName: p.parent?.name ?? null,
           }))}
         />
       </main>

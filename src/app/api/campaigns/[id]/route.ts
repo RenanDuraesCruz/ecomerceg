@@ -87,7 +87,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   const { id } = await ctx.params;
   const existing = await prisma.campaign.findUnique({
     where: { id },
-    select: { id: true, userId: true, startDate: true, endDate: true, status: true },
+    select: {
+      id: true,
+      userId: true,
+      startDate: true,
+      endDate: true,
+      status: true,
+      projectId: true,
+    },
   });
   if (!existing || existing.userId !== session.user.id) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
@@ -165,12 +172,33 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
   // atomic via tx. Items é replace-all (mais simples que diff per-item).
   const statusChanged =
     parsed.data.status !== undefined && parsed.data.status !== existing.status;
+  // Status da campanha sincroniza pro projeto linkado: revisao OU finalizada
+  // levam o projeto pra finalizada (idempotente).
+  const FINISH_TRIGGERS = new Set(["revisao", "finalizada"]);
   await prisma.$transaction(async (tx) => {
     await tx.campaign.update({ where: { id }, data });
     if (statusChanged && parsed.data.status) {
       await tx.campaignStatusLog.create({
         data: { campaignId: id, status: parsed.data.status },
       });
+      if (
+        FINISH_TRIGGERS.has(parsed.data.status) &&
+        existing.projectId
+      ) {
+        const linked = await tx.project.findUnique({
+          where: { id: existing.projectId },
+          select: { status: true },
+        });
+        if (linked && linked.status !== "finalizada") {
+          await tx.project.update({
+            where: { id: existing.projectId },
+            data: { status: "finalizada", statusChangedAt: new Date() },
+          });
+          await tx.projectStatusLog.create({
+            data: { projectId: existing.projectId, status: "finalizada" },
+          });
+        }
+      }
     }
     if (parsed.data.sellerIds !== undefined) {
       await tx.campaignSeller.deleteMany({ where: { campaignId: id } });

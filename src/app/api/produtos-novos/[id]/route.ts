@@ -26,6 +26,7 @@ export async function GET(
     include: {
       items: { orderBy: { createdAt: "asc" } },
       statusLogs: { orderBy: { enteredAt: "asc" } },
+      parent: { select: { id: true, name: true } },
     },
   });
   if (
@@ -35,6 +36,13 @@ export async function GET(
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
   }
+
+  // Campanha vinculada (mais recente). Linkado via Campaign.projectId.
+  const linkedCampaign = await prisma.campaign.findFirst({
+    where: { projectId: id, userId: session.user.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, status: true },
+  });
 
   // Cruza SKUs com outros projetos Produtos Novos + campanhas do user pra
   // montar "Também em". Cada entry vira link clicável pra rota certa.
@@ -80,6 +88,15 @@ export async function GET(
       status: project.status,
       statusChangedAt: project.statusChangedAt.toISOString(),
       createdAt: project.createdAt.toISOString(),
+      parentProjectId: project.parentProjectId,
+      parentName: project.parent?.name ?? null,
+      linkedCampaign: linkedCampaign
+        ? {
+            id: linkedCampaign.id,
+            name: linkedCampaign.name,
+            status: linkedCampaign.status,
+          }
+        : null,
       items: project.items.map((i) => ({
         id: i.id,
         sku: i.sku,

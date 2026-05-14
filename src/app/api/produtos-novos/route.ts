@@ -23,6 +23,8 @@ export async function GET() {
       name: true,
       status: true,
       statusChangedAt: true,
+      parentProjectId: true,
+      parent: { select: { name: true } },
       _count: { select: { items: true } },
     },
   });
@@ -34,6 +36,8 @@ export async function GET() {
       status: p.status,
       statusChangedAt: p.statusChangedAt.toISOString(),
       itemsCount: p._count.items,
+      parentProjectId: p.parentProjectId,
+      parentName: p.parent?.name ?? null,
     })),
   });
 }

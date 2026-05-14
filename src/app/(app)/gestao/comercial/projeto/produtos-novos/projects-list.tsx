@@ -83,6 +83,11 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
         </Link>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{p.name}</CardTitle>
+          {p.parentName && (
+            <div className="text-[10px] text-muted-foreground">
+              Sub de {p.parentName}
+            </div>
+          )}
         </CardHeader>
         <CardContent className="space-y-2 pb-3 text-xs">
           <div className="flex items-center justify-between gap-2">

@@ -6,6 +6,8 @@ export type ProjectListRow = {
   status: string;
   statusChangedAt: string;
   itemsCount: number;
+  parentProjectId: string | null;
+  parentName: string | null;
 };
 
 export type ProjectStatusLogEntry = {
@@ -37,6 +39,11 @@ export type ProjectWithItems = {
   createdAt: string;
   items: ProjectItemRow[];
   statusLogs: ProjectStatusLogEntry[];
+  // Quando o projeto foi gerado via spawn (split), aponta pro pai.
+  parentProjectId: string | null;
+  parentName: string | null;
+  // Campanha vinculada via Campaign.projectId. null se nunca houve spawn.
+  linkedCampaign: { id: string; name: string; status: string } | null;
 };
 
 export type ItemWarning = {

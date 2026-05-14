@@ -1,9 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Megaphone,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -146,7 +152,29 @@ function warningSummary(warnings: AddItemsResponse["warnings"]): string {
   return rest > 0 ? `${head.join("; ")} e mais ${rest}` : head.join("; ");
 }
 
-export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
+type OtherProject = { id: string; name: string; status: string };
+type SellerOption = { id: string; name: string };
+
+type CampaignDraftItem = {
+  projectItemId: string;
+  sku: string;
+  name: string;
+  selected: boolean;
+  title: string;
+  salePrice: string;
+  promoPrice: string;
+  cost: string;
+};
+
+export function ProjectDetail({
+  initial,
+  otherProjects,
+  sellers,
+}: {
+  initial: ProjectWithItems;
+  otherProjects: OtherProject[];
+  sellers: SellerOption[];
+}) {
   const router = useRouter();
   const [project, setProject] = useState(initial);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -162,6 +190,28 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
     sku: string;
   } | null>(null);
   const [pending, setPending] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<{
+    id: string;
+    sku: string;
+    name: string;
+  } | null>(null);
+  const [moveDestination, setMoveDestination] = useState<string>("");
+  const [spawnOpen, setSpawnOpen] = useState(false);
+  const [spawnName, setSpawnName] = useState("");
+  const [spawnStartDate, setSpawnStartDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [spawnEndDate, setSpawnEndDate] = useState("");
+  const [spawnSellerIds, setSpawnSellerIds] = useState<Set<string>>(new Set());
+  const [spawnItems, setSpawnItems] = useState<CampaignDraftItem[]>([]);
+
+  const sortedOtherProjects = useMemo(
+    () =>
+      [...otherProjects].sort((a, b) =>
+        a.name.localeCompare(b.name, "pt-BR"),
+      ),
+    [otherProjects],
+  );
 
   const statusLabel = isProjectStatus(project.status)
     ? PROJECT_STATUS_LABELS[project.status]
@@ -337,6 +387,173 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
     }
   }
 
+  async function onMoveItem() {
+    if (!moveTarget || !moveDestination) return;
+    setPending(true);
+    try {
+      const res = await fetch(
+        `/api/produtos-novos/${project.id}/items/${moveTarget.id}/move`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ destinationProjectId: moveDestination }),
+        },
+      );
+      const json = (await res.json()) as {
+        error?: string;
+        addedToCampaign?: boolean;
+        campaign?: { id: string; name: string } | null;
+      };
+      if (!res.ok) throw new Error(json.error ?? "Falha ao mover");
+      toast.success("SKU movido");
+      if (json.addedToCampaign && json.campaign) {
+        toast.info(`Também adicionado à campanha: ${json.campaign.name}`);
+      }
+      setMoveTarget(null);
+      setMoveDestination("");
+      await refresh();
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function openSpawn() {
+    setSpawnName("");
+    setSpawnStartDate(new Date().toISOString().slice(0, 10));
+    setSpawnEndDate("");
+    setSpawnSellerIds(new Set());
+    setSpawnItems(
+      project.items.map((i) => ({
+        projectItemId: i.id,
+        sku: i.sku,
+        name: i.name,
+        selected: false,
+        title: i.name || i.sku,
+        salePrice: "",
+        promoPrice: "",
+        cost: "",
+      })),
+    );
+    setSpawnOpen(true);
+  }
+
+  function toggleSpawnItem(projectItemId: string) {
+    setSpawnItems((items) =>
+      items.map((it) =>
+        it.projectItemId === projectItemId
+          ? { ...it, selected: !it.selected }
+          : it,
+      ),
+    );
+  }
+
+  function updateSpawnItem(
+    projectItemId: string,
+    field: keyof CampaignDraftItem,
+    value: string,
+  ) {
+    setSpawnItems((items) =>
+      items.map((it) =>
+        it.projectItemId === projectItemId ? { ...it, [field]: value } : it,
+      ),
+    );
+  }
+
+  function toggleSpawnSeller(sellerId: string) {
+    setSpawnSellerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sellerId)) next.delete(sellerId);
+      else next.add(sellerId);
+      return next;
+    });
+  }
+
+  async function onSpawnSubmit() {
+    const name = spawnName.trim();
+    if (!name) {
+      toast.error("Informe o nome da campanha.");
+      return;
+    }
+    const selected = spawnItems.filter((i) => i.selected);
+    if (selected.length === 0) {
+      toast.error("Selecione ao menos 1 SKU.");
+      return;
+    }
+    const itemsPayload: {
+      projectItemId: string;
+      title: string;
+      salePrice: number;
+      promoPrice?: number | null;
+      cost?: number | null;
+    }[] = [];
+    for (const it of selected) {
+      const price = Number(it.salePrice);
+      if (!Number.isFinite(price) || price < 0) {
+        toast.error(`Preço de venda inválido em ${it.sku}.`);
+        return;
+      }
+      const promo = it.promoPrice === "" ? null : Number(it.promoPrice);
+      const cost = it.cost === "" ? null : Number(it.cost);
+      if (promo !== null && (!Number.isFinite(promo) || promo < 0)) {
+        toast.error(`Preço promo inválido em ${it.sku}.`);
+        return;
+      }
+      if (cost !== null && (!Number.isFinite(cost) || cost < 0)) {
+        toast.error(`Custo inválido em ${it.sku}.`);
+        return;
+      }
+      itemsPayload.push({
+        projectItemId: it.projectItemId,
+        title: it.title.trim() || it.sku,
+        salePrice: price,
+        promoPrice: promo,
+        cost,
+      });
+    }
+
+    setPending(true);
+    try {
+      const res = await fetch(
+        `/api/produtos-novos/${project.id}/spawn-campaign`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            itemIds: selected.map((i) => i.projectItemId),
+            campaign: {
+              name,
+              startDate: spawnStartDate,
+              endDate: spawnEndDate || null,
+              sellerIds: [...spawnSellerIds],
+              items: itemsPayload,
+            },
+          }),
+        },
+      );
+      const json = (await res.json()) as {
+        error?: string;
+        campaign?: { id: string };
+        project?: { id: string };
+      };
+      if (!res.ok) throw new Error(json.error ?? "Falha ao criar campanha");
+      toast.success("Campanha criada");
+      setSpawnOpen(false);
+      if (json.campaign) {
+        router.push(`/gestao/comercial/campanhas/anuncios/${json.campaign.id}`);
+      } else {
+        await refresh();
+        router.refresh();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <Card>
@@ -365,6 +582,26 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
                   year: "numeric",
                 })}
               </CardDescription>
+              {(project.parentName || project.linkedCampaign) && (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {project.parentName && project.parentProjectId && (
+                    <Link
+                      href={`/gestao/comercial/projeto/produtos-novos/${project.parentProjectId}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-900 hover:bg-amber-100"
+                    >
+                      Sub-projeto de: {project.parentName}
+                    </Link>
+                  )}
+                  {project.linkedCampaign && (
+                    <Link
+                      href={`/gestao/comercial/campanhas/anuncios/${project.linkedCampaign.id}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900 hover:bg-sky-100"
+                    >
+                      Campanha: {project.linkedCampaign.name}
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <DropdownMenu>
@@ -415,7 +652,16 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
                 {project.items.length === 1 ? "SKU" : "SKUs"} neste projeto
               </CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={openSpawn}
+                disabled={project.items.length === 0}
+              >
+                <Megaphone className="mr-1 h-4 w-4" />
+                Criar campanha
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -452,7 +698,7 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
                   <TableHead className="w-[180px]">SKU</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Também em</TableHead>
-                  <TableHead className="w-[80px] text-right">Ações</TableHead>
+                  <TableHead className="w-[120px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -496,6 +742,23 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setMoveTarget({
+                            id: item.id,
+                            sku: item.sku,
+                            name: item.name,
+                          });
+                          setMoveDestination("");
+                        }}
+                        disabled={sortedOtherProjects.length === 0}
+                        aria-label="Mover pra outro projeto"
+                        title="Mover pra outro projeto"
+                      >
+                        <ArrowRightLeft className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -667,6 +930,244 @@ export function ProjectDetail({ initial }: { initial: ProjectWithItems }) {
               disabled={pending}
             >
               Remover
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={moveTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMoveTarget(null);
+            setMoveDestination("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mover SKU pra outro projeto</DialogTitle>
+            <DialogDescription>
+              <strong>{moveTarget?.sku}</strong>
+              {moveTarget?.name ? ` — ${moveTarget.name}` : ""}. Se o destino
+              tiver campanha linkada ativa, o SKU também é adicionado lá.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="move-dest">Projeto de destino</Label>
+            <select
+              id="move-dest"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              value={moveDestination}
+              onChange={(e) => setMoveDestination(e.target.value)}
+            >
+              <option value="">Selecione…</option>
+              {sortedOtherProjects.map((p) => {
+                const statusLabel = isProjectStatus(p.status)
+                  ? PROJECT_STATUS_LABELS[p.status]
+                  : p.status;
+                return (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({statusLabel})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              onClick={onMoveItem}
+              disabled={pending || !moveDestination}
+            >
+              Mover
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={spawnOpen} onOpenChange={setSpawnOpen}>
+        <DialogContent className="sm:max-w-[760px]">
+          <DialogHeader>
+            <DialogTitle>Criar campanha</DialogTitle>
+            <DialogDescription>
+              Selecione os SKUs deste projeto pra virar campanha. Se sobrar
+              SKU, é criado um sub-projeto numerado (#2, #3…) já em Andamento.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="spawn-name">Nome da campanha</Label>
+                <Input
+                  id="spawn-name"
+                  value={spawnName}
+                  onChange={(e) => setSpawnName(e.target.value)}
+                  placeholder="Ex.: Acabamento Semana 1"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2">
+                  <Label htmlFor="spawn-start">Início</Label>
+                  <Input
+                    id="spawn-start"
+                    type="date"
+                    value={spawnStartDate}
+                    onChange={(e) => setSpawnStartDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="spawn-end">Fim</Label>
+                  <Input
+                    id="spawn-end"
+                    type="date"
+                    value={spawnEndDate}
+                    onChange={(e) => setSpawnEndDate(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {sellers.length > 0 && (
+              <div className="space-y-2">
+                <Label>Vendedores</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {sellers.map((s) => {
+                    const checked = spawnSellerIds.has(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleSpawnSeller(s.id)}
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-xs",
+                          checked
+                            ? "border-accent bg-accent/10 text-foreground"
+                            : "border-border bg-muted text-muted-foreground hover:bg-muted/70",
+                        )}
+                      >
+                        {s.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>SKUs ({spawnItems.filter((i) => i.selected).length} selecionados de {spawnItems.length})</Label>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[40px]"></TableHead>
+                      <TableHead className="w-[140px]">SKU</TableHead>
+                      <TableHead>Título</TableHead>
+                      <TableHead className="w-[100px] text-right">Venda</TableHead>
+                      <TableHead className="w-[100px] text-right">Promo</TableHead>
+                      <TableHead className="w-[100px] text-right">Custo</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {spawnItems.map((it) => (
+                      <TableRow key={it.projectItemId}>
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            checked={it.selected}
+                            onChange={() => toggleSpawnItem(it.projectItemId)}
+                            className="h-4 w-4 cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {it.sku}
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            value={it.title}
+                            onChange={(e) =>
+                              updateSpawnItem(
+                                it.projectItemId,
+                                "title",
+                                e.target.value,
+                              )
+                            }
+                            disabled={!it.selected}
+                            className="h-8"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={it.salePrice}
+                            onChange={(e) =>
+                              updateSpawnItem(
+                                it.projectItemId,
+                                "salePrice",
+                                e.target.value,
+                              )
+                            }
+                            disabled={!it.selected}
+                            placeholder="0,00"
+                            className="h-8 text-right"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={it.promoPrice}
+                            onChange={(e) =>
+                              updateSpawnItem(
+                                it.projectItemId,
+                                "promoPrice",
+                                e.target.value,
+                              )
+                            }
+                            disabled={!it.selected}
+                            placeholder="—"
+                            className="h-8 text-right"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={it.cost}
+                            onChange={(e) =>
+                              updateSpawnItem(
+                                it.projectItemId,
+                                "cost",
+                                e.target.value,
+                              )
+                            }
+                            disabled={!it.selected}
+                            placeholder="—"
+                            className="h-8 text-right"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button onClick={onSpawnSubmit} disabled={pending}>
+              Criar campanha
             </Button>
           </DialogFooter>
         </DialogContent>

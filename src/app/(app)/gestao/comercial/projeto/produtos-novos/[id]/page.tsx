@@ -20,6 +20,7 @@ export default async function ProjectPage({
     include: {
       items: { orderBy: { createdAt: "asc" } },
       statusLogs: { orderBy: { enteredAt: "asc" } },
+      parent: { select: { id: true, name: true } },
     },
   });
   if (
@@ -29,6 +30,27 @@ export default async function ProjectPage({
   ) {
     notFound();
   }
+
+  // Campanha linkada (mais recente). null se nunca houve spawn.
+  const linkedCampaign = await prisma.campaign.findFirst({
+    where: { projectId: id, userId: user.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, status: true },
+  });
+
+  // Outros projetos do user pra dropdown de "Mover SKU".
+  const otherProjects = await prisma.project.findMany({
+    where: { userId: user.id, type: "PRODUTOS_NOVOS", id: { not: id } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, status: true },
+  });
+
+  // Sellers ativos pra dialog de "Criar campanha".
+  const sellers = await prisma.seller.findMany({
+    where: { userId: user.id, active: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
 
   // Mapa de SKUs em outros projetos + campanhas do user — coluna "Também em".
   const skus = project.items.map((i) => i.sku);
@@ -72,6 +94,9 @@ export default async function ProjectPage({
     status: project.status,
     statusChangedAt: project.statusChangedAt.toISOString(),
     createdAt: project.createdAt.toISOString(),
+    parentProjectId: project.parentProjectId,
+    parentName: project.parent?.name ?? null,
+    linkedCampaign,
     items: project.items.map((i) => ({
       id: i.id,
       sku: i.sku,
@@ -102,7 +127,11 @@ export default async function ProjectPage({
         ]}
       />
       <main className="flex-1 space-y-6 p-6">
-        <ProjectDetail initial={initial} />
+        <ProjectDetail
+          initial={initial}
+          otherProjects={otherProjects}
+          sellers={sellers}
+        />
       </main>
     </>
   );
