@@ -308,26 +308,6 @@ export function HomeCalendar({
             );
           })}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-sky-200 bg-sky-50" />
-            Campanha
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-amber-200 bg-amber-50" />
-            Projeto
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-slate-200 bg-slate-50" />
-            Anterior (encerrado)
-          </span>
-          {(!workOnSaturday || !workOnSunday) && (
-            <span className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm border bg-muted/60" />
-              Não-útil (definido em Configurações)
-            </span>
-          )}
-        </div>
       </CardContent>
 
       <Dialog
