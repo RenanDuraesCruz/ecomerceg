@@ -84,11 +84,11 @@ export async function POST(
 
   // Filtra SKUs que já existem neste mesmo projeto — SQLite via driver adapter
   // não aceita skipDuplicates, então fazemos o dedup manualmente.
-  const existing = await prisma.projectItem.findMany({
+  const existingItems = await prisma.projectItem.findMany({
     where: { projectId: id, sku: { in: skus } },
     select: { sku: true },
   });
-  const alreadyHere = new Set(existing.map((e) => e.sku));
+  const alreadyHere = new Set(existingItems.map((e) => e.sku));
   const toInsert = items.filter((i) => !alreadyHere.has(i.sku));
 
   const result =
