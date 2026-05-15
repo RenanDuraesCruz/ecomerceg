@@ -13,7 +13,7 @@ Next.js 16 · React 19.2 · TypeScript · Tailwind v4 · shadcn/ui · Prisma 7 +
 ```bash
 npm install
 npx prisma migrate dev    # cria dev.db
-npx prisma db seed        # cria usuário demo@ecomerceg.app / demo1234
+npx prisma db seed        # cria usuário bruen@ecomerceg.app / demo1234
 ```
 
 `.env`:
@@ -42,7 +42,7 @@ npm run start      # serve build de produção
 ## Como usar
 
 1. `npm run site`
-2. Login em `/login` com `demo@ecomerceg.app` / `demo1234`
+2. Login em `/login` com `bruen@ecomerceg.app` / `demo1234`
 3. `/integracoes` → conectar Mercado Livre (OAuth)
 4. `/dashboard/anuncios` → clicar "Sincronizar" (primeira vez faz backfill de 4 meses, depois roda incremental)
 5. `/dashboard/campanhas` → criar campanhas e atribuir vendedores

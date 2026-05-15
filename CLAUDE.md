@@ -35,14 +35,14 @@ npx tsx scripts/inspect-items-period.ts <from> <to>  # per-item ranking for a ra
 npx tsx scripts/force-sync.ts [accountId] [backfill|incremental]   # sync via CLI (bypasses dev server — useful when Turbopack holds stale Prisma client)
 ```
 
-Demo credentials after seeding: **`demo@ecomerceg.app` / `demo1234`**.
+Demo credentials after seeding: **`bruen@ecomerceg.app` / `demo1234`**.
 
 There is no test runner configured.
 
 ## How to resume a session
 
 1. `npm run site` — sobe dev (3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. `Ctrl+C` derruba os dois.
-2. Login `demo@ecomerceg.app` / `demo1234`.
+2. Login `bruen@ecomerceg.app` / `demo1234`.
 3. Conta ML `Bruen` (user_id `161150555`) já conectada e populada. Dashboard em `/dashboard/anuncios`; hub em `/dashboard`.
 4. Pra debug: scripts em `scripts/` (ver Commands acima).
 
@@ -214,7 +214,7 @@ Pattern for "not found vs forbidden": always return 404 when ownership doesn't m
 
 ## Seed and demo data
 
-`prisma/seed.ts` only creates the demo user (`demo@ecomerceg.app` / `demo1234`). **No fake integration accounts or metrics.** Connecting a real ML account and clicking "Sincronizar" is the only way to populate `Order`/`OrderItem`/`DailyMetric`.
+`prisma/seed.ts` only creates the demo user (`bruen@ecomerceg.app` / `demo1234`). **No fake integration accounts or metrics.** Connecting a real ML account and clicking "Sincronizar" is the only way to populate `Order`/`OrderItem`/`DailyMetric`.
 
 To wipe stale fake data from a pre-existing dev.db (the seed used to create a `Loja Demo ML` with `externalAccountId = "demo-ml-001"`):
 
