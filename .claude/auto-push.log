@@ -1065,3 +1065,14 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    3475889..fb64e44  HEAD -> main
 [2026-05-18T19:52:09Z] pushed fb64e44
+[main 05816c0] auto: 2026-05-18T20:26:00Z
+ 12 files changed, 755 insertions(+), 12 deletions(-)
+ create mode 100644 src/app/api/integrations/tiny/callback/route.ts
+ create mode 100644 src/app/api/integrations/tiny/connect/route.ts
+ create mode 100644 src/app/api/integrations/tiny/products/route.ts
+ create mode 100644 src/components/sku-search-input.tsx
+ create mode 100644 src/lib/tiny-fetch.ts
+ create mode 100644 src/lib/tiny.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   fb64e44..05816c0  HEAD -> main
+[2026-05-18T20:26:02Z] pushed 05816c0
