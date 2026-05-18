@@ -1103,3 +1103,14 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    fd4e4a9..e34896c  HEAD -> main
 [2026-05-18T20:50:07Z] pushed e34896c
+[main a769f16] auto: 2026-05-18T21:03:46Z
+ 11 files changed, 749 insertions(+), 89 deletions(-)
+ create mode 100644 prisma/migrations/20260518205928_add_tiny_products/migration.sql
+ create mode 100644 src/app/(app)/integracoes/tiny-sync-button.tsx
+ create mode 100644 src/app/(app)/integracoes/webhook-url-field.tsx
+ create mode 100644 src/app/api/integrations/tiny/sync/route.ts
+ create mode 100644 src/app/api/integrations/tiny/webhook/route.ts
+ create mode 100644 src/lib/tiny-sync.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   e34896c..a769f16  HEAD -> main
+[2026-05-18T21:03:48Z] pushed a769f16
