@@ -107,7 +107,8 @@ export function ProviderCard({
                           <span className="truncate font-medium">{account.label}</span>
                         </div>
                         {account.externalAccountId &&
-                          !account.externalAccountId.startsWith("pending:") && (
+                          !account.externalAccountId.startsWith("pending:") &&
+                          provider !== "TINY_ERP" && (
                             <p className="ml-6 text-xs text-muted-foreground">
                               ID {account.externalAccountId}
                             </p>
