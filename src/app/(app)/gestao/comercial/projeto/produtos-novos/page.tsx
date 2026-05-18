@@ -28,7 +28,14 @@ export default async function ProdutosNovosPage() {
         take: 1,
         select: { enteredAt: true },
       },
-      _count: { select: { items: true } },
+      // Campanha mais recente vinculada a esse projeto (via Campaign.projectId).
+      // Renderizada como chip "Campanha: X" no card. Vazio quando nunca houve spawn.
+      campaigns: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true, name: true, status: true },
+      },
+      _count: { select: { items: true, children: true } },
     },
   });
 
@@ -56,6 +63,10 @@ export default async function ProdutosNovosPage() {
             itemsCount: p._count.items,
             parentProjectId: p.parentProjectId,
             parentName: p.parent?.name ?? null,
+            linkedCampaignId: p.campaigns[0]?.id ?? null,
+            linkedCampaignName: p.campaigns[0]?.name ?? null,
+            linkedCampaignStatus: p.campaigns[0]?.status ?? null,
+            childrenCount: p._count.children,
           }))}
         />
       </main>

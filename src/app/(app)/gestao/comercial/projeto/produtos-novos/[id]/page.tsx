@@ -107,6 +107,7 @@ export default async function ProjectPage({
     statusLogs: project.statusLogs.map((l) => ({
       status: l.status,
       enteredAt: l.enteredAt.toISOString(),
+      note: l.note,
     })),
   };
 

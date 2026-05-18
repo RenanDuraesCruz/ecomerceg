@@ -90,6 +90,28 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
               Sub de {p.parentName}
             </div>
           )}
+          {(p.linkedCampaignName || p.childrenCount > 0) && (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {p.linkedCampaignName && p.linkedCampaignId && (
+                <Link
+                  href={`/gestao/comercial/campanhas/anuncios/${p.linkedCampaignId}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="relative z-20 inline-flex max-w-full items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/40"
+                  title={`Campanha: ${p.linkedCampaignName}`}
+                >
+                  <span className="truncate">
+                    Campanha: {p.linkedCampaignName}
+                  </span>
+                </Link>
+              )}
+              {p.childrenCount > 0 && (
+                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  {p.childrenCount}{" "}
+                  {p.childrenCount === 1 ? "sub-projeto" : "sub-projetos"}
+                </span>
+              )}
+            </div>
+          )}
         </CardHeader>
         <CardContent className="space-y-2 pb-3 text-xs">
           <div className="flex items-center justify-between gap-2">

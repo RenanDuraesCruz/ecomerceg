@@ -41,7 +41,22 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
     include: {
       sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
       items: { orderBy: { createdAt: "asc" } },
-      statusLogs: { orderBy: { enteredAt: "asc" } },
+      statusLogs: {
+        orderBy: { enteredAt: "asc" },
+        select: { id: true, status: true, enteredAt: true, note: true },
+      },
+      project: {
+        select: {
+          id: true,
+          name: true,
+          parentProjectId: true,
+          parent: { select: { id: true, name: true } },
+          children: {
+            orderBy: { createdAt: "asc" },
+            select: { id: true, name: true },
+          },
+        },
+      },
     },
   });
   if (!c || c.userId !== session.user.id) {
@@ -58,6 +73,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
       endDate: c.endDate?.toISOString().slice(0, 10) ?? null,
       lastAnalyzedAt: c.lastAnalyzedAt?.toISOString() ?? null,
       notes: c.notes,
+      projectId: c.projectId,
       sellers: c.sellers.map((s) => ({
         id: s.seller.id,
         name: s.seller.name,
@@ -74,6 +90,21 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
         externalItemId: i.externalItemId,
         accountId: i.accountId,
       })),
+      statusLogs: c.statusLogs.map((log) => ({
+        status: log.status,
+        enteredAt: log.enteredAt.toISOString(),
+        note: log.note,
+      })),
+      origin: c.project
+        ? {
+            projectId: c.project.id,
+            projectName: c.project.name,
+            parent: c.project.parent
+              ? { id: c.project.parent.id, name: c.project.parent.name }
+              : null,
+            children: c.project.children.map((ch) => ({ id: ch.id, name: ch.name })),
+          }
+        : null,
     },
   });
 }
@@ -90,6 +121,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
     select: {
       id: true,
       userId: true,
+      name: true,
       startDate: true,
       endDate: true,
       status: true,
@@ -190,12 +222,17 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
           select: { status: true },
         });
         if (linked && linked.status !== "finalizada") {
+          const newName = parsed.data.name?.trim() ?? existing.name;
           await tx.project.update({
             where: { id: existing.projectId },
             data: { status: "finalizada", statusChangedAt: new Date() },
           });
           await tx.projectStatusLog.create({
-            data: { projectId: existing.projectId, status: "finalizada" },
+            data: {
+              projectId: existing.projectId,
+              status: "finalizada",
+              note: `Finalizado pela campanha ${newName}`,
+            },
           });
         }
       }

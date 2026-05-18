@@ -12,7 +12,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Search } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -342,22 +342,30 @@ export function CampaignsList({
                 {campaigns.length === 1 ? "campanha" : "campanhas"}
               </div>
             </div>
-            <Button
-              variant="accent"
-              size="sm"
-              nativeButton={false}
-              render={<Link href="/gestao/comercial/campanhas/anuncios/nova" />}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              Nova campanha
-            </Button>
+            <div className="text-xs text-muted-foreground">
+              Crie campanhas a partir de um{" "}
+              <Link
+                href="/gestao/comercial/projeto/produtos-novos"
+                className="font-medium text-accent underline-offset-2 hover:underline"
+              >
+                projeto em Produtos Novos
+              </Link>
+              .
+            </div>
           </div>
         </CardHeader>
       </Card>
 
       {campaigns.length === 0 ? (
         <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Nenhuma campanha criada ainda.
+          Nenhuma campanha criada ainda. Spawn pelo detalhe de um projeto em{" "}
+          <Link
+            href="/gestao/comercial/projeto/produtos-novos"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            Produtos Novos
+          </Link>
+          .
         </div>
       ) : (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>

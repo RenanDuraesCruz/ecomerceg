@@ -132,6 +132,11 @@ function StatusLogTimeline({ logs }: { logs: ProjectStatusLogEntry[] }) {
                 })}
                 {isCurrent && ` · há ${durationLabel(duration)}`}
               </div>
+              {log.note && (
+                <div className="mt-0.5 text-[11px] italic text-muted-foreground">
+                  {log.note}
+                </div>
+              )}
             </div>
           </li>
         );
@@ -617,6 +622,8 @@ export function ProjectDetail({
         moved?: number;
         addedToCampaign?: number;
         campaignId?: string | null;
+        promoted?: { id: string; name: string } | null;
+        renamed?: number;
       };
       if (!res.ok) throw new Error(json.error ?? "Falha ao adicionar.");
       const moved = json.moved ?? 0;
@@ -628,6 +635,20 @@ export function ProjectDetail({
           json.addedToCampaign === 1
             ? "Também incluído na campanha linkada."
             : `${json.addedToCampaign} também incluídos na campanha linkada.`,
+        );
+      }
+      if (json.promoted) {
+        const renamedNote =
+          json.renamed && json.renamed > 0
+            ? ` · ${json.renamed} sub${json.renamed === 1 ? "" : "s"} renumerado${json.renamed === 1 ? "" : "s"}`
+            : "";
+        toast.info(
+          `Pai esvaziado. "${json.promoted.name}" virou o novo pai${renamedNote}.`,
+        );
+        // Promovido pode ser o próprio projeto atual; navegar pra ele garante
+        // que o usuário vê o nome novo + status sem precisar voltar à lista.
+        router.push(
+          `/gestao/comercial/projeto/produtos-novos/${json.promoted.id}`,
         );
       }
       setPullOpen(false);

@@ -151,10 +151,12 @@ export async function POST(
   }
 
   const willSplit = itemIds.length < totalItems;
+  const campaignName = parsed.data.campaign.name.trim();
 
   try {
     const result = await prisma.$transaction(async (tx) => {
       let targetProjectId = parent.id;
+      let targetProjectName = parent.name;
 
       if (willSplit) {
         // Numeração: count(children) + 2. Primeiro filho é #2 (pai é implicito #1).
@@ -167,7 +169,12 @@ export async function POST(
             name: childName,
             status: "em_andamento",
             parentProjectId: parent.id,
-            statusLogs: { create: { status: "em_andamento" } },
+            statusLogs: {
+              create: {
+                status: "em_andamento",
+                note: `Iniciado pela campanha ${campaignName}`,
+              },
+            },
           },
           select: { id: true },
         });
@@ -176,6 +183,7 @@ export async function POST(
           data: { projectId: child.id },
         });
         targetProjectId = child.id;
+        targetProjectName = childName;
       } else if (parent.status !== "em_andamento") {
         // Sem split: pai vira em_andamento (se ainda não estiver).
         await tx.project.update({
@@ -183,14 +191,18 @@ export async function POST(
           data: { status: "em_andamento", statusChangedAt: new Date() },
         });
         await tx.projectStatusLog.create({
-          data: { projectId: parent.id, status: "em_andamento" },
+          data: {
+            projectId: parent.id,
+            status: "em_andamento",
+            note: `Iniciado pela campanha ${campaignName}`,
+          },
         });
       }
 
       const campaign = await tx.campaign.create({
         data: {
           userId: session.user.id,
-          name: parsed.data.campaign.name.trim(),
+          name: campaignName,
           productFamily: parsed.data.campaign.productFamily?.trim() || null,
           status: "em_andamento",
           startDate,
@@ -210,7 +222,12 @@ export async function POST(
               cost: ci.cost ?? null,
             })),
           },
-          statusLogs: { create: { status: "em_andamento" } },
+          statusLogs: {
+            create: {
+              status: "em_andamento",
+              note: `Criada a partir do projeto ${targetProjectName}`,
+            },
+          },
         },
         select: { id: true },
       });

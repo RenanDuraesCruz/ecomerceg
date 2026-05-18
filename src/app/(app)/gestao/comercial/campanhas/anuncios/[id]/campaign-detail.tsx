@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, Trash2 } from "lucide-react";
+import { FolderTree, History, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,14 @@ import {
 
 type SellerOption = { id: string; name: string };
 
-type StatusLog = { status: string; enteredAt: string };
+type StatusLog = { status: string; enteredAt: string; note: string | null };
+
+type CampaignOrigin = {
+  projectId: string;
+  projectName: string;
+  parent: { id: string; name: string } | null;
+  children: { id: string; name: string }[];
+};
 
 function durationLabel(ms: number): string {
   const days = Math.floor(ms / 86_400_000);
@@ -110,6 +118,11 @@ function StatusLogTimeline({ logs }: { logs: StatusLog[] }) {
                 })}
                 {isCurrent && ` · há ${durationLabel(duration)}`}
               </div>
+              {log.note && (
+                <div className="mt-0.5 text-[11px] italic text-muted-foreground">
+                  {log.note}
+                </div>
+              )}
             </div>
           </li>
         );
@@ -122,10 +135,12 @@ export function CampaignDetail({
   sellers,
   initial,
   statusLogs,
+  origin,
 }: {
   sellers: SellerOption[];
   initial: CampaignFormInitial;
   statusLogs: StatusLog[];
+  origin: CampaignOrigin | null;
 }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -151,6 +166,58 @@ export function CampaignDetail({
 
   return (
     <>
+      {origin && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <FolderTree className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base">Origem</CardTitle>
+            </div>
+            <CardDescription>
+              De qual projeto essa campanha foi gerada.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1 text-sm">
+            <div>
+              Projeto:{" "}
+              <Link
+                href={`/gestao/comercial/projeto/produtos-novos/${origin.projectId}`}
+                className="font-medium text-accent underline-offset-2 hover:underline"
+              >
+                {origin.projectName}
+              </Link>
+            </div>
+            {origin.parent && (
+              <div className="text-xs text-muted-foreground">
+                Subprojeto de:{" "}
+                <Link
+                  href={`/gestao/comercial/projeto/produtos-novos/${origin.parent.id}`}
+                  className="font-medium text-foreground underline-offset-2 hover:underline"
+                >
+                  {origin.parent.name}
+                </Link>
+              </div>
+            )}
+            {origin.children.length > 0 && (
+              <div className="text-xs text-muted-foreground">
+                Subprojetos:{" "}
+                {origin.children.map((ch, idx) => (
+                  <span key={ch.id}>
+                    {idx > 0 && ", "}
+                    <Link
+                      href={`/gestao/comercial/projeto/produtos-novos/${ch.id}`}
+                      className="font-medium text-foreground underline-offset-2 hover:underline"
+                    >
+                      {ch.name}
+                    </Link>
+                  </span>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <CampaignForm sellers={sellers} mode="edit" initial={initial} />
 
       <Card>

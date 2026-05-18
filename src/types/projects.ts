@@ -12,11 +12,21 @@ export type ProjectListRow = {
   // ISO da transição PRA finalizada. Null se o projeto ainda não finalizou.
   // Usado pelo filtro "vivo nessa data" no kanban.
   finalizedAt: string | null;
+  // Vínculo com a campanha mais recente (Campaign.projectId aponta pra cá).
+  // Mostrado como chip no card. Null quando o projeto nunca foi spawnado.
+  linkedCampaignId: string | null;
+  linkedCampaignName: string | null;
+  linkedCampaignStatus: string | null;
+  // Quantos sub-projetos (children) esse projeto tem. Mostrado como chip.
+  childrenCount: number;
 };
 
 export type ProjectStatusLogEntry = {
   status: string;
   enteredAt: string;
+  // Nota descritiva opcional explicando o gatilho da transição. Ex.: "Iniciado
+  // pela campanha X" ou "Finalizado pela campanha Y". Logs retroativos têm null.
+  note: string | null;
 };
 
 // Referência cruzada de um SKU. Pode ser outro projeto Produtos Novos OU uma

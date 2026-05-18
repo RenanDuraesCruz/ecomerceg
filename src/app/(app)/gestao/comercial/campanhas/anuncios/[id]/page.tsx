@@ -22,6 +22,18 @@ export default async function CampanhaDetailPage(
         sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
         items: { orderBy: { createdAt: "asc" } },
         statusLogs: { orderBy: { enteredAt: "asc" } },
+        project: {
+          select: {
+            id: true,
+            name: true,
+            parentProjectId: true,
+            parent: { select: { id: true, name: true } },
+            children: {
+              orderBy: { createdAt: "asc" },
+              select: { id: true, name: true },
+            },
+          },
+        },
       },
     }),
     prisma.seller.findMany({
@@ -81,7 +93,26 @@ export default async function CampanhaDetailPage(
           statusLogs={campaign.statusLogs.map((l) => ({
             status: l.status,
             enteredAt: l.enteredAt.toISOString(),
+            note: l.note,
           }))}
+          origin={
+            campaign.project
+              ? {
+                  projectId: campaign.project.id,
+                  projectName: campaign.project.name,
+                  parent: campaign.project.parent
+                    ? {
+                        id: campaign.project.parent.id,
+                        name: campaign.project.parent.name,
+                      }
+                    : null,
+                  children: campaign.project.children.map((ch) => ({
+                    id: ch.id,
+                    name: ch.name,
+                  })),
+                }
+              : null
+          }
         />
       </main>
     </>

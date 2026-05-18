@@ -281,11 +281,14 @@ model Campaign {
 // Histórico de transições de status. Cada row marca "a campanha entrou nesse
 // status nesse instante". Pra calcular "ficou X dias em Aberto" pega o diff
 // entre `enteredAt` desta entry e da próxima (ou now() pra entry atual).
+// `note` é texto livre opcional explicando o gatilho da transição (ex.: "Criada
+// a partir do projeto Acabamento C40"). Logs retroativos têm note=null.
 model CampaignStatusLog {
   id         String   @id @default(cuid())
   campaignId String
   status     String
   enteredAt  DateTime @default(now())
+  note       String?
 
   campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
@@ -375,11 +378,14 @@ model ProjectItem {
 
 // Mesmo padrão de CampaignStatusLog — uma linha por transição de status.
 // Primeira entry é criada junto com o Project (status inicial em_aberto).
+// `note` é texto livre opcional explicando o gatilho (ex.: "Iniciado pela
+// campanha Acabamento C40"). Logs retroativos têm note=null.
 model ProjectStatusLog {
   id        String   @id @default(cuid())
   projectId String
   status    String
   enteredAt DateTime @default(now())
+  note      String?
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
