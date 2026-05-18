@@ -27,7 +27,7 @@ export function WebhookUrlField({ token }: { token: string }) {
     <div className="space-y-1">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Webhook className="h-3 w-3" />
-        URL do webhook (registre no painel Tiny)
+        URL do webhook (uso futuro)
       </div>
       <div className="flex items-center gap-1">
         <code className="flex-1 truncate rounded border border-border bg-muted px-2 py-1.5 text-[11px]">
@@ -47,9 +47,11 @@ export function WebhookUrlField({ token }: { token: string }) {
           )}
         </Button>
       </div>
-      <p className="text-[10px] text-muted-foreground">
-        No Tiny → Configurações → Aplicativos → Webhooks: cole essa URL e
-        habilite os eventos de produto.
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Produtos sincronizam automaticamente a cada 15 min. Os webhooks do Tiny
+        (vendas, pedidos enviados, lançamentos de estoque, NF autorizadas) ficam
+        pra features futuras — cole essa URL no painel quando ativarmos cada
+        evento.
       </p>
     </div>
   );
