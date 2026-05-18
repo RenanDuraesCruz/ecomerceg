@@ -43,11 +43,9 @@ export async function GET(request: Request) {
     Math.max(1, Number(url.searchParams.get("limit") ?? "20")),
   );
 
-  // Busca: match parcial case-insensitive em name OU sku, ou match exato em
-  // gtin (GTIN é numérico exato, não faz sentido prefix). SQLite com `mode:
-  // insensitive` é eficiente com index quando o termo aparece no começo;
-  // como o usuário pode buscar substring, varremos os índices mas pra
-  // catálogos até ~50k SQLite resolve em <50ms.
+  // Busca: match parcial em name OU sku. SQLite com `contains` varre os
+  // índices mas resolve em <50ms para catálogos até ~50k. GTIN ficou de fora
+  // pois o usuário usa código de barras só pra leitura, não pra busca textual.
   const products = await prisma.tinyProduct.findMany({
     where: {
       accountId: account.id,
@@ -55,7 +53,6 @@ export async function GET(request: Request) {
       OR: [
         { name: { contains: q } },
         { sku: { contains: q } },
-        { gtin: q },
       ],
     },
     orderBy: { name: "asc" },
