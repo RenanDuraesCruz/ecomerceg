@@ -2,13 +2,16 @@ import { Suspense } from "react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
-import { ProviderCard } from "./provider-card";
+import { ComingSoonProvider, ProviderRow } from "./provider-row";
 import { CallbackToast } from "./callback-toast";
 import { prisma } from "@/lib/prisma";
 import {
   INTEGRATION_PROVIDERS,
   type IntegrationProvider,
 } from "@/lib/integrations";
+
+// Providers ainda em desenvolvimento: linha aparece desabilitada com badge "Em breve".
+const COMING_SOON: ReadonlySet<IntegrationProvider> = new Set(["SHOPEE"]);
 
 export const dynamic = "force-dynamic";
 
@@ -45,15 +48,19 @@ export default async function IntegracoesPage() {
         <Suspense>
           <CallbackToast />
         </Suspense>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {INTEGRATION_PROVIDERS.map((provider) => (
-            <ProviderCard
-              key={provider}
-              provider={provider}
-              accounts={accountsByProvider.get(provider) ?? []}
-              sellers={sellers}
-            />
-          ))}
+        <div className="mx-auto max-w-3xl space-y-3">
+          {INTEGRATION_PROVIDERS.map((provider) =>
+            COMING_SOON.has(provider) ? (
+              <ComingSoonProvider key={provider} provider={provider} />
+            ) : (
+              <ProviderRow
+                key={provider}
+                provider={provider}
+                accounts={accountsByProvider.get(provider) ?? []}
+                sellers={sellers}
+              />
+            ),
+          )}
         </div>
       </main>
     </>
