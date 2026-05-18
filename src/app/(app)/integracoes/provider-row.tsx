@@ -30,6 +30,8 @@ import { ConnectButton } from "./connect-button";
 import { DisconnectButton } from "./disconnect-button";
 import { ResponsibleSellerSelect } from "./responsible-seller-select";
 import { SyncButton } from "./sync-button";
+import { TinySyncButton } from "./tiny-sync-button";
+import { WebhookUrlField } from "./webhook-url-field";
 
 const ICONS: Record<IntegrationProvider, typeof ShoppingBag> = {
   MERCADO_LIVRE: ShoppingBag,
@@ -55,6 +57,7 @@ type Account = {
   lastSyncAt: Date | null;
   lastSyncError: string | null;
   responsibleSellerId: string | null;
+  webhookToken: string | null;
 };
 
 type SellerOption = { id: string; name: string };
@@ -247,6 +250,19 @@ function AccountRow({
             sellers={sellers}
             initial={account.responsibleSellerId}
           />
+        </div>
+      )}
+
+      {provider === "TINY_ERP" && isConnected && (
+        <div className="mt-3 ml-6 space-y-3">
+          <TinySyncButton
+            accountId={account.id}
+            lastSyncAt={account.lastSyncAt}
+            lastSyncError={account.lastSyncError}
+          />
+          {account.webhookToken && (
+            <WebhookUrlField token={account.webhookToken} />
+          )}
         </div>
       )}
     </li>

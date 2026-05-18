@@ -1,8 +1,15 @@
+import { randomBytes } from "crypto";
+
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { decodeJwtSub, exchangeCodeForToken } from "@/lib/tiny";
+import { syncAllTinyProducts } from "@/lib/tiny-sync";
+
+function generateWebhookToken(): string {
+  return randomBytes(32).toString("base64url");
+}
 
 function backTo(path: string, params: Record<string, string>) {
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
@@ -60,6 +67,7 @@ export async function GET(request: Request) {
       },
     });
 
+    let connectedAccountId: string;
     if (existing && existing.id !== account.id) {
       await prisma.$transaction([
         prisma.integrationAccount.update({
@@ -74,10 +82,13 @@ export async function GET(request: Request) {
             oauthState: null,
             oauthCodeVerifier: null,
             lastSyncError: null,
+            // Preserva webhookToken se já existia (não regenera em reconexão).
+            webhookToken: existing.webhookToken ?? generateWebhookToken(),
           },
         }),
         prisma.integrationAccount.delete({ where: { id: account.id } }),
       ]);
+      connectedAccountId = existing.id;
     } else {
       await prisma.integrationAccount.update({
         where: { id: account.id },
@@ -91,9 +102,23 @@ export async function GET(request: Request) {
           oauthState: null,
           oauthCodeVerifier: null,
           lastSyncError: null,
+          webhookToken: generateWebhookToken(),
         },
       });
+      connectedAccountId = account.id;
     }
+
+    // Fire-and-forget do backfill. Não bloqueia o redirect — o usuário vê
+    // "Conectado!" no toast e o card em /integracoes mostra "Sincronizando…".
+    // Em prod serverless, isso pode ser cortado; em dev Node + Turbopack roda.
+    void prisma.integrationAccount
+      .findUnique({ where: { id: connectedAccountId } })
+      .then((freshAccount) => {
+        if (!freshAccount) return;
+        return syncAllTinyProducts(freshAccount).catch((err) => {
+          console.error("[tiny callback backfill]", err);
+        });
+      });
 
     return backTo("/integracoes", { connected: "1" });
   } catch (err) {

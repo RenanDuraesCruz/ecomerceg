@@ -94,10 +94,43 @@ model IntegrationAccount {
   metrics        DailyMetric[]
   mlItems        MlItem[]
   itemMetrics    DailyItemMetric[]
+  tinyProducts   TinyProduct[]
+
+  // Token aleatório usado como segredo no URL do webhook Tiny
+  // (`/api/integrations/tiny/webhook?token=...`). Permite ao usuário registrar
+  // a URL no painel Tiny sem expor authn de session. Nullable porque é setado
+  // só depois da conexão Tiny (não usado por outros providers).
+  webhookToken   String?
 
   @@unique([userId, provider, externalAccountId])
   @@index([userId, provider])
   @@index([responsibleSellerId])
+  @@index([webhookToken])
+}
+
+// Espelho local dos produtos do Tiny ERP. Populado por backfill (POST /sync)
+// e mantido em sincronia via webhook (`/api/integrations/tiny/webhook`). Quando
+// um produto é inativado ou excluído no Tiny, é hard-deletado aqui. Usado pela
+// busca em `/api/integrations/tiny/products` (substitui chamada upstream).
+model TinyProduct {
+  id          String   @id @default(cuid())
+  accountId   String
+  externalId  String   // id no Tiny (string pra absorver number ou alphanumeric)
+  sku         String?
+  name        String
+  gtin        String?
+  active      Boolean  @default(true)
+  // Payload bruto do produto retornado pela API Tiny — preserva campos extras
+  // (estoque, preço, etc.) pra futuros usos sem precisar refetch.
+  raw         String?
+  syncedAt    DateTime @default(now())
+
+  account     IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, externalId])
+  @@index([accountId, name])
+  @@index([accountId, sku])
+  @@index([accountId, gtin])
 }
 
 // ---------- Sales data ----------
