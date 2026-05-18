@@ -12,7 +12,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -51,7 +51,13 @@ function daysInStatusLabel(n: number, statusLabel: string): string {
   return `${prefix} em ${statusLabel}`;
 }
 
-function ProjectCard({ p }: { p: ProjectListRow }) {
+function ProjectCard({
+  p,
+  onDeleteClick,
+}: {
+  p: ProjectListRow;
+  onDeleteClick: (p: ProjectListRow) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({ id: p.id });
 
@@ -66,6 +72,19 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
   const statusLabel = isProjectStatus(p.status)
     ? PROJECT_STATUS_LABELS[p.status]
     : p.status;
+  // Pré-bloqueia o botão de excluir quando o card já sabe que há vínculos.
+  // Backend faz a checagem definitiva — isto é só UX (tooltip + disable).
+  const blocked = p.childrenCount > 0 || Boolean(p.linkedCampaignId);
+  const blockedReason = blocked
+    ? [
+        p.childrenCount > 0
+          ? `${p.childrenCount} sub-projeto${p.childrenCount === 1 ? "" : "s"}`
+          : null,
+        p.linkedCampaignId ? "campanha vinculada" : null,
+      ]
+        .filter(Boolean)
+        .join(" + ")
+    : null;
 
   return (
     <div ref={setNodeRef} style={style} className="touch-none">
@@ -76,13 +95,41 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
           aria-label={`Arrastar projeto ${p.name}`}
           className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
         />
-        <Link
-          href={`/gestao/comercial/projeto/produtos-novos/${p.id}`}
-          className="absolute right-2 top-2 z-20 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/project-card:opacity-100"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Pencil className="h-3.5 w-3.5" aria-hidden />
-        </Link>
+        <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/project-card:opacity-100">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (blocked) {
+                toast.error(
+                  `Não dá pra excluir: projeto tem ${blockedReason}. Remova ou re-vincule antes.`,
+                );
+                return;
+              }
+              onDeleteClick(p);
+            }}
+            aria-label={`Excluir projeto ${p.name}`}
+            title={
+              blocked
+                ? `Bloqueado: ${blockedReason}`
+                : `Excluir ${p.name}`
+            }
+            className={cn(
+              "rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+              blocked && "opacity-50 hover:bg-muted hover:text-muted-foreground",
+            )}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          <Link
+            href={`/gestao/comercial/projeto/produtos-novos/${p.id}`}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Abrir projeto ${p.name}`}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{p.name}</CardTitle>
           {p.parentName && (
@@ -131,9 +178,11 @@ function ProjectCard({ p }: { p: ProjectListRow }) {
 function KanbanColumn({
   status,
   projects,
+  onDeleteClick,
 }: {
   status: ProjectStatus;
   projects: ProjectListRow[];
+  onDeleteClick: (p: ProjectListRow) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -165,7 +214,9 @@ function KanbanColumn({
             Solte um projeto aqui
           </div>
         ) : (
-          projects.map((p) => <ProjectCard key={p.id} p={p} />)
+          projects.map((p) => (
+            <ProjectCard key={p.id} p={p} onDeleteClick={onDeleteClick} />
+          ))
         )}
       </div>
     </div>
@@ -183,6 +234,8 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
     from: ProjectStatus;
     to: ProjectStatus;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectListRow | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
   const [nameFilter, setNameFilter] = useState("");
   const [periodFilter, setPeriodFilter] = useState<Date | null>(null);
 
@@ -234,6 +287,29 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
     if (!project || project.status === newStatus) return;
     if (!isProjectStatus(project.status)) return;
     setPendingMove({ project, from: project.status, to: newStatus });
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeletePending(true);
+    try {
+      const res = await fetch(`/api/produtos-novos/${target.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json()) as { error?: string };
+        throw new Error(json.error ?? "Falha ao excluir");
+      }
+      setProjects((prev) => prev.filter((p) => p.id !== target.id));
+      toast.success(`Projeto "${target.name}" excluído`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setDeletePending(false);
+    }
   }
 
   async function confirmMove() {
@@ -364,6 +440,7 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
                 key={status}
                 status={status}
                 projects={byStatus.get(status) ?? []}
+                onDeleteClick={setDeleteTarget}
               />
             ))}
           </div>
@@ -426,6 +503,40 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
               Cancelar
             </DialogClose>
             <Button onClick={confirmMove}>Confirmar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletePending) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Excluir projeto?</DialogTitle>
+            <DialogDescription>
+              {deleteTarget && (
+                <>
+                  Esta ação apaga o projeto{" "}
+                  <strong>{deleteTarget.name}</strong> e todos os SKUs nele.
+                  Não dá pra desfazer.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              disabled={deletePending}
+            >
+              Excluir
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

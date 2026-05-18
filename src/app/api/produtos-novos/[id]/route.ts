@@ -192,7 +192,12 @@ export async function DELETE(
   const { id } = await ctx.params;
   const existing = await prisma.project.findUnique({
     where: { id },
-    select: { id: true, userId: true, type: true },
+    select: {
+      id: true,
+      userId: true,
+      type: true,
+      _count: { select: { children: true, campaigns: true } },
+    },
   });
   if (
     !existing ||
@@ -200,6 +205,33 @@ export async function DELETE(
     existing.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
+  }
+
+  // Bloqueia exclusão se houver sub-projetos ou campanhas vinculadas. Cascade
+  // do schema apagaria os children (e Campaign.projectId viraria NULL via
+  // SetNull) — perda de histórico. Forçar o usuário a tratar antes evita isso.
+  if (existing._count.children > 0 || existing._count.campaigns > 0) {
+    const parts: string[] = [];
+    if (existing._count.children > 0) {
+      parts.push(
+        `${existing._count.children} sub-projeto${existing._count.children === 1 ? "" : "s"}`,
+      );
+    }
+    if (existing._count.campaigns > 0) {
+      parts.push(
+        `${existing._count.campaigns} campanha${existing._count.campaigns === 1 ? "" : "s"} vinculada${existing._count.campaigns === 1 ? "" : "s"}`,
+      );
+    }
+    return Response.json(
+      {
+        error: `Não dá pra excluir: projeto tem ${parts.join(" e ")}. Remova ou re-vincule antes.`,
+        blockedBy: {
+          children: existing._count.children,
+          campaigns: existing._count.campaigns,
+        },
+      },
+      { status: 409 },
+    );
   }
 
   await prisma.project.delete({ where: { id } });
