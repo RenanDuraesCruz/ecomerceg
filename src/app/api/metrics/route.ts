@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   pointWithDerived,
   totalsFromSeries,
@@ -69,9 +70,15 @@ async function resolveAccountIds(opts: {
 }): Promise<string[]> {
   const where: {
     userId: string;
+    provider: { in: string[] };
     id?: { in: string[] };
     responsibleSellerId?: { in: string[] };
-  } = { userId: opts.userId };
+  } = {
+    userId: opts.userId,
+    // Métricas só fazem sentido pra marketplaces (geram pedidos). ERPs (Tiny)
+    // são fonte de catálogo, não de vendas — excluídos das queries.
+    provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
+  };
   if (opts.accountIds?.length) where.id = { in: opts.accountIds };
   if (opts.sellerIds?.length)
     where.responsibleSellerId = { in: opts.sellerIds };

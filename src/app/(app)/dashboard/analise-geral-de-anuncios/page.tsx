@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import { AnaliseDashboard } from "./dashboard";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,12 @@ export default async function AnalisePage() {
 
   const [accounts, campaigns, sellers] = await Promise.all([
     prisma.integrationAccount.findMany({
-      where: { userId: user.id, status: "CONNECTED" },
+      where: {
+        userId: user.id,
+        status: "CONNECTED",
+        // ERPs (Tiny) não são canais de venda — não viram filtro de "Loja".
+        provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
+      },
       orderBy: [{ provider: "asc" }, { createdAt: "asc" }],
       select: { id: true, label: true, provider: true },
     }),

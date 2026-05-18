@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import { endOfLocalDayFromKey, startOfLocalDayFromKey } from "@/lib/tz";
 
 // Mesma regra do sync ML: cancelled e partially_refunded entram na receita
@@ -67,7 +68,11 @@ export async function GET(request: Request) {
       },
     }),
     prisma.integrationAccount.findMany({
-      where: { userId: session.user.id, status: "CONNECTED" },
+      where: {
+        userId: session.user.id,
+        status: "CONNECTED",
+        provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
+      },
       select: { id: true },
     }),
   ]);

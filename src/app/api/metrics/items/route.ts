@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   endOfLocalDayFromKey,
   startOfLocalDayFromKey,
@@ -215,10 +216,13 @@ export async function GET(request: Request) {
 
   const accountFilter: {
     userId: string;
+    provider: { in: string[] };
     id?: { in: string[] };
     responsibleSellerId?: { in: string[] };
   } = {
     userId: session.user.id,
+    // ERPs (Tiny) não geram pedidos — fora da agregação de métricas.
+    provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
   };
   if (accountIdsCsv) accountFilter.id = { in: accountIdsCsv };
   if (sellerIdsCsv) accountFilter.responsibleSellerId = { in: sellerIdsCsv };

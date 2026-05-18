@@ -28,3 +28,12 @@ export const MULTI_ACCOUNT_PROVIDERS: ReadonlySet<IntegrationProvider> = new Set
   "MERCADO_LIVRE",
   "SHOPEE",
 ]);
+
+// Providers que representam um marketplace/canal de venda — geram pedidos e
+// métricas no dashboard. ERPs (Tiny) ficam de fora: são fonte de catálogo, não
+// de vendas. Use este set pra filtrar listas de "loja" no UI / queries de
+// métricas.
+export const MARKETPLACE_PROVIDERS: ReadonlySet<IntegrationProvider> = new Set([
+  "MERCADO_LIVRE",
+  "SHOPEE",
+]);

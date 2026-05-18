@@ -260,9 +260,10 @@ function AccountRow({
             lastSyncAt={account.lastSyncAt}
             lastSyncError={account.lastSyncError}
           />
-          {account.webhookToken && (
-            <WebhookUrlField token={account.webhookToken} />
-          )}
+          {/* WebhookUrlField oculto por enquanto — eventos do Tiny só cobrem
+              vendas/estoque/NF, não produtos. Reabilitar quando subirmos
+              features que aproveitem esses eventos:
+              {account.webhookToken && <WebhookUrlField token={account.webhookToken} />} */}
         </div>
       )}
     </li>

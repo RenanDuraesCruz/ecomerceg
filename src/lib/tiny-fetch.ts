@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { TINY, refreshAccessToken, type TinyTokenResponse } from "@/lib/tiny";
 
 const REFRESH_BUFFER_MS = 60_000;
+const MAX_429_RETRIES = 5;
+// 401 só vale 1 retry (refresh + tenta de novo). 429 pode acontecer várias
+// vezes em sync de catálogos grandes; retentamos com backoff respeitando o
+// Retry-After do servidor.
 
 export class TinyFetchError extends Error {
   constructor(message: string, readonly status: number, readonly body?: string) {
@@ -53,7 +57,8 @@ export async function tinyFetch<T = unknown>(
   init: RequestInit = {},
 ): Promise<T> {
   let token = await ensureFreshToken(account);
-  let attempt = 0;
+  let refresh401Done = false;
+  let retry429Count = 0;
 
   while (true) {
     const res = await fetch(`${TINY.API_BASE}${path}`, {
@@ -69,8 +74,8 @@ export async function tinyFetch<T = unknown>(
       return (await res.json()) as T;
     }
 
-    if (res.status === 401 && attempt === 0 && account.refreshToken) {
-      attempt += 1;
+    if (res.status === 401 && !refresh401Done && account.refreshToken) {
+      refresh401Done = true;
       try {
         const refreshed = await refreshAccessToken(account.refreshToken);
         await persistRefreshedToken(account.id, refreshed);
@@ -93,10 +98,14 @@ export async function tinyFetch<T = unknown>(
       }
     }
 
-    if (res.status === 429 && attempt === 0) {
-      attempt += 1;
-      const retryAfter = Number(res.headers.get("Retry-After") ?? "1");
-      const delayMs = Math.min(Math.max(retryAfter, 1), 30) * 1000;
+    if (res.status === 429 && retry429Count < MAX_429_RETRIES) {
+      retry429Count += 1;
+      // Backoff respeitando Retry-After se vier; senão, exponencial 2s, 4s…
+      const retryAfter = Number(res.headers.get("Retry-After") ?? "0");
+      const exponentialMs = Math.min(2 ** retry429Count, 30) * 1000;
+      const delayMs = retryAfter > 0
+        ? Math.min(Math.max(retryAfter, 1), 60) * 1000
+        : exponentialMs;
       await new Promise((r) => setTimeout(r, delayMs));
       continue;
     }

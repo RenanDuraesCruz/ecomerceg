@@ -1,9 +1,20 @@
 import { prisma } from "@/lib/prisma";
 import { tinyFetch } from "@/lib/tiny-fetch";
 
-const PAGE_SIZE = 100; // Tiny v3 aceita até 100 por chamada
+// Paginação Tiny v3: aceita `offset` + `limit` (em inglês). Os parâmetros
+// `pagina`/`limite` (português) são silenciosamente ignorados — sempre
+// retorna a primeira página com 100 itens, causando loop infinito.
+const PAGE_SIZE = 100;
+const MAX_PAGES = 500; // safety cap (50k produtos); evita loop infinito se API quebrar
+// Pause entre páginas pra ficar dentro do rate limit do Tiny (~60-120 req/min).
+// 500ms entre requests = 120 req/min máximo, com margem de segurança.
+const PAGE_DELAY_MS = 500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 // Progresso é salvo no campo `lastSyncError` da `IntegrationAccount` como log
-// textual ("Sincronizando 1240/5670…"). Não é erro de fato — quando termina
+// textual ("Sincronizando 1240 produtos…"). Não é erro de fato — quando termina
 // com sucesso, é zerado. Reaproveita coluna existente sem migration extra.
 
 type TinyAccount = {
@@ -16,18 +27,22 @@ type TinyAccount = {
 type RawProduct = {
   id?: number | string;
   sku?: string | null;
+  // Tiny v3 chama o nome do produto de `descricao` (confirmado via /produtos).
+  // Mantemos `nome` como fallback caso algum endpoint exporte com outro nome.
+  descricao?: string | null;
   nome?: string | null;
   gtin?: string | null;
   situacao?: string | null; // 'A' (ativo) ou 'I' (inativo) — Tiny pattern
 };
 
+function productName(raw: RawProduct): string {
+  return (raw.descricao ?? raw.nome ?? "").trim();
+}
+
 type ProductsPage = {
   itens?: RawProduct[];
-  paginacao?: {
-    pagina?: number;
-    limite?: number;
-    total?: number;
-  };
+  // API v3 não devolve total/paginacao no listing — só `itens`. Paginamos
+  // até receber página vazia ou < PAGE_SIZE (última).
 };
 
 function isActive(p: RawProduct): boolean {
@@ -60,22 +75,19 @@ export async function syncAllTinyProducts(
 
   const seenExternalIds = new Set<string>();
   let upserted = 0;
-  let pagina = 1;
-  let total = Infinity;
+  let offset = 0;
+  let page = 0;
 
   try {
-    while ((pagina - 1) * PAGE_SIZE < total) {
+    while (page < MAX_PAGES) {
       const data = await tinyFetch<ProductsPage>(
         account,
-        `/produtos?limite=${PAGE_SIZE}&pagina=${pagina}`,
+        `/produtos?offset=${offset}&limit=${PAGE_SIZE}`,
       );
 
       const items = data.itens ?? [];
-      total = data.paginacao?.total ?? items.length;
-      if (items.length === 0) break;
+      if (items.length === 0) break; // sem mais resultados
 
-      // Upsert em paralelo dentro da página — SQLite serializa writes, mas
-      // reduz overhead de await sequencial. Limit prudente p/ evitar pool.
       await Promise.all(
         items.map((raw) => upsertProduct(account.id, raw, seenExternalIds)),
       );
@@ -83,11 +95,15 @@ export async function syncAllTinyProducts(
 
       await setStatus(
         account.id,
-        `Sincronizando produtos do Tiny… ${Math.min(upserted, total)}/${total}`,
+        `Sincronizando produtos do Tiny… ${upserted} processados`,
       );
 
-      if (items.length < PAGE_SIZE) break; // safety: short page = última
-      pagina++;
+      // Última página: API retornou menos que o limite.
+      if (items.length < PAGE_SIZE) break;
+      offset += PAGE_SIZE;
+      page++;
+      // Throttle proativo entre páginas — abaixo do rate limit do Tiny.
+      await sleep(PAGE_DELAY_MS);
     }
 
     // Hard-delete dos produtos que sumiram. Excluir paginadamente também pra
@@ -120,7 +136,7 @@ async function upsertProduct(
     accountId,
     externalId,
     sku: raw.sku ?? null,
-    name: raw.nome ?? "",
+    name: productName(raw),
     gtin: raw.gtin ?? null,
     active: isActive(raw),
     raw: JSON.stringify(raw),
@@ -194,14 +210,14 @@ export async function upsertTinyProductFromApi(
       accountId: account.id,
       externalId,
       sku: raw.sku ?? null,
-      name: raw.nome ?? "",
+      name: productName(raw),
       gtin: raw.gtin ?? null,
       active: true,
       raw: JSON.stringify(raw),
     },
     update: {
       sku: raw.sku ?? null,
-      name: raw.nome ?? "",
+      name: productName(raw),
       gtin: raw.gtin ?? null,
       active: true,
       raw: JSON.stringify(raw),

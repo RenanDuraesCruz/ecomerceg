@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   eachDayKeyInRange,
   endOfLocalDayFromKey,
@@ -47,7 +48,11 @@ export async function GET(
 
   const skus = Array.from(new Set(campaign.items.map((i) => i.sku)));
   const accounts = await prisma.integrationAccount.findMany({
-    where: { userId: session.user.id, status: "CONNECTED" },
+    where: {
+      userId: session.user.id,
+      status: "CONNECTED",
+      provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
+    },
     select: { id: true },
   });
   const accountIds = accounts.map((a) => a.id);
