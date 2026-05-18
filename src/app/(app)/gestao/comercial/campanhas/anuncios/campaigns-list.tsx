@@ -12,7 +12,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Pencil, Search } from "lucide-react";
+import { Pencil, Search, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -64,7 +64,13 @@ function daysInStatusLabel(n: number, statusLabel: string): string {
   return `${prefix} em ${statusLabel}`;
 }
 
-function CampaignCard({ c }: { c: CampaignRow }) {
+function CampaignCard({
+  c,
+  onDeleteClick,
+}: {
+  c: CampaignRow;
+  onDeleteClick: (c: CampaignRow) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({ id: c.id });
 
@@ -90,15 +96,29 @@ function CampaignCard({ c }: { c: CampaignRow }) {
           aria-label={`Arrastar campanha ${c.name}`}
           className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
         />
-        <Link
-          href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
-          // z-20 fica acima do handle de arrasto pra clique simples virar
-          // navegação. Drag tem activation distance, então não conflita.
-          className="absolute right-2 top-2 z-20 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/campaign-card:opacity-100"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Pencil className="h-3.5 w-3.5" aria-hidden />
-        </Link>
+        {/* z-20 fica acima do handle de arrasto pra cliques virarem ações.
+            Drag tem activation distance, então não conflita. */}
+        <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/campaign-card:opacity-100">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteClick(c);
+            }}
+            aria-label={`Excluir campanha ${c.name}`}
+            className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          <Link
+            href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Abrir campanha ${c.name}`}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{c.name}</CardTitle>
           {c.productFamily && (
@@ -141,9 +161,11 @@ function CampaignCard({ c }: { c: CampaignRow }) {
 function KanbanColumn({
   status,
   campaigns,
+  onDeleteClick,
 }: {
   status: CampaignStatus;
   campaigns: CampaignRow[];
+  onDeleteClick: (c: CampaignRow) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -175,7 +197,9 @@ function KanbanColumn({
             Solte uma campanha aqui
           </div>
         ) : (
-          campaigns.map((c) => <CampaignCard key={c.id} c={c} />)
+          campaigns.map((c) => (
+            <CampaignCard key={c.id} c={c} onDeleteClick={onDeleteClick} />
+          ))
         )}
       </div>
     </div>
@@ -199,6 +223,8 @@ export function CampaignsList({
     from: CampaignStatus;
     to: CampaignStatus;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CampaignRow | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -252,6 +278,29 @@ export function CampaignsList({
       from: campaign.status,
       to: newStatus,
     });
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeletePending(true);
+    try {
+      const res = await fetch(`/api/campaigns/${target.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json()) as { error?: string };
+        throw new Error(json.error ?? "Falha ao excluir");
+      }
+      setCampaigns((prev) => prev.filter((c) => c.id !== target.id));
+      toast.success(`Campanha "${target.name}" excluída`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setDeletePending(false);
+    }
   }
 
   async function confirmMove() {
@@ -375,6 +424,7 @@ export function CampaignsList({
                 key={status}
                 status={status}
                 campaigns={byStatus.get(status) ?? []}
+                onDeleteClick={setDeleteTarget}
               />
             ))}
           </div>
@@ -406,6 +456,40 @@ export function CampaignsList({
               Cancelar
             </DialogClose>
             <Button onClick={confirmMove}>Confirmar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletePending) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Excluir campanha?</DialogTitle>
+            <DialogDescription>
+              {deleteTarget && (
+                <>
+                  Esta ação apaga a campanha{" "}
+                  <strong>{deleteTarget.name}</strong> e todos os items
+                  associados. Não dá pra desfazer.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              disabled={deletePending}
+            >
+              Excluir
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

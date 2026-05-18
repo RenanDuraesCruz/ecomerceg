@@ -1048,3 +1048,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    228e71d..a2c48ee  HEAD -> main
 [2026-05-18T18:43:16Z] pushed a2c48ee
+[main d728698] auto: 2026-05-18T19:34:58Z
+ 17 files changed, 434 insertions(+), 184 deletions(-)
+ create mode 100644 prisma/migrations/20260518192549_add_status_log_notes/migration.sql
+ delete mode 100644 src/app/(app)/gestao/comercial/campanhas/anuncios/nova/page.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   a2c48ee..d728698  HEAD -> main
+[2026-05-18T19:35:01Z] pushed d728698
