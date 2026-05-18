@@ -2,8 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -63,6 +61,8 @@ export function TinySyncButton({
   }
 
   return (
+    // "Última sync ..." já aparece no card do provider-row.tsx; aqui mostramos
+    // só status de progresso/erro pra não duplicar a info de tempo.
     <div className="flex items-center gap-2">
       <Button size="sm" variant="outline" onClick={onClick} disabled={pending}>
         {pending ? (
@@ -72,29 +72,28 @@ export function TinySyncButton({
         )}
         Sincronizar produtos
       </Button>
-      <div className="flex flex-col text-[11px] leading-tight">
-        {lastSyncAt ? (
-          <span className="text-muted-foreground">
-            há {formatDistanceToNow(lastSyncAt, { locale: ptBR })}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">nunca sincronizado</span>
-        )}
-        {inProgress && (
-          <span className="text-muted-foreground" title={lastSyncError ?? ""}>
-            {truncate(lastSyncError ?? "", 40)}
-          </span>
-        )}
-        {isError && (
-          <span
-            className="flex items-center gap-1 text-destructive"
-            title={lastSyncError ?? ""}
-          >
-            <AlertCircle className="h-3 w-3" />
-            {truncate(lastSyncError ?? "", 36)}
-          </span>
-        )}
-      </div>
+      {!lastSyncAt && (
+        <span className="text-[11px] text-muted-foreground">
+          nunca sincronizado
+        </span>
+      )}
+      {inProgress && (
+        <span
+          className="text-[11px] text-muted-foreground"
+          title={lastSyncError ?? ""}
+        >
+          {truncate(lastSyncError ?? "", 40)}
+        </span>
+      )}
+      {isError && (
+        <span
+          className="flex items-center gap-1 text-[11px] text-destructive"
+          title={lastSyncError ?? ""}
+        >
+          <AlertCircle className="h-3 w-3" />
+          {truncate(lastSyncError ?? "", 36)}
+        </span>
+      )}
     </div>
   );
 }
