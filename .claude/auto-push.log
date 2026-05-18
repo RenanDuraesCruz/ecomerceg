@@ -1091,3 +1091,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    b858702..75ad516  HEAD -> main
 [2026-05-18T20:45:17Z] pushed 75ad516
+[main fd4e4a9] auto: 2026-05-18T20:48:17Z
+ 4 files changed, 303 insertions(+), 174 deletions(-)
+ delete mode 100644 src/app/(app)/integracoes/provider-card.tsx
+ create mode 100644 src/app/(app)/integracoes/provider-row.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   75ad516..fd4e4a9  HEAD -> main
+[2026-05-18T20:48:19Z] pushed fd4e4a9

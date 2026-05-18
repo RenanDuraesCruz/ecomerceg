@@ -11,6 +11,7 @@ export type SkuOption = {
   id: string;
   sku: string;
   name: string;
+  gtin?: string;
 };
 
 type Props = {
@@ -98,7 +99,7 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
             setShowResults(true);
           }}
           onFocus={() => setShowResults(true)}
-          placeholder={placeholder ?? "Buscar produto no Tiny..."}
+          placeholder={placeholder ?? "Nome, SKU ou GTIN/EAN..."}
           autoFocus={autoFocus}
           className="pl-8"
         />
@@ -123,11 +124,10 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
                     className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-muted"
                   >
                     <span className="font-medium">{item.name || item.sku}</span>
-                    {item.sku && (
-                      <span className="text-xs text-muted-foreground">
-                        SKU: {item.sku}
-                      </span>
-                    )}
+                    <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                      {item.sku && <span>SKU: {item.sku}</span>}
+                      {item.gtin && <span>GTIN: {item.gtin}</span>}
+                    </span>
                   </button>
                 </li>
               ))}
