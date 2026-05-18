@@ -146,6 +146,10 @@ export function ProviderCard({
         <div className="mt-auto">
           {provider === "MERCADO_LIVRE" ? (
             <ConnectButton provider={provider} />
+          ) : provider === "TINY_ERP" ? (
+            // Tiny é single-account: esconde o botão de conectar se já tem
+            // qualquer conta (CONNECTED ou em meio do OAuth).
+            hasAccounts ? null : <ConnectButton provider={provider} />
           ) : (
             <Button variant="outline" className="w-full" disabled>
               <Plus className="mr-2 h-4 w-4" />

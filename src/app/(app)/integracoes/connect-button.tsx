@@ -18,6 +18,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PROVIDER_LABELS, type IntegrationProvider } from "@/lib/integrations";
 
+// Slug usado na URL de cada provider. Mantido aqui pra evitar acoplamento da UI
+// com nomes de pasta no app router. Adicionar nova entry quando habilitar SHOPEE.
+const PROVIDER_SLUG: Record<IntegrationProvider, string> = {
+  MERCADO_LIVRE: "mercadolivre",
+  TINY_ERP: "tiny",
+  SHOPEE: "shopee",
+};
+
 export function ConnectButton({ provider }: { provider: IntegrationProvider }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -35,11 +43,14 @@ export function ConnectButton({ provider }: { provider: IntegrationProvider }) {
     }
 
     try {
-      const res = await fetch(`/api/integrations/mercadolivre/connect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label }),
-      });
+      const res = await fetch(
+        `/api/integrations/${PROVIDER_SLUG[provider]}/connect`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label }),
+        },
+      );
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.error ?? "Falha ao iniciar conexão.");
@@ -64,7 +75,7 @@ export function ConnectButton({ provider }: { provider: IntegrationProvider }) {
             <DialogTitle>Conectar {PROVIDER_LABELS[provider]}</DialogTitle>
             <DialogDescription>
               Dê um nome para identificar esta conta. Você será redirecionado
-              para o Mercado Livre autorizar o acesso.
+              para o {PROVIDER_LABELS[provider]} autorizar o acesso.
             </DialogDescription>
           </DialogHeader>
           <div className="my-4 space-y-2">
@@ -83,7 +94,7 @@ export function ConnectButton({ provider }: { provider: IntegrationProvider }) {
             </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Continuar para o Mercado Livre
+              Continuar para o {PROVIDER_LABELS[provider]}
             </Button>
           </DialogFooter>
         </form>

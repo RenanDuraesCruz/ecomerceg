@@ -182,6 +182,19 @@ The `<SyncButton/>` on `/integracoes` calls this endpoint, toasts the result, an
 
 Limitação: se o servidor estiver desligado às 06:00 BRT, perde o slot do dia. Migração pra Vercel Cron / Inngest fica V2 quando subir em prod serverless. Teste: trocar `DAILY_CRON` em `scheduler.ts` pra `"*/2 * * * *"`, rodar `npm run dev` por 5 min, ver 2 execuções no log.
 
+### Tiny ERP — OAuth v3 + busca de produtos
+
+API v3 (OAuth 2.0 via Keycloak da Olist). Espelha o esqueleto do Mercado Livre.
+
+- `src/lib/tiny.ts` — constants (authorize/token/api URLs), PKCE/state re-exportados de `mercadolivre.ts`, `buildAuthorizeUrl`, `exchangeCodeForToken`, `refreshAccessToken`, `decodeJwtSub` (extrai `sub` do `id_token` como `externalAccountId`).
+- `src/lib/tiny-fetch.ts` — `tinyFetch(account, path)` com auto-refresh em 401 e retry em 429, mesmo padrão de `mlFetch`.
+- `POST /api/integrations/tiny/connect` — single-account: rejeita 409 se já existe `TINY_ERP` CONNECTED/AWAITING_CONFIG do user.
+- `GET /api/integrations/tiny/callback` — troca code, decode JWT sub, merge se reconectar, redireciona pra `/integracoes?connected=1`.
+- `GET /api/integrations/tiny/products?q=…&limit=20` — proxy autenticado pra `/produtos?nome=…` da Tiny v3. Retorna `{ items: [{ id, sku, name }] }`. Erro 400 com mensagem "Conecte o Tiny ERP em /integracoes" quando não há conta CONNECTED.
+- `src/components/sku-search-input.tsx` — autocomplete debounced (300 ms, min 2 chars) usado no dialog "Adicionar SKU" de `/gestao/comercial/projeto/produtos-novos/[id]`. Clique no item → snapshot `sku`+`name` direto pro `ProjectItem`. Hint linkando `/integracoes` quando Tiny desconectado.
+
+Scope OAuth: `openid offline_access` — `openid` retorna `id_token` (pra extrair `sub`), `offline_access` garante `refresh_token` (Keycloak não retorna sem). PKCE S256 ativo. Redirect URI cadastrada no painel Tiny precisa bater EXATO com `TINY_REDIRECT_URI` (HTTPS via ngrok em dev).
+
 ### Environment
 
 ```env
@@ -191,6 +204,9 @@ AUTH_TRUST_HOST="true"
 ML_CLIENT_ID=""
 ML_CLIENT_SECRET=""
 ML_REDIRECT_URI="http://localhost:3000/api/integrations/mercadolivre/callback"
+TINY_CLIENT_ID=""
+TINY_CLIENT_SECRET=""
+TINY_REDIRECT_URI="http://localhost:3000/api/integrations/tiny/callback"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 

@@ -38,6 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SkuSearchInput } from "@/components/sku-search-input";
 import {
   Table,
   TableBody,
@@ -354,6 +355,19 @@ export function ProjectDetail({
     setAddSku("");
     setAddName("");
     setAddOpen(false);
+  }
+
+  // 1-clique a partir do resultado do Tiny: já fecha o dialog e dispara o post.
+  async function onAddFromTiny(opt: { sku: string; name: string }) {
+    const sku = opt.sku.trim();
+    if (!sku) {
+      toast.error("Produto do Tiny sem SKU. Preencha manualmente.");
+      return;
+    }
+    setAddSku("");
+    setAddName("");
+    setAddOpen(false);
+    await postItems([{ sku, name: opt.name.trim() }]);
   }
 
   async function onBulk() {
@@ -966,11 +980,28 @@ export function ProjectDetail({
           <DialogHeader>
             <DialogTitle>Adicionar SKU</DialogTitle>
             <DialogDescription>
-              Nome é manual por enquanto — será puxado do Tiny ERP quando a
-              integração estiver pronta.
+              Busque um produto no Tiny ERP — ou cadastre manualmente abaixo.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Buscar no Tiny</Label>
+              <SkuSearchInput
+                onSelect={onAddFromTiny}
+                placeholder="Digite o nome do produto..."
+                autoFocus
+              />
+            </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wide">
+                <span className="bg-background px-2 text-muted-foreground">
+                  Ou cadastre manualmente
+                </span>
+              </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="add-sku">SKU</Label>
               <Input
@@ -978,7 +1009,6 @@ export function ProjectDetail({
                 value={addSku}
                 onChange={(e) => setAddSku(e.target.value)}
                 placeholder="Ex.: ACAB-C40-001"
-                autoFocus
               />
             </div>
             <div className="space-y-2">
