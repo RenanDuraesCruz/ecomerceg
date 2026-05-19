@@ -396,6 +396,12 @@ model CampaignItemAd {
   categoryId          String?
   categoryPath        String?
   categoryOverride    Boolean  @default(false)
+  // Características/atributos da categoria. Como o conjunto varia por
+  // categoria, persiste como JSON serializado: `{ [attributeId]: {
+  // value_name?: string, value_id?: string } }`. Override é all-or-nothing
+  // pro bloco inteiro (per-atributo fica pra V2 se precisar).
+  attributesJson      String?
+  attributesOverride  Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

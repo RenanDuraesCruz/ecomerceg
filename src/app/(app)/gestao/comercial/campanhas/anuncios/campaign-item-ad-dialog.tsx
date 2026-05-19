@@ -47,7 +47,41 @@ type AdRow = {
   categoryId: string | null;
   categoryPath: string | null;
   categoryOverride: boolean;
+  attributesJson: string | null;
+  attributesOverride: boolean;
 };
+
+// Schema dos atributos vindos do `/api/integrations/mercadolivre/categories/{id}/attributes`.
+type MlAttribute = {
+  id: string;
+  name: string;
+  valueType: string;
+  values: { id?: string; name?: string }[];
+  allowedUnits: { id: string; name: string }[];
+  defaultUnit: string | null;
+  hint: string | null;
+  maxLength: number | null;
+  required: boolean;
+};
+
+// Estrutura que persistimos em `attributesJson` (mapa id → valor).
+type AttributeValueMap = Record<
+  string,
+  { value_name?: string; value_id?: string }
+>;
+
+function parseAttrs(json: string | null): AttributeValueMap {
+  if (!json) return {};
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as AttributeValueMap;
+    }
+  } catch {
+    // ignora — JSON inválido vira mapa vazio
+  }
+  return {};
+}
 
 type ApiResponse = {
   scopes: Scope[];
@@ -100,6 +134,13 @@ export function CampaignItemAdDialog({
   );
   const [categoryOverride, setCategoryOverride] = useState(false);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  // Atributos: state local em AttributeValueMap (id → {value_name, value_id}).
+  // Persiste como JSON em CampaignItemAd.attributesJson.
+  const [attrValues, setAttrValues] = useState<AttributeValueMap>({});
+  const [attrOverride, setAttrOverride] = useState(false);
+  // Definição dos atributos da categoria atual (vem do ML; carregado on demand).
+  const [attrDefs, setAttrDefs] = useState<MlAttribute[]>([]);
+  const [attrLoading, setAttrLoading] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -150,6 +191,8 @@ export function CampaignItemAdDialog({
     setCategoryIdValue(row?.categoryId ?? null);
     setCategoryPathValue(row?.categoryPath ?? null);
     setCategoryOverride(row?.categoryOverride ?? false);
+    setAttrValues(parseAttrs(row?.attributesJson ?? null));
+    setAttrOverride(row?.attributesOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -173,6 +216,11 @@ export function CampaignItemAdDialog({
             categoryId: categoryIdValue,
             categoryPath: categoryPathValue,
             categoryOverride: isAllScope ? true : categoryOverride,
+            attributesJson:
+              Object.keys(attrValues).length > 0
+                ? JSON.stringify(attrValues)
+                : null,
+            attributesOverride: isAllScope ? true : attrOverride,
           }),
         },
       );
@@ -216,8 +264,69 @@ export function CampaignItemAdDialog({
       ? categoryIdValue
       : defaultAd?.categoryId ?? null;
   const categoryFieldEnabled = isAllScope || categoryOverride;
+  // Atributos: mesma lógica de herança. Quando não override, valores vêm do
+  // default (parseado on demand).
+  const effectiveAttrValues = useMemo<AttributeValueMap>(
+    () =>
+      isAllScope || attrOverride
+        ? attrValues
+        : parseAttrs(defaultAd?.attributesJson ?? null),
+    [isAllScope, attrOverride, attrValues, defaultAd?.attributesJson],
+  );
+  const attrFieldEnabled = isAllScope || attrOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
+
+  // Carrega definição de atributos da categoria efetiva quando muda. Cache
+  // implícito via React state — re-fetch só se categoryId muda.
+  useEffect(() => {
+    if (!isMercadoLivre || !effectiveCategoryId) {
+      setAttrDefs([]);
+      return;
+    }
+    let cancelled = false;
+    setAttrLoading(true);
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/integrations/mercadolivre/categories/${encodeURIComponent(
+            effectiveCategoryId,
+          )}/attributes`,
+        );
+        const json = (await res.json()) as
+          | { attributes: MlAttribute[] }
+          | { error: string };
+        if (cancelled) return;
+        if (res.ok && "attributes" in json) {
+          setAttrDefs(json.attributes);
+        } else {
+          setAttrDefs([]);
+        }
+      } catch {
+        if (!cancelled) setAttrDefs([]);
+      } finally {
+        if (!cancelled) setAttrLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveCategoryId, isMercadoLivre]);
+
+  function updateAttrValue(
+    attrId: string,
+    value: { value_name?: string; value_id?: string } | null,
+  ) {
+    setAttrValues((prev) => {
+      const next = { ...prev };
+      if (!value || (!value.value_name && !value.value_id)) {
+        delete next[attrId];
+      } else {
+        next[attrId] = value;
+      }
+      return next;
+    });
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -343,9 +452,27 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
+            {isMercadoLivre && effectiveCategoryId && (
+              <FieldGroup
+                label="Características"
+                isAllScope={isAllScope}
+                override={attrOverride}
+                onOverrideChange={setAttrOverride}
+                defaultValue=""
+              >
+                <AttributesForm
+                  defs={attrDefs}
+                  loading={attrLoading}
+                  values={effectiveAttrValues}
+                  disabled={!attrFieldEnabled}
+                  onChange={updateAttrValue}
+                />
+              </FieldGroup>
+            )}
+
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Próximas iterações: características da categoria, condição,
-              embalagem (fábrica/envio), dimensões, peso, fotos.
+              Próximas iterações: condição (novo/usado), embalagem
+              (fábrica/envio), dimensões, peso, fotos.
             </div>
           </div>
         )}
@@ -542,6 +669,191 @@ function CategoryPickerDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function AttributesForm({
+  defs,
+  loading,
+  values,
+  disabled,
+  onChange,
+}: {
+  defs: MlAttribute[];
+  loading: boolean;
+  values: AttributeValueMap;
+  disabled: boolean;
+  onChange: (
+    attrId: string,
+    v: { value_name?: string; value_id?: string } | null,
+  ) => void;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        Carregando características…
+      </div>
+    );
+  }
+  if (defs.length === 0) {
+    return (
+      <p className="py-2 text-xs text-muted-foreground">
+        Esta categoria não tem características obrigatórias.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-md border bg-muted/10 p-3">
+      {defs.map((def) => {
+        const current = values[def.id];
+        return (
+          <div key={def.id} className="space-y-1">
+            <Label className="flex items-center gap-1 text-[11px]">
+              <span className="font-medium">{def.name}</span>
+              {def.required && (
+                <span className="text-[9px] uppercase text-destructive">
+                  obrigatório
+                </span>
+              )}
+            </Label>
+            {def.valueType === "list" ? (
+              <select
+                value={current?.value_id ?? ""}
+                onChange={(e) => {
+                  const valueId = e.target.value;
+                  if (!valueId) {
+                    onChange(def.id, null);
+                    return;
+                  }
+                  const v = def.values.find((x) => x.id === valueId);
+                  onChange(def.id, {
+                    value_id: valueId,
+                    value_name: v?.name ?? "",
+                  });
+                }}
+                disabled={disabled}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="">— escolha —</option>
+                {def.values.map((v) => (
+                  <option key={v.id ?? v.name} value={v.id ?? ""}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            ) : def.valueType === "boolean" ? (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={current?.value_name === "Sim"}
+                  onCheckedChange={(checked) =>
+                    onChange(def.id, {
+                      value_name: checked === true ? "Sim" : "Não",
+                    })
+                  }
+                  disabled={disabled}
+                />
+                <span className="text-xs text-muted-foreground">
+                  {current?.value_name === "Sim" ? "Sim" : "Não"}
+                </span>
+              </div>
+            ) : def.valueType === "number_unit" ? (
+              <NumberUnitField
+                value={current?.value_name ?? ""}
+                allowedUnits={def.allowedUnits}
+                defaultUnit={def.defaultUnit}
+                disabled={disabled}
+                onChange={(v) =>
+                  onChange(def.id, v ? { value_name: v } : null)
+                }
+              />
+            ) : (
+              <Input
+                value={current?.value_name ?? ""}
+                onChange={(e) =>
+                  onChange(
+                    def.id,
+                    e.target.value ? { value_name: e.target.value } : null,
+                  )
+                }
+                disabled={disabled}
+                maxLength={def.maxLength ?? undefined}
+                placeholder={def.hint ?? undefined}
+                className="h-9"
+              />
+            )}
+            {def.hint && (
+              <p className="text-[10px] text-muted-foreground">{def.hint}</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// "number_unit" no ML: ex.: "10 cm", "1.5 kg". UI mostra input numérico +
+// dropdown de unidades aceitas. Salvamos o `value_name` formatado.
+function NumberUnitField({
+  value,
+  allowedUnits,
+  defaultUnit,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  allowedUnits: { id: string; name: string }[];
+  defaultUnit: string | null;
+  disabled: boolean;
+  onChange: (v: string) => void;
+}) {
+  // Parse "10 cm" → { num: "10", unit: "cm" }.
+  const match = value.match(/^(.*?)\s*([^\s]*)$/);
+  const initialNum = match?.[1]?.trim() ?? "";
+  const initialUnit =
+    match?.[2]?.trim() || defaultUnit || allowedUnits[0]?.name || "";
+  const [num, setNum] = useState(initialNum);
+  const [unit, setUnit] = useState(initialUnit);
+  useEffect(() => {
+    setNum(initialNum);
+    setUnit(initialUnit);
+    // intencional: só re-sincroniza quando o `value` externo muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  function fire(n: string, u: string) {
+    const trimmed = n.trim();
+    onChange(trimmed ? `${trimmed} ${u}` : "");
+  }
+  return (
+    <div className="flex gap-2">
+      <Input
+        type="number"
+        step="any"
+        inputMode="decimal"
+        value={num}
+        onChange={(e) => {
+          setNum(e.target.value);
+          fire(e.target.value, unit);
+        }}
+        disabled={disabled}
+        className="h-9"
+      />
+      <select
+        value={unit}
+        onChange={(e) => {
+          setUnit(e.target.value);
+          fire(num, e.target.value);
+        }}
+        disabled={disabled}
+        className="h-9 w-24 rounded-md border border-input bg-background px-2 text-sm"
+      >
+        {allowedUnits.map((u) => (
+          <option key={u.id} value={u.name}>
+            {u.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
