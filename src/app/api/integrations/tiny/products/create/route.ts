@@ -141,15 +141,17 @@ export async function POST(request: Request) {
     unidade: parsed.data.unit.trim(),
     tipo: TIPO_BY_TYPE[parsed.data.type],
   };
-  // Tiny v3: `kit` e `producao` são OBJETOS (XxxRequestModel), não arrays.
-  // O array de componentes vai aninhado em `itens`. Erro de validação real:
-  //   "O tipo de dado 'array' não é válido para a propriedade 'producao'
-  //    do tipo 'ProducaoProdutoRequestModel'".
+  // Tiny v3: `kit` e `producao` são objetos (XxxRequestModel) com array
+  // aninhado em `produtos`. Iterações que validamos:
+  //   1. Array direto → "tipo 'array' não é válido para 'producao'"
+  //   2. { itens: [...] } → "Informe ao menos um produto..."
+  //   3. { produtos: [...] } → forma correta (deduzida pela mensagem 2).
+  // `producao` aceita também `etapas` (etapas de produção) — não usamos.
   if (parsed.data.type === "kit" && tinyComponents) {
-    tinyPayload.kit = { itens: tinyComponents };
+    tinyPayload.kit = { produtos: tinyComponents };
   }
   if (parsed.data.type === "fabricado" && tinyComponents) {
-    tinyPayload.producao = { itens: tinyComponents };
+    tinyPayload.producao = { produtos: tinyComponents };
   }
 
   // Mapeia campo do Tiny → campo do form. Campos internos (que não existem no
