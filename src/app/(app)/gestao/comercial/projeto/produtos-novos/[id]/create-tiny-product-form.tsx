@@ -286,23 +286,25 @@ export function CreateTinyProductForm({
           )}
           {components.length > 0 && (
             <div className="rounded-md border">
-              <Table>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[140px]">SKU</TableHead>
+                    <TableHead className="w-[120px]">SKU</TableHead>
                     <TableHead>Nome</TableHead>
-                    <TableHead className="w-[110px] text-right">Qtd</TableHead>
-                    <TableHead className="w-[80px]">Unidade</TableHead>
-                    <TableHead className="w-[48px]"></TableHead>
+                    <TableHead className="w-[90px] text-right">Qtd</TableHead>
+                    <TableHead className="w-[70px]">Un.</TableHead>
+                    <TableHead className="w-[44px]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {components.map((c) => (
                     <TableRow key={c.externalId}>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="truncate font-mono text-xs">
                         {c.sku}
                       </TableCell>
-                      <TableCell className="text-xs">{c.name}</TableCell>
+                      <TableCell className="truncate text-xs">
+                        {c.name}
+                      </TableCell>
                       <TableCell>
                         <Input
                           type="number"
@@ -313,25 +315,24 @@ export function CreateTinyProductForm({
                           onChange={(e) =>
                             updateComponentQty(c.externalId, e.target.value)
                           }
-                          className="h-8 text-right"
+                          className="h-8 w-full text-right"
                         />
                       </TableCell>
                       <TableCell className="text-xs">
                         {c.loadingUnit ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                         ) : (
-                          <span className="font-mono">
-                            {c.unit ?? "—"}
-                          </span>
+                          <span className="font-mono">{c.unit ?? "—"}</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="p-1">
                         <Button
                           variant="ghost"
                           size="sm"
                           type="button"
                           onClick={() => removeComponent(c.externalId)}
                           aria-label="Remover componente"
+                          className="h-7 w-7 p-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
