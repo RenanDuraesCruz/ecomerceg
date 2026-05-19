@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightLeft,
+  GripVertical,
   Megaphone,
   Pencil,
   Plus,
@@ -216,6 +217,11 @@ export function ProjectDetail({
     { id: string; sku: string; name: string }[]
   >([]);
   const [pullSelected, setPullSelected] = useState<Set<string>>(new Set());
+  // Drag-and-drop pra reordenar items. `dragId` = item sendo arrastado;
+  // `dragOverId` = item sob o cursor (pra hover ring). Reorder otimista — UI
+  // atualiza antes do POST; falha faz revert.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const sortedOtherProjects = useMemo(
     () =>
@@ -680,6 +686,43 @@ export function ProjectDetail({
   const canPullFromParent =
     project.parentProjectId !== null && project.status !== "finalizada";
 
+  async function persistOrder(orderedIds: string[]) {
+    try {
+      const res = await fetch(
+        `/api/produtos-novos/${project.id}/items/reorder`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderedIds }),
+        },
+      );
+      if (!res.ok) {
+        const json = (await res.json()) as { error?: string };
+        throw new Error(json.error ?? "Falha ao reordenar");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+      // Revert: refetch do servidor restaura a ordem antiga.
+      await refresh();
+    }
+  }
+
+  function onRowDrop(targetId: string) {
+    const sourceId = dragId;
+    setDragId(null);
+    setDragOverId(null);
+    if (!sourceId || sourceId === targetId) return;
+    const items = project.items;
+    const srcIdx = items.findIndex((i) => i.id === sourceId);
+    const tgtIdx = items.findIndex((i) => i.id === targetId);
+    if (srcIdx === -1 || tgtIdx === -1) return;
+    const next = [...items];
+    const [moved] = next.splice(srcIdx, 1);
+    next.splice(tgtIdx, 0, moved);
+    setProject((p) => ({ ...p, items: next }));
+    void persistOrder(next.map((i) => i.id));
+  }
+
   return (
     <div className="space-y-6">
       <Card>
@@ -832,6 +875,7 @@ export function ProjectDetail({
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-[32px]"></TableHead>
                   <TableHead className="w-[180px]">SKU</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Também em</TableHead>
@@ -840,7 +884,41 @@ export function ProjectDetail({
               </TableHeader>
               <TableBody>
                 {project.items.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragId(item.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      // Firefox exige setData() pra disparar o drag.
+                      e.dataTransfer.setData("text/plain", item.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!dragId || dragId === item.id) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverId !== item.id) setDragOverId(item.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === item.id) setDragOverId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      onRowDrop(item.id);
+                    }}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setDragOverId(null);
+                    }}
+                    className={cn(
+                      dragId === item.id && "opacity-40",
+                      dragOverId === item.id &&
+                        "outline outline-2 outline-accent",
+                    )}
+                  >
+                    <TableCell className="cursor-grab text-muted-foreground active:cursor-grabbing">
+                      <GripVertical className="h-4 w-4" aria-label="Arrastar" />
+                    </TableCell>
                     <TableCell className="font-mono text-xs">
                       {item.sku}
                     </TableCell>

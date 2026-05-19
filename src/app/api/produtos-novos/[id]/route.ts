@@ -24,7 +24,7 @@ export async function GET(
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
-      items: { orderBy: { createdAt: "asc" } },
+      items: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
       statusLogs: { orderBy: { enteredAt: "asc" } },
       parent: { select: { id: true, name: true } },
     },

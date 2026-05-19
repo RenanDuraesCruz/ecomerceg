@@ -399,6 +399,7 @@ model ProjectItem {
   projectId String
   sku       String
   name      String
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -406,6 +407,7 @@ model ProjectItem {
 
   @@unique([projectId, sku])
   @@index([projectId])
+  @@index([projectId, sortOrder])
   @@index([sku])
 }
 

@@ -105,6 +105,14 @@ export async function POST(
   const alreadyHere = new Set(existingItems.map((e) => e.sku));
   const toInsert = items.filter((i) => !alreadyHere.has(i.sku));
 
+  // sortOrder: novos items entram no FIM da lista. Pega o maior atual + 1 e
+  // vai incrementando. Reordenação manual via drag-and-drop sobrescreve depois.
+  const maxRow = await prisma.projectItem.aggregate({
+    where: { projectId: id },
+    _max: { sortOrder: true },
+  });
+  let nextOrder = (maxRow._max.sortOrder ?? 0) + 1;
+
   const result =
     toInsert.length === 0
       ? { count: 0 }
@@ -113,6 +121,7 @@ export async function POST(
             projectId: id,
             sku: i.sku,
             name: i.name,
+            sortOrder: nextOrder++,
           })),
         });
 
