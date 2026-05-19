@@ -44,6 +44,9 @@ type AdRow = {
   titleOverride: boolean;
   description: string | null;
   descriptionOverride: boolean;
+  categoryId: string | null;
+  categoryPath: string | null;
+  categoryOverride: boolean;
 };
 
 type ApiResponse = {
@@ -89,6 +92,14 @@ export function CampaignItemAdDialog({
   const [titleOverride, setTitleOverride] = useState(false);
   const [descriptionValue, setDescriptionValue] = useState("");
   const [descriptionOverride, setDescriptionOverride] = useState(false);
+  // Categoria: id (MLB123…) + path display ("Casa > …"). Override é o mesmo
+  // mecanismo dos outros campos. Picker abre num modal separado.
+  const [categoryIdValue, setCategoryIdValue] = useState<string | null>(null);
+  const [categoryPathValue, setCategoryPathValue] = useState<string | null>(
+    null,
+  );
+  const [categoryOverride, setCategoryOverride] = useState(false);
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -136,6 +147,9 @@ export function CampaignItemAdDialog({
     setTitleOverride(row?.titleOverride ?? false);
     setDescriptionValue(row?.description ?? "");
     setDescriptionOverride(row?.descriptionOverride ?? false);
+    setCategoryIdValue(row?.categoryId ?? null);
+    setCategoryPathValue(row?.categoryPath ?? null);
+    setCategoryOverride(row?.categoryOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -156,6 +170,9 @@ export function CampaignItemAdDialog({
             titleOverride: isAllScope ? true : titleOverride,
             description: descriptionValue || null,
             descriptionOverride: isAllScope ? true : descriptionOverride,
+            categoryId: categoryIdValue,
+            categoryPath: categoryPathValue,
+            categoryOverride: isAllScope ? true : categoryOverride,
           }),
         },
       );
@@ -190,6 +207,17 @@ export function CampaignItemAdDialog({
     isAllScope || descriptionOverride
       ? descriptionValue
       : defaultAd?.description ?? "";
+  const effectiveCategoryPath =
+    isAllScope || categoryOverride
+      ? categoryPathValue
+      : defaultAd?.categoryPath ?? null;
+  const effectiveCategoryId =
+    isAllScope || categoryOverride
+      ? categoryIdValue
+      : defaultAd?.categoryId ?? null;
+  const categoryFieldEnabled = isAllScope || categoryOverride;
+  // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
+  const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -264,10 +292,60 @@ export function CampaignItemAdDialog({
               />
             </FieldGroup>
 
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Categoria"
+                isAllScope={isAllScope}
+                override={categoryOverride}
+                onOverrideChange={setCategoryOverride}
+                defaultValue={defaultAd?.categoryPath ?? ""}
+              >
+                <div className="flex gap-2">
+                  <div className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm">
+                    {effectiveCategoryPath ? (
+                      <span className="text-foreground">
+                        {effectiveCategoryPath}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        Nenhuma categoria selecionada
+                      </span>
+                    )}
+                    {effectiveCategoryId && (
+                      <span className="ml-2 font-mono text-[10px] text-muted-foreground">
+                        ({effectiveCategoryId})
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCategoryPickerOpen(true)}
+                    disabled={!categoryFieldEnabled}
+                  >
+                    {effectiveCategoryPath ? "Alterar" : "Selecionar"}
+                  </Button>
+                  {effectiveCategoryPath && categoryFieldEnabled && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCategoryIdValue(null);
+                        setCategoryPathValue(null);
+                      }}
+                    >
+                      Limpar
+                    </Button>
+                  )}
+                </div>
+              </FieldGroup>
+            )}
+
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Mais campos virão por iteração: categoria ML, condição, embalagem
-              (fábrica/envio), dimensões, peso, fotos. V1 cobre título +
-              descrição.
+              Próximas iterações: características da categoria, condição,
+              embalagem (fábrica/envio), dimensões, peso, fotos.
             </div>
           </div>
         )}
@@ -281,6 +359,186 @@ export function CampaignItemAdDialog({
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Salvar
           </Button>
+        </DialogFooter>
+      </DialogContent>
+
+      <CategoryPickerDialog
+        open={categoryPickerOpen}
+        onOpenChange={setCategoryPickerOpen}
+        suggestedQuery={titleValue || item?.name || ""}
+        onPick={(picked) => {
+          setCategoryIdValue(picked.id);
+          setCategoryPathValue(picked.path);
+          setCategoryPickerOpen(false);
+        }}
+      />
+    </Dialog>
+  );
+}
+
+function CategoryPickerDialog({
+  open,
+  onOpenChange,
+  suggestedQuery,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  suggestedQuery: string;
+  onPick: (picked: { id: string; path: string }) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState<
+    {
+      categoryId: string;
+      categoryName: string;
+      domainName: string | null;
+    }[]
+  >([]);
+  const [searching, setSearching] = useState(false);
+  const [resolving, setResolving] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
+
+  // Pré-popula query com título/SKU do item ao abrir.
+  useEffect(() => {
+    if (open) {
+      setQuery(suggestedQuery);
+    } else {
+      setItems([]);
+      setSearching(false);
+    }
+  }, [open, suggestedQuery]);
+
+  // Busca debounced enquanto digita (300ms, mínimo 2 chars).
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || trimmed.length < 2) {
+      setItems([]);
+      return;
+    }
+    const myId = ++reqIdRef.current;
+    setSearching(true);
+    const handle = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/integrations/mercadolivre/categories/search?q=${encodeURIComponent(trimmed)}`,
+        );
+        const json = (await res.json()) as
+          | {
+              items: {
+                categoryId: string;
+                categoryName: string;
+                domainName: string | null;
+              }[];
+            }
+          | { error: string };
+        if (myId !== reqIdRef.current) return;
+        if (!res.ok || !("items" in json)) {
+          toast.error("error" in json ? json.error : "Falha na busca");
+          setItems([]);
+          return;
+        }
+        setItems(json.items);
+      } catch (err) {
+        if (myId === reqIdRef.current) {
+          toast.error(err instanceof Error ? err.message : "Erro de rede");
+        }
+      } finally {
+        if (myId === reqIdRef.current) setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [query, open]);
+
+  // Ao escolher, busca path_from_root pra montar o display completo.
+  async function handlePick(categoryId: string, fallbackName: string) {
+    setResolving(categoryId);
+    try {
+      const res = await fetch(
+        `/api/integrations/mercadolivre/categories/${encodeURIComponent(categoryId)}`,
+      );
+      const json = (await res.json()) as
+        | { id: string; path: string }
+        | { error: string };
+      if (res.ok && "path" in json) {
+        onPick({ id: json.id, path: json.path });
+      } else {
+        // Fallback: usa só o nome se o resolve falhar.
+        onPick({ id: categoryId, path: fallbackName });
+      }
+    } catch {
+      onPick({ id: categoryId, path: fallbackName });
+    } finally {
+      setResolving(null);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle>Categoria do Mercado Livre</DialogTitle>
+          <DialogDescription>
+            Digite o nome do produto e o ML sugere as categorias mais
+            relacionadas.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Ex.: cabide duplo veneza preto…"
+              className="pl-8"
+            />
+            {searching && (
+              <Loader2 className="absolute right-2.5 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
+            )}
+          </div>
+          <div className="max-h-72 overflow-y-auto rounded-md border">
+            {query.trim().length < 2 ? (
+              <div className="p-4 text-center text-xs text-muted-foreground">
+                Digite ao menos 2 letras pra buscar.
+              </div>
+            ) : items.length === 0 && !searching ? (
+              <div className="p-4 text-center text-xs text-muted-foreground">
+                Nenhuma categoria encontrada.
+              </div>
+            ) : (
+              <ul>
+                {items.map((c) => (
+                  <li key={c.categoryId}>
+                    <button
+                      type="button"
+                      onClick={() => handlePick(c.categoryId, c.categoryName)}
+                      disabled={resolving === c.categoryId}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted disabled:opacity-50"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">
+                          {c.categoryName}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {c.domainName && <span>{c.domainName} · </span>}
+                          <span className="font-mono">{c.categoryId}</span>
+                        </div>
+                      </div>
+                      {resolving === c.categoryId && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            Cancelar
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

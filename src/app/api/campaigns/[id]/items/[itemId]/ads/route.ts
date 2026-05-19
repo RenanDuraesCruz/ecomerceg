@@ -102,6 +102,9 @@ export async function GET(
       titleOverride: true,
       description: true,
       descriptionOverride: true,
+      categoryId: true,
+      categoryPath: true,
+      categoryOverride: true,
       updatedAt: true,
     },
   });
@@ -123,6 +126,9 @@ const putSchema = z.object({
   titleOverride: z.boolean().optional(),
   description: z.string().max(5000).nullable().optional(),
   descriptionOverride: z.boolean().optional(),
+  categoryId: z.string().max(50).nullable().optional(),
+  categoryPath: z.string().max(500).nullable().optional(),
+  categoryOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -180,6 +186,9 @@ export async function PUT(
     titleOverride: parsed.data.titleOverride ?? false,
     description: parsed.data.description ?? null,
     descriptionOverride: parsed.data.descriptionOverride ?? false,
+    categoryId: parsed.data.categoryId ?? null,
+    categoryPath: parsed.data.categoryPath ?? null,
+    categoryOverride: parsed.data.categoryOverride ?? false,
   };
 
   const ad = existing

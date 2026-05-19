@@ -1,0 +1,28 @@
+-- RedefineTables
+PRAGMA defer_foreign_keys=ON;
+PRAGMA foreign_keys=OFF;
+CREATE TABLE "new_CampaignItemAd" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "campaignItemId" TEXT NOT NULL,
+    "marketplace" TEXT NOT NULL,
+    "accountId" TEXT,
+    "title" TEXT,
+    "titleOverride" BOOLEAN NOT NULL DEFAULT false,
+    "description" TEXT,
+    "descriptionOverride" BOOLEAN NOT NULL DEFAULT false,
+    "categoryId" TEXT,
+    "categoryPath" TEXT,
+    "categoryOverride" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "CampaignItemAd_campaignItemId_fkey" FOREIGN KEY ("campaignItemId") REFERENCES "CampaignItem" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "CampaignItemAd_accountId_fkey" FOREIGN KEY ("accountId") REFERENCES "IntegrationAccount" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+INSERT INTO "new_CampaignItemAd" ("accountId", "campaignItemId", "createdAt", "description", "descriptionOverride", "id", "marketplace", "title", "titleOverride", "updatedAt") SELECT "accountId", "campaignItemId", "createdAt", "description", "descriptionOverride", "id", "marketplace", "title", "titleOverride", "updatedAt" FROM "CampaignItemAd";
+DROP TABLE "CampaignItemAd";
+ALTER TABLE "new_CampaignItemAd" RENAME TO "CampaignItemAd";
+CREATE INDEX "CampaignItemAd_campaignItemId_idx" ON "CampaignItemAd"("campaignItemId");
+CREATE INDEX "CampaignItemAd_accountId_idx" ON "CampaignItemAd"("accountId");
+CREATE UNIQUE INDEX "CampaignItemAd_campaignItemId_marketplace_accountId_key" ON "CampaignItemAd"("campaignItemId", "marketplace", "accountId");
+PRAGMA foreign_keys=ON;
+PRAGMA defer_foreign_keys=OFF;

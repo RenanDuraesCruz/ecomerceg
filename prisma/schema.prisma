@@ -390,6 +390,12 @@ model CampaignItemAd {
   titleOverride       Boolean  @default(false)
   description         String?
   descriptionOverride Boolean  @default(false)
+  // Categoria do marketplace. `categoryId` é o id nativo (ex.: "MLB123456");
+  // `categoryPath` é o display human-readable ("Casa > Banheiros > …") usado
+  // só pra UI — re-buscável via API quando precisar atualizar.
+  categoryId          String?
+  categoryPath        String?
+  categoryOverride    Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
