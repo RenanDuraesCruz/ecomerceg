@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronsUpDown, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,13 +18,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 // Editor de dados de anúncio por item × marketplace × conta. V1 traz apenas
 // título e descrição. Quando o scope é "Todos {marketplace}", o checkbox de
@@ -219,26 +218,11 @@ export function CampaignItemAdDialog({
           <div className="space-y-4">
             <div className="space-y-1">
               <Label className="text-xs">Marketplace · Conta</Label>
-              <Select
-                value={String(scopeIdx)}
-                onValueChange={(v) => setScopeIdx(Number(v))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {(v) => {
-                      const i = Number(v);
-                      return scopes[i]?.label ?? "";
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {scopes.map((s, i) => (
-                    <SelectItem key={scopeKey(s)} value={String(i)}>
-                      {s.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ScopePicker
+                scopes={scopes}
+                selectedIdx={scopeIdx}
+                onSelect={setScopeIdx}
+              />
               {!isAllScope && (
                 <p className="text-[11px] text-muted-foreground">
                   Campos sem override herdam do scope &ldquo;Todas as
@@ -300,6 +284,138 @@ export function CampaignItemAdDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ScopePicker({
+  scopes,
+  selectedIdx,
+  onSelect,
+}: {
+  scopes: Scope[];
+  selectedIdx: number;
+  onSelect: (idx: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const selected = scopes[selectedIdx];
+
+  // Agrupa por marketplace pra render visual; filtro casa em label inteiro
+  // (case-insensitive, sem acento — usuário pode digitar "bruen" ou "todas").
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const grouped = new Map<string, { idx: number; scope: Scope }[]>();
+    scopes.forEach((s, idx) => {
+      if (q && !s.label.toLowerCase().includes(q)) return;
+      const key = s.marketplace;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key)!.push({ idx, scope: s });
+    });
+    return grouped;
+  }, [scopes, query]);
+
+  const totalFiltered = useMemo(
+    () => [...filtered.values()].reduce((a, l) => a + l.length, 0),
+    [filtered],
+  );
+
+  // Quando abre, foca o input pra digitar direto.
+  useEffect(() => {
+    if (open) {
+      // Pequeno timeout pro popover montar antes do focus.
+      const h = setTimeout(() => inputRef.current?.focus(), 30);
+      return () => clearTimeout(h);
+    }
+    setQuery("");
+  }, [open]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            className="w-full justify-between font-normal"
+          />
+        }
+      >
+        <span className={cn(!selected && "text-muted-foreground")}>
+          {selected?.label ?? "Selecione…"}
+        </span>
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[var(--anchor-width)] min-w-[320px] p-0"
+      >
+        <div className="relative border-b">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar marketplace ou conta…"
+            className="w-full bg-transparent py-2 pl-8 pr-2 text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        <div className="max-h-72 overflow-y-auto py-1">
+          {totalFiltered === 0 ? (
+            <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+              Nenhuma conta encontrada.
+            </div>
+          ) : (
+            [...filtered.entries()].map(([marketplace, entries]) => (
+              <div key={marketplace} className="pb-1">
+                <div className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {marketplace.replace("_", " ")}
+                </div>
+                <ul>
+                  {entries.map(({ idx, scope }) => {
+                    const isSelected = idx === selectedIdx;
+                    const isAll = scope.accountId === null;
+                    // Mostra só o "sufixo" depois do marketplace pra não
+                    // repetir o header em cada linha.
+                    const trailing = scope.label.replace(/^.*?— /, "");
+                    return (
+                      <li key={scopeKey(scope)}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelect(idx);
+                            setOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted",
+                            isSelected && "bg-muted/60 font-medium",
+                          )}
+                        >
+                          <Check
+                            className={cn(
+                              "h-3.5 w-3.5",
+                              isSelected ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                          <span className="flex-1 truncate">{trailing}</span>
+                          {isAll && (
+                            <span className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[9px] uppercase text-muted-foreground">
+                              default
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
