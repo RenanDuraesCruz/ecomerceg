@@ -201,6 +201,13 @@ export function ProjectDetail({
     id: string;
     sku: string;
   } | null>(null);
+  // Quando o DELETE retorna 409 (item em campanha), abre essa modal extra
+  // listando as campanhas afetadas + botão de confirmar force-delete.
+  const [deleteItemConflict, setDeleteItemConflict] = useState<{
+    id: string;
+    sku: string;
+    campaigns: { id: string; name: string; status: string; ads: number }[];
+  } | null>(null);
   const [pending, setPending] = useState(false);
   const [moveTarget, setMoveTarget] = useState<{
     id: string;
@@ -399,20 +406,43 @@ export function ProjectDetail({
     setBulkOpen(false);
   }
 
-  async function onDeleteItem() {
-    if (!deleteItemTarget) return;
+  async function onDeleteItem(force = false) {
+    const target = deleteItemTarget ?? deleteItemConflict;
+    if (!target) return;
     setPending(true);
     try {
       const res = await fetch(
-        `/api/produtos-novos/${project.id}/items/${deleteItemTarget.id}`,
+        `/api/produtos-novos/${project.id}/items/${target.id}${force ? "?force=1" : ""}`,
         { method: "DELETE" },
       );
+      if (res.status === 409) {
+        // Item está em campanha — abre dialog de confirmação com lista.
+        const json = (await res.json()) as {
+          error?: string;
+          blockedBy?: {
+            campaigns: {
+              id: string;
+              name: string;
+              status: string;
+              ads: number;
+            }[];
+          };
+        };
+        setDeleteItemTarget(null);
+        setDeleteItemConflict({
+          id: target.id,
+          sku: target.sku,
+          campaigns: json.blockedBy?.campaigns ?? [],
+        });
+        return;
+      }
       if (!res.ok) {
         const json = (await res.json()) as { error?: string };
         throw new Error(json.error ?? "Falha ao remover");
       }
       toast.success("SKU removido");
       setDeleteItemTarget(null);
+      setDeleteItemConflict(null);
       await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado");
@@ -1183,10 +1213,60 @@ export function ProjectDetail({
             </DialogClose>
             <Button
               variant="destructive"
-              onClick={onDeleteItem}
+              onClick={() => onDeleteItem(false)}
               disabled={pending}
             >
               Remover
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteItemConflict !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteItemConflict(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Atenção — SKU está em campanha</DialogTitle>
+            <DialogDescription>
+              <strong>{deleteItemConflict?.sku}</strong> faz parte de{" "}
+              {deleteItemConflict?.campaigns.length} campanha(s). Remover daqui
+              também remove o anúncio e qualquer dado salvo (título,
+              descrição) de cada conta.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteItemConflict && deleteItemConflict.campaigns.length > 0 && (
+            <ul className="space-y-1 rounded-md border bg-muted/30 p-3 text-xs">
+              {deleteItemConflict.campaigns.map((c) => (
+                <li key={c.id} className="flex items-center justify-between">
+                  <Link
+                    href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
+                    className="font-medium text-accent underline-offset-2 hover:underline"
+                    target="_blank"
+                  >
+                    {c.name}
+                  </Link>
+                  <span className="text-muted-foreground">
+                    {c.status}
+                    {c.ads > 0 ? ` · ${c.ads} dado(s) de anúncio` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => onDeleteItem(true)}
+              disabled={pending}
+            >
+              Remover mesmo assim
             </Button>
           </DialogFooter>
         </DialogContent>

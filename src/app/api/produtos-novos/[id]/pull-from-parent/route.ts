@@ -161,6 +161,7 @@ export async function POST(
           await tx.campaignItem.createMany({
             data: toCreate.map((i) => ({
               campaignId: linkedCampaign.id,
+              projectItemId: i.id,
               sku: i.sku,
               title: i.name || i.sku,
               salePrice: 0,

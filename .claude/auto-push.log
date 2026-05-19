@@ -1246,3 +1246,11 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    1e53589..e24623d  HEAD -> main
 [2026-05-19T18:47:09Z] pushed e24623d
+[main 333e4f9] auto: 2026-05-19T19:26:29Z
+ 6 files changed, 692 insertions(+), 88 deletions(-)
+ create mode 100644 prisma/migrations/20260519192123_add_campaign_item_ad/migration.sql
+ create mode 100644 src/app/(app)/gestao/comercial/campanhas/anuncios/campaign-item-ad-dialog.tsx
+ create mode 100644 src/app/api/campaigns/[id]/items/[itemId]/ads/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   e24623d..333e4f9  HEAD -> main
+[2026-05-19T19:26:31Z] pushed 333e4f9

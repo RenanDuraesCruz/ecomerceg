@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { CAMPAIGN_STATUSES } from "@/lib/campaigns";
 
 const itemInputSchema = z.object({
+  // id opcional: quando vem, identifica um CampaignItem existente (preservar
+  // o registro + CampaignItemAds vinculados). Sem id = criar novo.
+  id: z.string().optional(),
   sku: z.string().min(1).max(120),
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional().nullable(),
@@ -40,7 +43,12 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
     where: { id },
     include: {
       sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
-      items: { orderBy: { createdAt: "asc" } },
+      items: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          projectItem: { select: { id: true, sku: true, name: true } },
+        },
+      },
       statusLogs: {
         orderBy: { enteredAt: "asc" },
         select: { id: true, status: true, enteredAt: true, note: true },
@@ -79,10 +87,13 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
         name: s.seller.name,
         active: s.seller.active,
       })),
+      // Quando linkado a ProjectItem, sku/title vêm refletidos do projeto.
+      // Sem link, usa snapshot do CampaignItem (legacy).
       items: c.items.map((i) => ({
         id: i.id,
-        sku: i.sku,
-        title: i.title,
+        projectItemId: i.projectItemId,
+        sku: i.projectItem?.sku ?? i.sku,
+        title: i.projectItem?.name || i.title,
         description: i.description,
         salePrice: i.salePrice,
         promoPrice: i.promoPrice,
@@ -246,19 +257,80 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
       }
     }
     if (parsed.data.items !== undefined) {
-      await tx.campaignItem.deleteMany({ where: { campaignId: id } });
-      if (parsed.data.items.length > 0) {
-        await tx.campaignItem.createMany({
-          data: parsed.data.items.map((i) => ({
-            campaignId: id,
-            sku: i.sku.trim(),
-            title: i.title.trim(),
-            description: i.description?.trim() || null,
-            salePrice: i.salePrice,
-            promoPrice: i.promoPrice ?? null,
-            cost: i.cost ?? null,
-          })),
+      // Diff items pra preservar CampaignItemAd (cascade no delete destruiria).
+      // 1. Coleta ids atuais no DB.
+      // 2. Items do payload COM id: update preservando.
+      // 3. Items SEM id: cria + tenta linkar a ProjectItem por SKU.
+      // 4. Items no DB ausentes do payload: delete (cascade dos ads).
+      const currentItems = await tx.campaignItem.findMany({
+        where: { campaignId: id },
+        select: { id: true, sku: true },
+      });
+      const currentIds = new Set(currentItems.map((c) => c.id));
+      const payloadIds = new Set(
+        parsed.data.items
+          .map((i) => i.id)
+          .filter((x): x is string => typeof x === "string"),
+      );
+
+      // Resolve ProjectItem ids pra novos items via (campaign.projectId, sku).
+      // Sem projetId na campanha, items novos ficam standalone.
+      const newSkus = parsed.data.items
+        .filter((i) => !i.id)
+        .map((i) => i.sku.trim());
+      const projectItemBySku = new Map<string, string>();
+      if (existing.projectId && newSkus.length > 0) {
+        const pis = await tx.projectItem.findMany({
+          where: { projectId: existing.projectId, sku: { in: newSkus } },
+          select: { id: true, sku: true },
         });
+        for (const pi of pis) projectItemBySku.set(pi.sku, pi.id);
+      }
+
+      // Delete os que sumiram.
+      const toDeleteIds = [...currentIds].filter((cid) => !payloadIds.has(cid));
+      if (toDeleteIds.length > 0) {
+        await tx.campaignItem.deleteMany({
+          where: { id: { in: toDeleteIds }, campaignId: id },
+        });
+      }
+      // Update existentes + create novos.
+      for (const i of parsed.data.items) {
+        const data = {
+          sku: i.sku.trim(),
+          title: i.title.trim(),
+          description: i.description?.trim() || null,
+          salePrice: i.salePrice,
+          promoPrice: i.promoPrice ?? null,
+          cost: i.cost ?? null,
+        };
+        if (i.id && currentIds.has(i.id)) {
+          // NÃO sobrescreve sku/title quando item é linkado a projectItem —
+          // a fonte da verdade é o projeto. Só atualiza campos editáveis.
+          const existingItem = await tx.campaignItem.findUnique({
+            where: { id: i.id },
+            select: { projectItemId: true },
+          });
+          await tx.campaignItem.update({
+            where: { id: i.id },
+            data: existingItem?.projectItemId
+              ? {
+                  description: data.description,
+                  salePrice: data.salePrice,
+                  promoPrice: data.promoPrice,
+                  cost: data.cost,
+                }
+              : data,
+          });
+        } else {
+          await tx.campaignItem.create({
+            data: {
+              campaignId: id,
+              projectItemId: projectItemBySku.get(data.sku) ?? null,
+              ...data,
+            },
+          });
+        }
       }
     }
   });

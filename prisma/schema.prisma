@@ -344,6 +344,13 @@ model CampaignSeller {
 model CampaignItem {
   id             String   @id @default(cuid())
   campaignId     String
+  // Link opcional pro ProjectItem que originou esse item. Quando setado:
+  //  - SKU e nome ficam read-only no UI da campanha (refletem do projeto).
+  //  - DELETE do ProjectItem bloqueia com 409 (avisa que existe anúncio).
+  //  - `sku`/`title` aqui são snapshot/fallback; a fonte da verdade é a relação.
+  // onDelete: SetNull pra preservar dados de anúncio caso projeto seja removido
+  // forçadamente (não devia acontecer via UI normal, mas defensivo).
+  projectItemId  String?
   sku            String
   title          String
   description    String?
@@ -355,11 +362,13 @@ model CampaignItem {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  campaign Campaign         @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  ads      CampaignItemAd[]
+  campaign    Campaign         @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  projectItem ProjectItem?     @relation(fields: [projectItemId], references: [id], onDelete: SetNull)
+  ads         CampaignItemAd[]
 
   @@index([campaignId])
   @@index([sku])
+  @@index([projectItemId])
 }
 
 // Dados de anúncio por item × marketplace × conta. `accountId = null` é a
@@ -436,7 +445,8 @@ model ProjectItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  campaignItems CampaignItem[]
 
   @@unique([projectId, sku])
   @@index([projectId])

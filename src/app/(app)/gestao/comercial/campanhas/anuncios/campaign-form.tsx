@@ -59,6 +59,9 @@ type SellerOption = { id: string; name: string };
 type ItemDraft = {
   key: string; // local key for React
   id?: string; // db id (set quando o item já está salvo)
+  // FK pro ProjectItem que originou esse item. Quando set, sku/title são
+  // espelhos do projeto e ficam read-only no UI.
+  projectItemId?: string | null;
   sku: string;
   title: string;
   description: string;
@@ -97,6 +100,7 @@ export type CampaignFormInitial = {
   sellerIds: string[];
   items: Array<{
     id?: string;
+    projectItemId?: string | null;
     sku: string;
     title: string;
     description: string | null;
@@ -147,6 +151,7 @@ export function CampaignForm({
       return initial.items.map((i) => ({
         key: crypto.randomUUID(),
         id: i.id,
+        projectItemId: i.projectItemId,
         sku: i.sku,
         title: i.title,
         description: i.description ?? "",
@@ -213,8 +218,10 @@ export function CampaignForm({
 
     // Valida items: cada um precisa sku + nome. Preço/custo viraram dados
     // de anúncio (CampaignItemAd) — não mais editáveis aqui, mas a coluna
-    // existe no schema. Default 0 quando ausente.
+    // existe no schema. Default 0 quando ausente. Itens com id são preservados
+    // (CampaignItemAds intactos); sem id criam novos.
     const validItems: Array<{
+      id?: string;
       sku: string;
       title: string;
       description: string | null;
@@ -224,9 +231,10 @@ export function CampaignForm({
     }> = [];
     for (const i of items) {
       const sku = i.sku.trim();
-      const title = i.title.trim() || sku; // se nome vazio, usa SKU como fallback
-      if (!sku) continue; // linha vazia, ignora
+      const title = i.title.trim() || sku;
+      if (!sku) continue;
       validItems.push({
+        id: i.id,
         sku,
         title,
         description: i.description.trim() || null,
@@ -425,7 +433,11 @@ export function CampaignForm({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((i) => (
+                {items.map((i) => {
+                  // Items linkados a um ProjectItem têm sku/nome refletidos do
+                  // projeto — read-only aqui. Edita no projeto pra mudar.
+                  const isLinked = !!i.projectItemId;
+                  return (
                   <TableRow key={i.key}>
                     <TableCell>
                       <Input
@@ -433,7 +445,13 @@ export function CampaignForm({
                         onChange={(e) =>
                           updateItem(i.key, "sku", e.target.value)
                         }
-                        className="h-8 font-mono text-xs"
+                        className="h-8 font-mono text-xs disabled:opacity-100"
+                        disabled={isLinked}
+                        title={
+                          isLinked
+                            ? "Sincronizado do projeto. Edite no projeto pra mudar."
+                            : undefined
+                        }
                       />
                     </TableCell>
                     <TableCell>
@@ -442,7 +460,13 @@ export function CampaignForm({
                         onChange={(e) =>
                           updateItem(i.key, "title", e.target.value)
                         }
-                        className="h-8"
+                        className="h-8 disabled:opacity-100"
+                        disabled={isLinked}
+                        title={
+                          isLinked
+                            ? "Sincronizado do projeto. Edite no projeto pra mudar."
+                            : undefined
+                        }
                       />
                     </TableCell>
                     <TableCell className="text-right">
@@ -482,7 +506,8 @@ export function CampaignForm({
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}

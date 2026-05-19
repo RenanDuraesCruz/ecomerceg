@@ -111,6 +111,7 @@ export async function POST(
       await tx.campaignItem.create({
         data: {
           campaignId: linkedCampaign.id,
+          projectItemId: item.id,
           sku: item.sku,
           title: item.name || item.sku,
           salePrice: 0,

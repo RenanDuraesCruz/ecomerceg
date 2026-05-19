@@ -20,7 +20,12 @@ export default async function CampanhaDetailPage(
       where: { id },
       include: {
         sellers: { include: { seller: { select: { id: true, name: true, active: true } } } },
-        items: { orderBy: { createdAt: "asc" } },
+        items: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            projectItem: { select: { id: true, sku: true, name: true } },
+          },
+        },
         statusLogs: { orderBy: { enteredAt: "asc" } },
         project: {
           select: {
@@ -80,10 +85,13 @@ export default async function CampanhaDetailPage(
             endDate: campaign.endDate?.toISOString().slice(0, 10) ?? null,
             notes: campaign.notes,
             sellerIds: campaign.sellers.map((s) => s.sellerId),
+            // Quando o item está linkado a um ProjectItem, sku e nome são
+            // refletidos do projeto (read-only no UI). Sem link, usa snapshot.
             items: campaign.items.map((i) => ({
               id: i.id,
-              sku: i.sku,
-              title: i.title,
+              projectItemId: i.projectItemId,
+              sku: i.projectItem?.sku ?? i.sku,
+              title: i.projectItem?.name || i.title,
               description: i.description,
               salePrice: i.salePrice,
               promoPrice: i.promoPrice,

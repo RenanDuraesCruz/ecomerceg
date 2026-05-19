@@ -214,6 +214,7 @@ export async function POST(
           },
           items: {
             create: parsed.data.campaign.items.map((ci) => ({
+              projectItemId: ci.projectItemId,
               sku: skuByProjectItemId.get(ci.projectItemId)!,
               title: ci.title.trim(),
               description: ci.description?.trim() || null,
