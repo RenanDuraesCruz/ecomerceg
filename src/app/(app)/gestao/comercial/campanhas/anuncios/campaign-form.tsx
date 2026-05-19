@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -50,16 +49,16 @@ import { SingleDatePopover } from "@/components/single-date-popover";
 import {
   CAMPAIGN_STATUSES,
   CAMPAIGN_STATUS_LABELS,
-  computeMargin,
   type CampaignStatus,
 } from "@/lib/campaigns";
-import { formatMetric } from "@/lib/format";
 import { toDateKey } from "@/lib/tz";
+import { CampaignItemAdDialog } from "./campaign-item-ad-dialog";
 
 type SellerOption = { id: string; name: string };
 
 type ItemDraft = {
   key: string; // local key for React
+  id?: string; // db id (set quando o item já está salvo)
   sku: string;
   title: string;
   description: string;
@@ -147,6 +146,7 @@ export function CampaignForm({
     if (initial?.items && initial.items.length > 0) {
       return initial.items.map((i) => ({
         key: crypto.randomUUID(),
+        id: i.id,
         sku: i.sku,
         title: i.title,
         description: i.description ?? "",
@@ -157,6 +157,12 @@ export function CampaignForm({
     }
     return mode === "create" ? [emptyItem()] : [];
   });
+  // Estado pro dialog de edição de anúncio (pencil). `null` = fechado.
+  const [adDialogItem, setAdDialogItem] = useState<{
+    id: string;
+    sku: string;
+    name: string;
+  } | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [pending, setPending] = useState(false);
@@ -205,7 +211,9 @@ export function CampaignForm({
     if (endDate && endDate < startDate)
       return toast.error("Data fim antes da início");
 
-    // valida items: cada um precisa sku, title, salePrice
+    // Valida items: cada um precisa sku + nome. Preço/custo viraram dados
+    // de anúncio (CampaignItemAd) — não mais editáveis aqui, mas a coluna
+    // existe no schema. Default 0 quando ausente.
     const validItems: Array<{
       sku: string;
       title: string;
@@ -216,17 +224,13 @@ export function CampaignForm({
     }> = [];
     for (const i of items) {
       const sku = i.sku.trim();
-      const title = i.title.trim();
-      const sale = parseMoney(i.salePrice);
-      if (!sku && !title && i.salePrice === "") continue; // linha vazia, ignora
-      if (!sku) return toast.error("Item sem SKU");
-      if (!title) return toast.error(`Item ${sku} sem título`);
-      if (sale == null || sale < 0) return toast.error(`Item ${sku} sem preço de venda`);
+      const title = i.title.trim() || sku; // se nome vazio, usa SKU como fallback
+      if (!sku) continue; // linha vazia, ignora
       validItems.push({
         sku,
         title,
         description: i.description.trim() || null,
-        salePrice: sale,
+        salePrice: parseMoney(i.salePrice) ?? 0,
         promoPrice: parseMoney(i.promoPrice),
         cost: parseMoney(i.cost),
       });
@@ -415,84 +419,70 @@ export function CampaignForm({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[150px]">SKU *</TableHead>
-                  <TableHead>Título *</TableHead>
-                  <TableHead className="w-[110px]">Preço venda *</TableHead>
-                  <TableHead className="w-[110px]">Preço promo</TableHead>
-                  <TableHead className="w-[110px]">Custo</TableHead>
-                  <TableHead className="w-[110px] text-right">Margem / promo</TableHead>
-                  <TableHead className="w-[50px]"></TableHead>
+                  <TableHead className="w-[180px]">SKU</TableHead>
+                  <TableHead>Nome</TableHead>
+                  <TableHead className="w-[100px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((i) => {
-                  const sale = parseMoney(i.salePrice);
-                  const promo = parseMoney(i.promoPrice);
-                  const cost = parseMoney(i.cost);
-                  const margin = computeMargin(sale, cost);
-                  const promoMargin = computeMargin(promo, cost);
-                  return (
-                    <TableRow key={i.key}>
-                      <TableCell>
-                        <Input
-                          value={i.sku}
-                          onChange={(e) => updateItem(i.key, "sku", e.target.value)}
-                          className="h-8"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          value={i.title}
-                          onChange={(e) => updateItem(i.key, "title", e.target.value)}
-                          className="h-8"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          value={i.salePrice}
-                          onChange={(e) => updateItem(i.key, "salePrice", e.target.value)}
-                          className="h-8"
-                          placeholder="0,00"
-                          inputMode="decimal"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          value={i.promoPrice}
-                          onChange={(e) => updateItem(i.key, "promoPrice", e.target.value)}
-                          className="h-8"
-                          placeholder="0,00"
-                          inputMode="decimal"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          value={i.cost}
-                          onChange={(e) => updateItem(i.key, "cost", e.target.value)}
-                          className="h-8"
-                          placeholder="0,00"
-                          inputMode="decimal"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right text-xs tabular-nums">
-                        <div>{margin != null ? formatMetric(margin, "percent") : "—"}</div>
-                        <div className="text-muted-foreground">
-                          {promoMargin != null ? formatMetric(promoMargin, "percent") : "—"}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeItem(i.key)}
-                          aria-label="Remover"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                {items.map((i) => (
+                  <TableRow key={i.key}>
+                    <TableCell>
+                      <Input
+                        value={i.sku}
+                        onChange={(e) =>
+                          updateItem(i.key, "sku", e.target.value)
+                        }
+                        className="h-8 font-mono text-xs"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        value={i.title}
+                        onChange={(e) =>
+                          updateItem(i.key, "title", e.target.value)
+                        }
+                        className="h-8"
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() =>
+                          i.id
+                            ? setAdDialogItem({
+                                id: i.id,
+                                sku: i.sku,
+                                name: i.title || i.sku,
+                              })
+                            : toast.info(
+                                "Salve a campanha pra editar o anúncio.",
+                              )
+                        }
+                        aria-label="Editar anúncio"
+                        title={
+                          i.id
+                            ? "Editar anúncio"
+                            : "Salve a campanha pra habilitar"
+                        }
+                        disabled={!i.id}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() => removeItem(i.key)}
+                        aria-label="Remover"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}
@@ -529,6 +519,15 @@ export function CampaignForm({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CampaignItemAdDialog
+        campaignId={initial?.id ?? ""}
+        item={adDialogItem}
+        open={adDialogItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setAdDialogItem(null);
+        }}
+      />
     </div>
   );
 }

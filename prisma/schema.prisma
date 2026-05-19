@@ -95,6 +95,7 @@ model IntegrationAccount {
   mlItems        MlItem[]
   itemMetrics    DailyItemMetric[]
   tinyProducts   TinyProduct[]
+  campaignAds    CampaignItemAd[]
 
   // Token aleatório usado como segredo no URL do webhook Tiny
   // (`/api/integrations/tiny/webhook?token=...`). Permite ao usuário registrar
@@ -354,10 +355,42 @@ model CampaignItem {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaign Campaign         @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads      CampaignItemAd[]
 
   @@index([campaignId])
   @@index([sku])
+}
+
+// Dados de anúncio por item × marketplace × conta. `accountId = null` é a
+// row "Todos {marketplace}" — defaults aplicados a todas as contas conectadas
+// daquele marketplace. Rows com accountId = X são overrides; flags `*Override`
+// dizem quais campos sobrescrevem o default. Lê: se override=true, usa valor
+// da row específica; senão, herda da row "Todos".
+//
+// SQLite + Prisma não enforça unique em coluna nullable como esperaríamos
+// (NULL != NULL em SQL), então a dedup de (item, marketplace, null) é feita
+// em código no PUT.
+model CampaignItemAd {
+  id                  String   @id @default(cuid())
+  campaignItemId      String
+  marketplace         String   // "MERCADO_LIVRE" | "SHOPEE" (futuro)
+  accountId           String?  // null = defaults pra "Todos {marketplace}"
+
+  title               String?
+  titleOverride       Boolean  @default(false)
+  description         String?
+  descriptionOverride Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaignItem CampaignItem        @relation(fields: [campaignItemId], references: [id], onDelete: Cascade)
+  account      IntegrationAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignItemId, marketplace, accountId])
+  @@index([campaignItemId])
+  @@index([accountId])
 }
 
 // ---------- Projects (Produtos Novos + futuros tipos) ----------

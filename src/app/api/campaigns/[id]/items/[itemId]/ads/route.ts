@@ -1,0 +1,200 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import {
+  MARKETPLACE_PROVIDERS,
+  PROVIDER_LABELS,
+  type IntegrationProvider,
+} from "@/lib/integrations";
+
+// API de dados de anúncio por campaign item × marketplace × conta.
+//
+// Modelo mental do scope:
+//   - (marketplace=ML, accountId=null) = defaults pra "Todos ML"
+//   - (marketplace=ML, accountId=X)    = override pra a conta X
+//
+// GET devolve a lista de scopes disponíveis (baseada nas contas conectadas
+// do user) + rows existentes de CampaignItemAd. O cliente sabe renderizar
+// o dropdown e o form.
+//
+// PUT recebe o scope (marketplace+accountId) e os campos pra upsertar. Como
+// SQLite/Prisma não enforça unique em coluna nullable, fazemos o dedup
+// manualmente (lookup por (campaignItemId, marketplace, accountId) antes
+// de create-vs-update).
+
+type Scope = {
+  marketplace: IntegrationProvider;
+  accountId: string | null;
+  label: string;
+};
+
+async function assertOwnership(
+  userId: string,
+  campaignId: string,
+  itemId: string,
+) {
+  const item = await prisma.campaignItem.findUnique({
+    where: { id: itemId },
+    select: { id: true, campaignId: true, campaign: { select: { userId: true } } },
+  });
+  if (
+    !item ||
+    item.campaignId !== campaignId ||
+    item.campaign.userId !== userId
+  ) {
+    return null;
+  }
+  return item;
+}
+
+export async function GET(
+  _request: Request,
+  ctx: RouteContext<"/api/campaigns/[id]/items/[itemId]/ads">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id: campaignId, itemId } = await ctx.params;
+  const item = await assertOwnership(session.user.id, campaignId, itemId);
+  if (!item) {
+    return Response.json({ error: "Item não encontrado." }, { status: 404 });
+  }
+
+  // Contas conectadas de marketplaces (não ERPs). Cada marketplace presente
+  // gera um scope "Todos" + um scope por conta.
+  const accounts = await prisma.integrationAccount.findMany({
+    where: {
+      userId: session.user.id,
+      status: "CONNECTED",
+      provider: { in: [...MARKETPLACE_PROVIDERS] },
+    },
+    orderBy: [{ provider: "asc" }, { label: "asc" }],
+    select: { id: true, provider: true, label: true },
+  });
+
+  const presentMarketplaces = new Set(accounts.map((a) => a.provider));
+  const scopes: Scope[] = [];
+  for (const mp of presentMarketplaces) {
+    const provider = mp as IntegrationProvider;
+    scopes.push({
+      marketplace: provider,
+      accountId: null,
+      label: `${PROVIDER_LABELS[provider]} — Todas as contas`,
+    });
+    for (const a of accounts.filter((x) => x.provider === provider)) {
+      scopes.push({
+        marketplace: provider,
+        accountId: a.id,
+        label: `${PROVIDER_LABELS[provider]} — ${a.label}`,
+      });
+    }
+  }
+
+  const ads = await prisma.campaignItemAd.findMany({
+    where: { campaignItemId: itemId },
+    select: {
+      id: true,
+      marketplace: true,
+      accountId: true,
+      title: true,
+      titleOverride: true,
+      description: true,
+      descriptionOverride: true,
+      updatedAt: true,
+    },
+  });
+
+  return Response.json({
+    item: { id: item.id },
+    scopes,
+    ads: ads.map((a) => ({
+      ...a,
+      updatedAt: a.updatedAt.toISOString(),
+    })),
+  });
+}
+
+const putSchema = z.object({
+  marketplace: z.enum([...MARKETPLACE_PROVIDERS] as [string, ...string[]]),
+  accountId: z.string().nullable(),
+  title: z.string().max(200).nullable().optional(),
+  titleOverride: z.boolean().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  descriptionOverride: z.boolean().optional(),
+});
+
+export async function PUT(
+  request: Request,
+  ctx: RouteContext<"/api/campaigns/[id]/items/[itemId]/ads">,
+) {
+  const session = await auth();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id: campaignId, itemId } = await ctx.params;
+  const item = await assertOwnership(session.user.id, campaignId, itemId);
+  if (!item) {
+    return Response.json({ error: "Item não encontrado." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "JSON inválido" }, { status: 400 });
+  }
+  const parsed = putSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Parâmetros inválidos" }, { status: 400 });
+  }
+
+  // Se accountId vem, valida ownership da conta (não pode override conta de
+  // outro usuário).
+  if (parsed.data.accountId) {
+    const account = await prisma.integrationAccount.findUnique({
+      where: { id: parsed.data.accountId },
+      select: { userId: true, provider: true },
+    });
+    if (
+      !account ||
+      account.userId !== session.user.id ||
+      account.provider !== parsed.data.marketplace
+    ) {
+      return Response.json({ error: "Conta inválida." }, { status: 400 });
+    }
+  }
+
+  const existing = await prisma.campaignItemAd.findFirst({
+    where: {
+      campaignItemId: itemId,
+      marketplace: parsed.data.marketplace,
+      accountId: parsed.data.accountId,
+    },
+    select: { id: true },
+  });
+
+  const data = {
+    title: parsed.data.title ?? null,
+    titleOverride: parsed.data.titleOverride ?? false,
+    description: parsed.data.description ?? null,
+    descriptionOverride: parsed.data.descriptionOverride ?? false,
+  };
+
+  const ad = existing
+    ? await prisma.campaignItemAd.update({
+        where: { id: existing.id },
+        data,
+      })
+    : await prisma.campaignItemAd.create({
+        data: {
+          campaignItemId: itemId,
+          marketplace: parsed.data.marketplace,
+          accountId: parsed.data.accountId,
+          ...data,
+        },
+      });
+
+  return Response.json({ ad: { ...ad, updatedAt: ad.updatedAt.toISOString() } });
+}
