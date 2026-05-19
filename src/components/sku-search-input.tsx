@@ -2,8 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, Search } from "lucide-react";
+import { ChevronDown, Loader2, Search } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +19,14 @@ export type SkuOption = {
   sku: string;
   name: string;
   gtin?: string;
+};
+
+type SearchMode = "both" | "sku" | "name";
+
+const MODE_LABEL: Record<SearchMode, string> = {
+  both: "Ambos",
+  sku: "Apenas SKU",
+  name: "Apenas nome",
 };
 
 type Props = {
@@ -36,6 +51,7 @@ const MIN_QUERY_LEN = 2;
 // Se a conta Tiny não está conectada, mostra hint linkando pra /integracoes.
 export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<SearchMode>("both");
   const [state, setState] = useState<State>({ kind: "idle" });
   const [showResults, setShowResults] = useState(false);
   // Token monotônico pra descartar respostas atrasadas (chave de corrida quando
@@ -53,7 +69,7 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
     const handle = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/integrations/tiny/products?q=${encodeURIComponent(trimmed)}`,
+          `/api/integrations/tiny/products?q=${encodeURIComponent(trimmed)}&mode=${mode}`,
         );
         const json = (await res.json()) as
           | { items: SkuOption[] }
@@ -79,7 +95,7 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [query]);
+  }, [query, mode]);
 
   function pick(opt: SkuOption) {
     onSelect(opt);
@@ -90,22 +106,51 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
 
   return (
     <div className="relative">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setShowResults(true);
-          }}
-          onFocus={() => setShowResults(true)}
-          placeholder={placeholder ?? "SKU exato ou nome..."}
-          autoFocus={autoFocus}
-          className="pl-8"
-        />
-        {state.kind === "loading" && (
-          <Loader2 className="absolute right-2.5 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
-        )}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setShowResults(true);
+            }}
+            onFocus={() => setShowResults(true)}
+            placeholder={placeholder ?? "SKU exato ou nome..."}
+            autoFocus={autoFocus}
+            className="pl-8"
+          />
+          {state.kind === "loading" && (
+            <Loader2 className="absolute right-2.5 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
+          )}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                title="Refinar busca"
+                className="shrink-0"
+              />
+            }
+          >
+            {MODE_LABEL[mode]}
+            <ChevronDown className="ml-1 h-3.5 w-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {(Object.keys(MODE_LABEL) as SearchMode[]).map((m) => (
+              <DropdownMenuItem
+                key={m}
+                onClick={() => setMode(m)}
+                disabled={m === mode}
+              >
+                {MODE_LABEL[m]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {showResults && query.trim().length >= MIN_QUERY_LEN && (

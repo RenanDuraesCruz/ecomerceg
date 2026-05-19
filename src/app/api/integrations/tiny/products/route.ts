@@ -42,18 +42,26 @@ export async function GET(request: Request) {
     50,
     Math.max(1, Number(url.searchParams.get("limit") ?? "20")),
   );
+  const rawMode = url.searchParams.get("mode");
+  const mode: "both" | "name" | "sku" =
+    rawMode === "name" || rawMode === "sku" ? rawMode : "both";
 
-  // Busca: SKU exato OU nome parcial. SKU exato evita falsos positivos quando
-  // o termo digitado é um prefixo numérico (ex.: "12" não deve casar com
-  // "12345"). Nome parcial permite encontrar o produto sem decorar o SKU.
+  // Filtro adapta ao `mode`:
+  //  - "sku":  match EXATO em sku (digitar "12" não casa com "12345").
+  //  - "name": match parcial em nome (case-insensitive via SQLite default).
+  //  - "both": união dos dois — comportamento padrão.
+  const filter =
+    mode === "sku"
+      ? { sku: q }
+      : mode === "name"
+        ? { name: { contains: q } }
+        : { OR: [{ sku: q }, { name: { contains: q } }] };
+
   const products = await prisma.tinyProduct.findMany({
     where: {
       accountId: account.id,
       active: true,
-      OR: [
-        { sku: q },
-        { name: { contains: q } },
-      ],
+      ...filter,
     },
     orderBy: { name: "asc" },
     take: limit,
