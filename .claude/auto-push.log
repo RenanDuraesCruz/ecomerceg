@@ -1254,3 +1254,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    e24623d..333e4f9  HEAD -> main
 [2026-05-19T19:26:31Z] pushed 333e4f9
+[main d1d6e7d] auto: 2026-05-19T19:42:04Z
+ 12 files changed, 342 insertions(+), 33 deletions(-)
+ create mode 100644 prisma/migrations/20260519193617_add_campaign_item_project_link/migration.sql
+ create mode 100644 scripts/backfill-campaign-project-link.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   333e4f9..d1d6e7d  HEAD -> main
+[2026-05-19T19:42:06Z] pushed d1d6e7d

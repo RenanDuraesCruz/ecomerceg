@@ -223,8 +223,13 @@ export function CampaignItemAdDialog({
                 value={String(scopeIdx)}
                 onValueChange={(v) => setScopeIdx(Number(v))}
               >
-                <SelectTrigger>
-                  <SelectValue />
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(v) => {
+                      const i = Number(v);
+                      return scopes[i]?.label ?? "";
+                    }}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {scopes.map((s, i) => (
