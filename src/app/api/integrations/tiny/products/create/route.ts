@@ -129,14 +129,15 @@ export async function POST(request: Request) {
     }),
   );
 
-  // `tipo` foi removido — Tiny v3 rejeita "P" e o classeProduto já carrega
-  // a sub-categoria (S/F/K). Se a API exigir tipo, o erro de validação vai
-  // dizer (e a UI mostra inline).
+  // Tiny v3: `tipo` é obrigatório e usa palavra inteira em vez da sigla "P"/"S"
+  // da v2. "Produto" (vs "Serviço"). `classeProduto` carrega a sub-categoria
+  // (Simples/Fabricado/Kit) — Tiny v3 também espera palavra inteira.
   const tinyPayload: Record<string, unknown> = {
     sku: parsed.data.sku.trim(),
     descricao: parsed.data.name.trim(),
     gtin: parsed.data.gtin.trim(),
     unidade: parsed.data.unit.trim(),
+    tipo: "Produto",
     classeProduto: CLASSE_BY_TYPE[parsed.data.type],
   };
   if (parsed.data.type === "kit" && tinyComponents) {
