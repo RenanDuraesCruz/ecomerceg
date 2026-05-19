@@ -25,8 +25,8 @@ type SearchMode = "both" | "sku" | "name";
 
 const MODE_LABEL: Record<SearchMode, string> = {
   both: "Ambos",
-  sku: "Apenas SKU",
-  name: "Apenas nome",
+  sku: "SKU",
+  name: "Nome",
 };
 
 type Props = {
