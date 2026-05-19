@@ -1084,7 +1084,7 @@ export function ProjectDetail({
               </div>
               <div className="relative flex justify-center text-[10px] uppercase tracking-wide">
                 <span className="bg-background px-2 text-muted-foreground">
-                  Ou cadastre um produto novo no Tiny
+                  Ou cadastre um produto novo no ERP
                 </span>
               </div>
             </div>
