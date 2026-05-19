@@ -1066,7 +1066,7 @@ export function ProjectDetail({
               <Label>Buscar no Tiny</Label>
               <SkuSearchInput
                 onSelect={onAddFromTiny}
-                placeholder="SKU exato ou parte do nome..."
+                placeholder="Digite o SKU ou Nome..."
                 autoFocus
               />
             </div>

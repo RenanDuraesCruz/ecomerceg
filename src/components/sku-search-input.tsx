@@ -116,7 +116,7 @@ export function SkuSearchInput({ onSelect, placeholder, autoFocus }: Props) {
               setShowResults(true);
             }}
             onFocus={() => setShowResults(true)}
-            placeholder={placeholder ?? "SKU exato ou nome..."}
+            placeholder={placeholder ?? "Digite o SKU ou Nome..."}
             autoFocus={autoFocus}
             className="pl-8"
           />
