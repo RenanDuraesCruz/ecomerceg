@@ -41,6 +41,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SkuSearchInput } from "@/components/sku-search-input";
 import {
+  CreateTinyProductForm,
+  type CreateType,
+} from "./create-tiny-product-form";
+import {
   Table,
   TableBody,
   TableCell,
@@ -188,8 +192,9 @@ export function ProjectDetail({
   const [renameValue, setRenameValue] = useState(initial.name);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [addSku, setAddSku] = useState("");
-  const [addName, setAddName] = useState("");
+  // Quando setado, dialog mostra o form de cadastro do tipo escolhido em vez
+  // dos 3 botões. null = mostra os 3 botões (estado inicial do dialog).
+  const [createType, setCreateType] = useState<CreateType | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [deleteItemTarget, setDeleteItemTarget] = useState<{
@@ -354,26 +359,24 @@ export function ProjectDetail({
     }
   }
 
-  async function onAddSingle() {
-    const sku = addSku.trim();
-    if (!sku) return;
-    await postItems([{ sku, name: addName.trim() }]);
-    setAddSku("");
-    setAddName("");
-    setAddOpen(false);
-  }
-
   // 1-clique a partir do resultado do Tiny: já fecha o dialog e dispara o post.
   async function onAddFromTiny(opt: { sku: string; name: string }) {
     const sku = opt.sku.trim();
     if (!sku) {
-      toast.error("Produto do Tiny sem SKU. Preencha manualmente.");
+      toast.error("Produto do Tiny sem SKU. Selecione outro.");
       return;
     }
-    setAddSku("");
-    setAddName("");
     setAddOpen(false);
+    setCreateType(null);
     await postItems([{ sku, name: opt.name.trim() }]);
+  }
+
+  // Callback do <CreateTinyProductForm/> após sucesso: produto foi criado no
+  // Tiny + adicionado ao projeto. Fecha o dialog e refresca a lista.
+  async function onTinyProductCreated() {
+    setAddOpen(false);
+    setCreateType(null);
+    await refresh();
   }
 
   async function onBulk() {
@@ -855,8 +858,7 @@ export function ProjectDetail({
               <Button
                 size="sm"
                 onClick={() => {
-                  setAddSku("");
-                  setAddName("");
+                  setCreateType(null);
                   setAddOpen(true);
                 }}
               >
@@ -1053,21 +1055,27 @@ export function ProjectDetail({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+      <Dialog
+        open={addOpen}
+        onOpenChange={(open) => {
+          setAddOpen(open);
+          if (!open) setCreateType(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[640px]">
           <DialogHeader>
             <DialogTitle>Adicionar SKU</DialogTitle>
             <DialogDescription>
-              Busque um produto no Tiny ERP — ou cadastre manualmente abaixo.
+              Busque um produto existente no Tiny — ou cadastre um novo abaixo.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
             <div className="space-y-2">
               <Label>Buscar no Tiny</Label>
               <SkuSearchInput
                 onSelect={onAddFromTiny}
                 placeholder="Digite o SKU ou Nome..."
-                autoFocus
+                autoFocus={createType === null}
               />
             </div>
             <div className="relative">
@@ -1076,37 +1084,55 @@ export function ProjectDetail({
               </div>
               <div className="relative flex justify-center text-[10px] uppercase tracking-wide">
                 <span className="bg-background px-2 text-muted-foreground">
-                  Ou cadastre manualmente
+                  Ou cadastre um produto novo no Tiny
                 </span>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="add-sku">SKU</Label>
-              <Input
-                id="add-sku"
-                value={addSku}
-                onChange={(e) => setAddSku(e.target.value)}
-                placeholder="Ex.: ACAB-C40-001"
+            {createType === null ? (
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setCreateType("simples")}
+                  className="h-auto flex-col items-start gap-0.5 py-3"
+                >
+                  <span className="font-medium">Simples</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Produto comum
+                  </span>
+                </Button>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setCreateType("fabricado")}
+                  className="h-auto flex-col items-start gap-0.5 py-3"
+                >
+                  <span className="font-medium">Fabricado</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Tem matérias-primas
+                  </span>
+                </Button>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setCreateType("kit")}
+                  className="h-auto flex-col items-start gap-0.5 py-3"
+                >
+                  <span className="font-medium">Kit</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Combo de SKUs
+                  </span>
+                </Button>
+              </div>
+            ) : (
+              <CreateTinyProductForm
+                projectId={project.id}
+                type={createType}
+                onSuccess={onTinyProductCreated}
+                onCancel={() => setCreateType(null)}
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="add-name">Nome (opcional)</Label>
-              <Input
-                id="add-name"
-                value={addName}
-                onChange={(e) => setAddName(e.target.value)}
-                placeholder="Ex.: Acabamento C40 preto"
-              />
-            </div>
+            )}
           </div>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancelar
-            </DialogClose>
-            <Button onClick={onAddSingle} disabled={pending || !addSku.trim()}>
-              Adicionar
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
