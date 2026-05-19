@@ -45,7 +45,10 @@ const bodySchema = z
     },
   );
 
-const CLASSE_BY_TYPE = {
+// Tiny v3: campo `tipo` carrega a classe do produto. Valores únicos por
+// caractere (confirmado via GET /produtos retornando "tipo":"F" pra fabricado).
+// Não usa "classeProduto" — essa era a nomenclatura da v2.
+const TIPO_BY_TYPE = {
   simples: "S",
   fabricado: "F",
   kit: "K",
@@ -129,16 +132,14 @@ export async function POST(request: Request) {
     }),
   );
 
-  // Tiny v3: `tipo` é obrigatório e usa palavra inteira em vez da sigla "P"/"S"
-  // da v2. "Produto" (vs "Serviço"). `classeProduto` carrega a sub-categoria
-  // (Simples/Fabricado/Kit) — Tiny v3 também espera palavra inteira.
+  // Tiny v3 espelha o GET /produtos: `tipo` é "S" | "F" | "K" (não há
+  // `classeProduto` separado). Confirmed via inspect-tiny-raw.ts.
   const tinyPayload: Record<string, unknown> = {
     sku: parsed.data.sku.trim(),
     descricao: parsed.data.name.trim(),
     gtin: parsed.data.gtin.trim(),
     unidade: parsed.data.unit.trim(),
-    tipo: "Produto",
-    classeProduto: CLASSE_BY_TYPE[parsed.data.type],
+    tipo: TIPO_BY_TYPE[parsed.data.type],
   };
   if (parsed.data.type === "kit" && tinyComponents) {
     tinyPayload.kit = tinyComponents;
