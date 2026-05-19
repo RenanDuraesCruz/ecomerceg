@@ -43,19 +43,16 @@ export async function GET(request: Request) {
     Math.max(1, Number(url.searchParams.get("limit") ?? "20")),
   );
 
-  // Busca: match parcial em name, EXATO em sku. SKU exato evita falsos
-  // positivos quando há famílias com prefixo comum (ex.: "C40-001" não pode
-  // aparecer ao buscar "C40"). GTIN guardado mas fora da busca textual.
+  // Busca: APENAS match exato em sku. Match por nome (contains) foi removido
+  // porque polui o resultado quando o termo aparece no nome de produtos não
+  // relacionados (ex.: buscar "12" pegava "Parafuso 12mm", "Suporte 12V", etc.).
+  // O usuário sempre tem o SKU exato em mão (cola do ERP, etiqueta, etc.).
   const products = await prisma.tinyProduct.findMany({
     where: {
       accountId: account.id,
       active: true,
-      OR: [
-        { name: { contains: q } },
-        { sku: q },
-      ],
+      sku: q,
     },
-    orderBy: { name: "asc" },
     take: limit,
     select: { externalId: true, sku: true, name: true, gtin: true },
   });
