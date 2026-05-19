@@ -129,12 +129,14 @@ export async function POST(request: Request) {
     }),
   );
 
+  // `tipo` foi removido — Tiny v3 rejeita "P" e o classeProduto já carrega
+  // a sub-categoria (S/F/K). Se a API exigir tipo, o erro de validação vai
+  // dizer (e a UI mostra inline).
   const tinyPayload: Record<string, unknown> = {
     sku: parsed.data.sku.trim(),
     descricao: parsed.data.name.trim(),
     gtin: parsed.data.gtin.trim(),
     unidade: parsed.data.unit.trim(),
-    tipo: "P",
     classeProduto: CLASSE_BY_TYPE[parsed.data.type],
   };
   if (parsed.data.type === "kit" && tinyComponents) {
@@ -143,6 +145,18 @@ export async function POST(request: Request) {
   if (parsed.data.type === "fabricado" && tinyComponents) {
     tinyPayload.producao = tinyComponents;
   }
+
+  // Mapeia campo do Tiny → campo do form. Campos internos (que não existem no
+  // form) viram banner global.
+  const TINY_FIELD_TO_FORM: Record<string, string> = {
+    sku: "sku",
+    descricao: "name",
+    nome: "name",
+    gtin: "gtin",
+    unidade: "unit",
+    kit: "components",
+    producao: "components",
+  };
 
   let tinyResponse: TinyCreateResponse;
   try {
@@ -153,9 +167,31 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     if (err instanceof TinyFetchError) {
+      // Tiny devolve: { mensagem, detalhes: [{campo, mensagem}] }. Pegamos
+      // o primeiro detalhe e tentamos mapear pra campo do form.
+      let formField: string | null = null;
+      let humanMessage = err.body || err.message;
+      try {
+        const parsed = JSON.parse(err.body ?? "") as {
+          mensagem?: string;
+          detalhes?: { campo?: string; mensagem?: string }[];
+        };
+        const first = parsed.detalhes?.[0];
+        if (first?.campo) {
+          formField = TINY_FIELD_TO_FORM[first.campo] ?? null;
+          humanMessage = first.mensagem
+            ? `${first.campo}: ${first.mensagem}`
+            : parsed.mensagem ?? humanMessage;
+        } else if (parsed.mensagem) {
+          humanMessage = parsed.mensagem;
+        }
+      } catch {
+        // body não é JSON — usa raw mesmo.
+      }
       return Response.json(
         {
-          error: `Tiny rejeitou: ${err.body || err.message}`,
+          error: humanMessage,
+          field: formField,
           tinyStatus: err.status,
         },
         { status: 422 },
