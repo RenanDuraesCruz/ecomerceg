@@ -1066,7 +1066,7 @@ export function ProjectDetail({
           <DialogHeader>
             <DialogTitle>Adicionar SKU</DialogTitle>
             <DialogDescription>
-              Busque um produto existente no Tiny — ou cadastre um novo abaixo.
+              Busque um produto existente no ERP — ou cadastre um novo abaixo.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
