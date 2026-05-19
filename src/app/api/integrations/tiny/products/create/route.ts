@@ -141,14 +141,13 @@ export async function POST(request: Request) {
     unidade: parsed.data.unit.trim(),
     tipo: TIPO_BY_TYPE[parsed.data.type],
   };
-  // Tiny v3: `kit` e `producao` são objetos (XxxRequestModel) com array
-  // aninhado em `produtos`. Iterações que validamos:
-  //   1. Array direto → "tipo 'array' não é válido para 'producao'"
-  //   2. { itens: [...] } → "Informe ao menos um produto..."
-  //   3. { produtos: [...] } → forma correta (deduzida pela mensagem 2).
-  // `producao` aceita também `etapas` (etapas de produção) — não usamos.
+  // Tiny v3 trata `kit` e `producao` com estruturas DIFERENTES (validado via
+  // inspect-tiny-kit.ts em um kit real):
+  //   - kit:      array flat de [{ produto: {id}, quantidade }, ...]
+  //   - producao: objeto { produtos: [{ produto: {id}, quantidade }] }
+  // Tentar enviar `kit` como objeto causa "Internal Server Error" no Tiny.
   if (parsed.data.type === "kit" && tinyComponents) {
-    tinyPayload.kit = { produtos: tinyComponents };
+    tinyPayload.kit = tinyComponents;
   }
   if (parsed.data.type === "fabricado" && tinyComponents) {
     tinyPayload.producao = { produtos: tinyComponents };
