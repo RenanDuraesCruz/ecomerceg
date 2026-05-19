@@ -1284,3 +1284,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    4b9a8e9..cb900b6  HEAD -> main
 [2026-05-19T20:05:41Z] pushed cb900b6
+[main abca2da] auto: 2026-05-19T20:22:38Z
+ 6 files changed, 469 insertions(+), 2 deletions(-)
+ create mode 100644 prisma/migrations/20260519202002_add_ad_attributes/migration.sql
+ create mode 100644 src/app/api/integrations/mercadolivre/categories/[id]/attributes/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   cb900b6..abca2da  HEAD -> main
+[2026-05-19T20:22:40Z] pushed abca2da

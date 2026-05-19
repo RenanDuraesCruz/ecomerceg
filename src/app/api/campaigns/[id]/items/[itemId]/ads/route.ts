@@ -107,6 +107,8 @@ export async function GET(
       categoryOverride: true,
       attributesJson: true,
       attributesOverride: true,
+      packagingJson: true,
+      packagingOverride: true,
       updatedAt: true,
     },
   });
@@ -133,6 +135,8 @@ const putSchema = z.object({
   categoryOverride: z.boolean().optional(),
   attributesJson: z.string().max(20000).nullable().optional(),
   attributesOverride: z.boolean().optional(),
+  packagingJson: z.string().max(4000).nullable().optional(),
+  packagingOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -195,6 +199,8 @@ export async function PUT(
     categoryOverride: parsed.data.categoryOverride ?? false,
     attributesJson: parsed.data.attributesJson ?? null,
     attributesOverride: parsed.data.attributesOverride ?? false,
+    packagingJson: parsed.data.packagingJson ?? null,
+    packagingOverride: parsed.data.packagingOverride ?? false,
   };
 
   const ad = existing

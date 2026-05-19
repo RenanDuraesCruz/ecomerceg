@@ -402,6 +402,12 @@ model CampaignItemAd {
   // pro bloco inteiro (per-atributo fica pra V2 se precisar).
   attributesJson      String?
   attributesOverride  Boolean  @default(false)
+  // Embalagem + dimensões. JSON com o flow completo perguntado ao seller:
+  //  { hasFactoryBox, factoryBox?{h,w,d,wg}, hasExtraPackaging?, shipping?{h,w,d,wg} }
+  // Quando hasExtraPackaging=false e tem factoryBox, shipping = factoryBox.
+  // Dimensões em cm, peso em kg (padrão ML).
+  packagingJson       String?
+  packagingOverride   Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

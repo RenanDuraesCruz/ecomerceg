@@ -49,7 +49,34 @@ type AdRow = {
   categoryOverride: boolean;
   attributesJson: string | null;
   attributesOverride: boolean;
+  packagingJson: string | null;
+  packagingOverride: boolean;
 };
+
+type Dimensions = {
+  height?: number | null;
+  width?: number | null;
+  depth?: number | null;
+  weight?: number | null;
+};
+
+type PackagingData = {
+  hasFactoryBox: boolean | null;
+  factoryBox?: Dimensions;
+  hasExtraPackaging?: boolean | null;
+  shipping?: Dimensions;
+};
+
+function parsePackaging(json: string | null): PackagingData {
+  if (!json) return { hasFactoryBox: null };
+  try {
+    const parsed = JSON.parse(json) as PackagingData;
+    if (parsed && typeof parsed === "object") return parsed;
+  } catch {
+    // ignora
+  }
+  return { hasFactoryBox: null };
+}
 
 // Schema dos atributos vindos do `/api/integrations/mercadolivre/categories/{id}/attributes`.
 type MlAttribute = {
@@ -141,6 +168,10 @@ export function CampaignItemAdDialog({
   // Definição dos atributos da categoria atual (vem do ML; carregado on demand).
   const [attrDefs, setAttrDefs] = useState<MlAttribute[]>([]);
   const [attrLoading, setAttrLoading] = useState(false);
+  const [packaging, setPackaging] = useState<PackagingData>({
+    hasFactoryBox: null,
+  });
+  const [packagingOverride, setPackagingOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -193,6 +224,8 @@ export function CampaignItemAdDialog({
     setCategoryOverride(row?.categoryOverride ?? false);
     setAttrValues(parseAttrs(row?.attributesJson ?? null));
     setAttrOverride(row?.attributesOverride ?? false);
+    setPackaging(parsePackaging(row?.packagingJson ?? null));
+    setPackagingOverride(row?.packagingOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -221,6 +254,11 @@ export function CampaignItemAdDialog({
                 ? JSON.stringify(attrValues)
                 : null,
             attributesOverride: isAllScope ? true : attrOverride,
+            packagingJson:
+              packaging.hasFactoryBox === null
+                ? null
+                : JSON.stringify(packaging),
+            packagingOverride: isAllScope ? true : packagingOverride,
           }),
         },
       );
@@ -274,6 +312,14 @@ export function CampaignItemAdDialog({
     [isAllScope, attrOverride, attrValues, defaultAd?.attributesJson],
   );
   const attrFieldEnabled = isAllScope || attrOverride;
+  const effectivePackaging = useMemo<PackagingData>(
+    () =>
+      isAllScope || packagingOverride
+        ? packaging
+        : parsePackaging(defaultAd?.packagingJson ?? null),
+    [isAllScope, packagingOverride, packaging, defaultAd?.packagingJson],
+  );
+  const packagingFieldEnabled = isAllScope || packagingOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
@@ -470,9 +516,24 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Embalagem e dimensões"
+                isAllScope={isAllScope}
+                override={packagingOverride}
+                onOverrideChange={setPackagingOverride}
+                defaultValue=""
+              >
+                <PackagingForm
+                  value={effectivePackaging}
+                  disabled={!packagingFieldEnabled}
+                  onChange={setPackaging}
+                />
+              </FieldGroup>
+            )}
+
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Próximas iterações: condição (novo/usado), embalagem
-              (fábrica/envio), dimensões, peso, fotos.
+              Próximas iterações: condição (novo/usado), fotos.
             </div>
           </div>
         )}
@@ -669,6 +730,230 @@ function CategoryPickerDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PackagingForm({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: PackagingData;
+  disabled: boolean;
+  onChange: (next: PackagingData) => void;
+}) {
+  function setHasFactoryBox(v: boolean) {
+    onChange({
+      hasFactoryBox: v,
+      factoryBox: v ? value.factoryBox ?? {} : undefined,
+      hasExtraPackaging: v ? value.hasExtraPackaging ?? null : null,
+      shipping: v ? value.shipping : value.shipping ?? {},
+    });
+  }
+  function setHasExtra(v: boolean) {
+    onChange({
+      ...value,
+      hasExtraPackaging: v,
+      shipping: v ? value.shipping ?? {} : undefined,
+    });
+  }
+  function setFactoryDim(field: keyof Dimensions, n: number | null) {
+    onChange({
+      ...value,
+      factoryBox: { ...(value.factoryBox ?? {}), [field]: n },
+    });
+  }
+  function setShippingDim(field: keyof Dimensions, n: number | null) {
+    onChange({
+      ...value,
+      shipping: { ...(value.shipping ?? {}), [field]: n },
+    });
+  }
+
+  const yes = value.hasFactoryBox === true;
+  const no = value.hasFactoryBox === false;
+  const extraYes = value.hasExtraPackaging === true;
+  const extraNo = value.hasExtraPackaging === false;
+
+  return (
+    <div className="space-y-3 rounded-md border bg-muted/10 p-3">
+      <div className="space-y-1">
+        <p className="text-[12px] font-medium">
+          Seu produto tem uma caixa, saco ou embalagem de fábrica?
+        </p>
+        <div className="flex gap-2">
+          <RadioPill
+            label="Sim"
+            selected={yes}
+            disabled={disabled}
+            onClick={() => setHasFactoryBox(true)}
+          />
+          <RadioPill
+            label="Não"
+            selected={no}
+            disabled={disabled}
+            onClick={() => setHasFactoryBox(false)}
+          />
+        </div>
+      </div>
+
+      {yes && (
+        <>
+          <DimensionsGrid
+            title="Embalagem de fábrica"
+            value={value.factoryBox ?? {}}
+            disabled={disabled}
+            onChange={setFactoryDim}
+          />
+          <div className="space-y-1">
+            <p className="text-[12px] font-medium">
+              Vai incluir uma embalagem adicional pra enviar ao comprador?
+            </p>
+            <div className="flex gap-2">
+              <RadioPill
+                label="Sim, vou adicionar"
+                selected={extraYes}
+                disabled={disabled}
+                onClick={() => setHasExtra(true)}
+              />
+              <RadioPill
+                label="Não, envio com a de fábrica"
+                selected={extraNo}
+                disabled={disabled}
+                onClick={() => setHasExtra(false)}
+              />
+            </div>
+          </div>
+          {extraYes && (
+            <DimensionsGrid
+              title="Embalagem final de envio"
+              value={value.shipping ?? {}}
+              disabled={disabled}
+              onChange={setShippingDim}
+            />
+          )}
+          {extraNo && (
+            <p className="text-[11px] italic text-muted-foreground">
+              Dimensões de envio iguais às de fábrica.
+            </p>
+          )}
+        </>
+      )}
+
+      {no && (
+        <DimensionsGrid
+          title="Dimensões de envio"
+          value={value.shipping ?? {}}
+          disabled={disabled}
+          onChange={setShippingDim}
+        />
+      )}
+    </div>
+  );
+}
+
+function DimensionsGrid({
+  title,
+  value,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  value: Dimensions;
+  disabled: boolean;
+  onChange: (field: keyof Dimensions, n: number | null) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] font-medium text-muted-foreground">{title}</p>
+      <div className="grid grid-cols-4 gap-2">
+        <DimInput
+          label="Altura (cm)"
+          value={value.height ?? null}
+          disabled={disabled}
+          onChange={(n) => onChange("height", n)}
+        />
+        <DimInput
+          label="Largura (cm)"
+          value={value.width ?? null}
+          disabled={disabled}
+          onChange={(n) => onChange("width", n)}
+        />
+        <DimInput
+          label="Profundidade (cm)"
+          value={value.depth ?? null}
+          disabled={disabled}
+          onChange={(n) => onChange("depth", n)}
+        />
+        <DimInput
+          label="Peso (kg)"
+          value={value.weight ?? null}
+          disabled={disabled}
+          onChange={(n) => onChange("weight", n)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function DimInput({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  disabled: boolean;
+  onChange: (n: number | null) => void;
+}) {
+  return (
+    <div className="space-y-0.5">
+      <Label className="text-[10px] text-muted-foreground">{label}</Label>
+      <Input
+        type="number"
+        step="0.01"
+        min="0"
+        inputMode="decimal"
+        value={value ?? ""}
+        disabled={disabled}
+        onChange={(e) => {
+          const raw = e.target.value;
+          if (!raw) return onChange(null);
+          const n = Number(raw);
+          onChange(Number.isFinite(n) ? n : null);
+        }}
+        className="h-8 text-right"
+      />
+    </div>
+  );
+}
+
+function RadioPill({
+  label,
+  selected,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50",
+        selected
+          ? "border-accent bg-accent/10 text-foreground"
+          : "border-border bg-muted text-muted-foreground hover:bg-muted/70",
+      )}
+    >
+      {label}
+    </button>
   );
 }
 
