@@ -43,16 +43,19 @@ export async function GET(request: Request) {
     Math.max(1, Number(url.searchParams.get("limit") ?? "20")),
   );
 
-  // Busca: APENAS match exato em sku. Match por nome (contains) foi removido
-  // porque polui o resultado quando o termo aparece no nome de produtos não
-  // relacionados (ex.: buscar "12" pegava "Parafuso 12mm", "Suporte 12V", etc.).
-  // O usuário sempre tem o SKU exato em mão (cola do ERP, etiqueta, etc.).
+  // Busca: SKU exato OU nome parcial. SKU exato evita falsos positivos quando
+  // o termo digitado é um prefixo numérico (ex.: "12" não deve casar com
+  // "12345"). Nome parcial permite encontrar o produto sem decorar o SKU.
   const products = await prisma.tinyProduct.findMany({
     where: {
       accountId: account.id,
       active: true,
-      sku: q,
+      OR: [
+        { sku: q },
+        { name: { contains: q } },
+      ],
     },
+    orderBy: { name: "asc" },
     take: limit,
     select: { externalId: true, sku: true, name: true, gtin: true },
   });
