@@ -29,9 +29,10 @@ export async function GET(request: Request) {
   if (q.length < 2) {
     return Response.json({ items: [] });
   }
+  // ML domain_discovery aceita limit em [1, 8] — qualquer outro valor 400s.
   const limit = Math.min(
-    20,
-    Math.max(1, Number(url.searchParams.get("limit") ?? "10")),
+    8,
+    Math.max(1, Number(url.searchParams.get("limit") ?? "8")),
   );
 
   const account = await prisma.integrationAccount.findFirst({
