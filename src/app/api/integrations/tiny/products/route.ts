@@ -18,14 +18,28 @@ type ResultItem = {
   cost: number | null;
 };
 
-// Extrai o preço de custo do payload bruto do Tiny (campo `precoCusto`
-// na API v3). Tolerante a string "12,34" ou number direto.
+// Extrai o preço de custo do payload bruto do Tiny.
+//
+// Tiny v3 retorna `precoCusto`/`precoCustoMedio` aninhados dentro de `precos`:
+//   { precos: { preco, precoPromocional, precoCusto, precoCustoMedio } }
+//
+// Mantemos fallback pro top-level e snake_case por compat com payloads
+// antigos. Tolerante a string "12,34" ou number direto.
 function extractCost(raw: string | null): number | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const v = parsed.precoCusto ?? parsed.preco_custo ?? parsed.precoCustoMedio;
-    if (typeof v === "number" && Number.isFinite(v)) return v;
+    const precos =
+      parsed.precos && typeof parsed.precos === "object"
+        ? (parsed.precos as Record<string, unknown>)
+        : null;
+    const v =
+      precos?.precoCusto ??
+      precos?.precoCustoMedio ??
+      parsed.precoCusto ??
+      parsed.preco_custo ??
+      parsed.precoCustoMedio;
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
     if (typeof v === "string") {
       const n = Number(v.replace(/\./g, "").replace(",", "."));
       return Number.isFinite(n) && n > 0 ? n : null;

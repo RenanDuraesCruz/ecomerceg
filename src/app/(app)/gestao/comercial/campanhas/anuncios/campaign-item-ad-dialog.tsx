@@ -2226,9 +2226,11 @@ function PriceCalculator({
 
   const taxAmount =
     salePrice && taxPercent ? (salePrice * taxPercent) / 100 : 0;
-  // Frete só entra na margem do vendedor quando ele oferece frete grátis;
-  // senão o comprador paga e não afeta o lucro do vendedor.
-  const sellerShippingCost = freeShipping ? (shippingInfo?.sellerCost ?? 0) : 0;
+  // Frete SEMPRE entra na margem quando ML retorna valor > 0. ML pode cobrar
+  // taxa do vendedor mesmo sem free shipping marcado (taxa de envio variável
+  // pós-março/2026 em produtos < R$ 79 com Mercado Envios). O `sellerCost`
+  // do endpoint já reflete o que efetivamente sai do bolso do vendedor.
+  const sellerShippingCost = shippingInfo?.sellerCost ?? 0;
   const totalCosts =
     (cost ?? 0) + (commission?.amount ?? 0) + sellerShippingCost + taxAmount;
   const margin = salePrice != null ? salePrice - totalCosts : null;
@@ -2438,16 +2440,36 @@ function ShippingRow({
       </div>
     );
   }
+  // Sem free shipping: comprador paga o `listCost`, mas o vendedor pode
+  // pagar uma parcela (`sellerCost`) via taxa de envio variável ML —
+  // comum em produtos < R$ 79 com Mercado Envios.
+  const sellerPaysAnyway = info && info.sellerCost > 0;
   return (
-    <div className="flex items-start justify-between gap-2 text-muted-foreground">
+    <div className="flex items-start justify-between gap-2">
       <div className="flex-1">
-        <p>Frete (cliente paga)</p>
-        <p className="text-[10px] italic">
-          Estimativa pro comprador · não afeta sua margem
+        <p className={cn(!sellerPaysAnyway && "text-muted-foreground")}>
+          Frete
+          {sellerPaysAnyway && (
+            <span className="ml-1 text-[10px] italic text-foreground/70">
+              taxa ML cobrada do vendedor
+            </span>
+          )}
         </p>
+        {info && (
+          <p className="text-[10px] text-muted-foreground/80">
+            Cliente paga {formatBRL(info.listCost)} no checkout
+            {sellerPaysAnyway && ` · você paga ${formatBRL(info.sellerCost)} ao ML`}
+          </p>
+        )}
       </div>
       <span className="font-mono">
-        {loading ? "…" : info ? formatBRL(info.listCost) : "—"}
+        {loading
+          ? "…"
+          : info
+            ? sellerPaysAnyway
+              ? formatBRL(info.sellerCost)
+              : formatBRL(0)
+            : "—"}
       </span>
     </div>
   );
