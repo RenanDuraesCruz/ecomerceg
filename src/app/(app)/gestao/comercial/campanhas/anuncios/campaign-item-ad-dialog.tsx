@@ -1536,6 +1536,42 @@ function shippingSummary(s: ShippingData) {
   return parts.join(" + ");
 }
 
+// Thumb com retry automático: ML demora alguns segundos pra processar a
+// imagem (especialmente uploads via URL). Se o load falha, espera 2s e
+// tenta de novo até 4 vezes antes de mostrar placeholder.
+function PictureThumb({ pic, idx }: { pic: Picture; idx: number }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const MAX_ATTEMPTS = 4;
+  const baseUrl = pictureDisplayUrl(pic);
+  // Query string força re-fetch ignorando cache do navegador a cada retry.
+  const src = attempt === 0 ? baseUrl : `${baseUrl}?retry=${attempt}`;
+  return (
+    <>
+      {failed ? (
+        <div className="flex h-full w-full items-center justify-center bg-muted text-[9px] text-muted-foreground">
+          Processando…
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={`Foto ${idx + 1}`}
+          className="h-full w-full object-cover"
+          onError={() => {
+            if (attempt + 1 >= MAX_ATTEMPTS) {
+              setFailed(true);
+              return;
+            }
+            const next = attempt + 1;
+            setTimeout(() => setAttempt(next), 2000 * next);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 function PhotosForm({
   pictures,
   disabled,
@@ -1660,12 +1696,7 @@ function PhotosForm({
               key={p.id}
               className="group relative aspect-square overflow-hidden rounded border bg-background"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={pictureDisplayUrl(p)}
-                alt={`Foto ${idx + 1}`}
-                className="h-full w-full object-cover"
-              />
+              <PictureThumb pic={p} idx={idx} />
               {idx === 0 && (
                 <span className="absolute left-1 top-1 rounded bg-accent/90 px-1 py-0.5 text-[8px] font-semibold uppercase text-foreground">
                   Capa
