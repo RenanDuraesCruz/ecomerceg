@@ -1345,3 +1345,10 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    6ada886..e05c5cc  HEAD -> main
 [2026-05-20T17:02:20Z] pushed e05c5cc
+[main 7f2c989] auto: 2026-05-20T17:24:24Z
+ 6 files changed, 399 insertions(+), 1 deletion(-)
+ create mode 100644 prisma/migrations/20260520172114_add_ad_pictures/migration.sql
+ create mode 100644 src/app/api/integrations/mercadolivre/pictures/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   e05c5cc..7f2c989  HEAD -> main
+[2026-05-20T17:24:26Z] pushed 7f2c989

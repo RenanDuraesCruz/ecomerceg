@@ -15,10 +15,22 @@ const MAX_BYTES = 10 * 1024 * 1024; // 10 MB — ML aceita até 32MB mas segura 
 
 type MlPictureResponse = {
   id: string;
-  source?: string;
-  secure_url?: string;
-  variations?: { size?: string; url?: string; secure_url?: string }[];
+  source?: string | null;
+  secure_url?: string | null;
+  url?: string | null;
+  variations?: {
+    size?: string;
+    url?: string | null;
+    secure_url?: string | null;
+  }[];
 };
+
+// Constrói URL canônica da CDN a partir do picture id. ML expõe imagens em
+// `https://http2.mlstatic.com/D_<id>-O.jpg` (original). Usado como fallback
+// quando `source`/`secure_url`/`variations` vêm vazios na resposta.
+function buildCanonicalUrl(id: string) {
+  return `https://http2.mlstatic.com/D_${id}-O.jpg`;
+}
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -96,11 +108,24 @@ export async function POST(request: Request) {
       `/pictures/items/upload`,
       { method: "POST", body: uploadForm },
     );
-    return Response.json({
-      id: json.id,
-      url: json.source ?? null,
-      secureUrl: json.secure_url ?? json.source ?? null,
-    });
+    // ML às vezes devolve `source`/`secure_url` no top-level; outras vezes só
+    // popula `variations[]`. Quando nada vier, fallback pra URL canônica
+    // construída a partir do id.
+    const fromVariations =
+      json.variations?.find((v) => v.secure_url || v.url) ?? undefined;
+    const secureUrl =
+      json.secure_url ??
+      fromVariations?.secure_url ??
+      json.source ??
+      fromVariations?.url ??
+      buildCanonicalUrl(json.id);
+    const url =
+      json.source ??
+      fromVariations?.url ??
+      json.secure_url ??
+      fromVariations?.secure_url ??
+      buildCanonicalUrl(json.id);
+    return Response.json({ id: json.id, url, secureUrl });
   } catch (err) {
     if (err instanceof MlFetchError) {
       return Response.json(

@@ -80,6 +80,12 @@ function parsePictures(json: string | null): Picture[] {
 
 const MAX_PICTURES = 10;
 
+// Constrói URL canônica da CDN do ML a partir do picture id. Usado quando
+// o upload veio com `url`/`secureUrl` nulos (ML às vezes não devolve).
+function pictureDisplayUrl(p: Picture): string {
+  return p.secureUrl || p.url || `https://http2.mlstatic.com/D_${p.id}-O.jpg`;
+}
+
 type Condition = "new" | "used";
 type ListingTypeId = "gold_special" | "gold_pro";
 
@@ -1614,7 +1620,7 @@ function PhotosForm({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={p.secureUrl ?? p.url ?? ""}
+                src={pictureDisplayUrl(p)}
                 alt={`Foto ${idx + 1}`}
                 className="h-full w-full object-cover"
               />
