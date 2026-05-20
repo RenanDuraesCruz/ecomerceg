@@ -391,7 +391,7 @@ export function CampaignItemAdDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[640px]">
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle>Editar anúncio</DialogTitle>
           <DialogDescription>
@@ -403,6 +403,7 @@ export function CampaignItemAdDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <div className="-mx-4 flex-1 overflow-y-auto px-4">
         {loading ? (
           <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Carregando…
@@ -583,6 +584,7 @@ export function CampaignItemAdDialog({
             </div>
           </div>
         )}
+        </div>
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Fechar</DialogClose>
