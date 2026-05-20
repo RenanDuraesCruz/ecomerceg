@@ -412,6 +412,18 @@ model CampaignItemAd {
   // não expomos). Default canônico é "new" — quase tudo que vendemos é novo.
   condition           String?
   conditionOverride   Boolean  @default(false)
+  // Tipo de anúncio ML: "gold_special" (Clássico) | "gold_pro" (Premium).
+  // Default canônico: Clássico (`gold_special`). Free/silver/bronze ignorados.
+  listingTypeId       String?
+  listingTypeOverride Boolean  @default(false)
+  // Opções de envio ML serializadas: `{flex, freeShipping, localPickUp}` —
+  // mapeadas no payload de `POST /items` pra `shipping.tags=["self_service_in"]`
+  // (Flex), `shipping.free_shipping`, `shipping.local_pick_up`.
+  shippingJson        String?
+  shippingOverride    Boolean  @default(false)
+  // ID do vídeo do YouTube (11 chars). Persistimos só o id; URL é reconstruída.
+  videoId             String?
+  videoOverride       Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

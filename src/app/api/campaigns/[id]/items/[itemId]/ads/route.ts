@@ -111,6 +111,12 @@ export async function GET(
       packagingOverride: true,
       condition: true,
       conditionOverride: true,
+      listingTypeId: true,
+      listingTypeOverride: true,
+      shippingJson: true,
+      shippingOverride: true,
+      videoId: true,
+      videoOverride: true,
       updatedAt: true,
     },
   });
@@ -141,6 +147,16 @@ const putSchema = z.object({
   packagingOverride: z.boolean().optional(),
   condition: z.enum(["new", "used"]).nullable().optional(),
   conditionOverride: z.boolean().optional(),
+  listingTypeId: z.enum(["gold_special", "gold_pro"]).nullable().optional(),
+  listingTypeOverride: z.boolean().optional(),
+  shippingJson: z.string().max(500).nullable().optional(),
+  shippingOverride: z.boolean().optional(),
+  videoId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{11}$/, "ID YouTube inválido")
+    .nullable()
+    .optional(),
+  videoOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -207,6 +223,12 @@ export async function PUT(
     packagingOverride: parsed.data.packagingOverride ?? false,
     condition: parsed.data.condition ?? null,
     conditionOverride: parsed.data.conditionOverride ?? false,
+    listingTypeId: parsed.data.listingTypeId ?? null,
+    listingTypeOverride: parsed.data.listingTypeOverride ?? false,
+    shippingJson: parsed.data.shippingJson ?? null,
+    shippingOverride: parsed.data.shippingOverride ?? false,
+    videoId: parsed.data.videoId ?? null,
+    videoOverride: parsed.data.videoOverride ?? false,
   };
 
   const ad = existing

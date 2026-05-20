@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
 // Atributos/características da categoria ML.
-// `/categories/{id}/attributes` devolve a lista COMPLETA — pra UI inicial
-// filtramos pelos `tags.required` ou `tags.catalog_required`, descartando
-// `hidden`/`read_only`/`variation_attribute`. Em V2 podemos liberar
-// "opcionais" via toggle.
+// `/categories/{id}/attributes` devolve a lista COMPLETA — retornamos todos
+// os editáveis (descartando `hidden`/`read_only`/`variation_attribute`/`fixed`).
+// UI separa obrigatórios (`required || catalog_required`) dos opcionais; ordena
+// opcionais por `relevance` (1 = mais importante).
 
 type AttributeTag = {
   required?: boolean;
@@ -14,6 +14,7 @@ type AttributeTag = {
   hidden?: boolean;
   read_only?: boolean;
   variation_attribute?: boolean;
+  fixed?: boolean;
   [k: string]: unknown;
 };
 
@@ -33,6 +34,9 @@ type RawAttribute = {
   tags?: AttributeTag;
   // Validações úteis pra UI (tamanho máximo string, etc.)
   value_max_length?: number;
+  // ML expõe `relevance` em alguns atributos (1-5, menor = mais importante).
+  // Quando ausente, tratamos como 99 pra mandar pro fim da lista.
+  relevance?: number;
 };
 
 export async function GET(
@@ -76,9 +80,12 @@ export async function GET(
     );
     const filtered = (all ?? []).filter((a) => {
       const tags = a.tags ?? {};
-      if (tags.hidden || tags.read_only || tags.variation_attribute)
-        return false;
-      return Boolean(tags.required || tags.catalog_required);
+      return !(
+        tags.hidden ||
+        tags.read_only ||
+        tags.variation_attribute ||
+        tags.fixed
+      );
     });
     return Response.json({
       attributes: filtered.map((a) => ({
@@ -91,6 +98,10 @@ export async function GET(
         hint: a.hint ?? null,
         maxLength: a.value_max_length ?? null,
         required: Boolean(a.tags?.required || a.tags?.catalog_required),
+        relevance:
+          typeof a.relevance === "number" && a.relevance > 0
+            ? a.relevance
+            : 99,
       })),
     });
   } catch (err) {

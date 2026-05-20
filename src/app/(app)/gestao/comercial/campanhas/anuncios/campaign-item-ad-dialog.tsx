@@ -53,9 +53,52 @@ type AdRow = {
   packagingOverride: boolean;
   condition: "new" | "used" | null;
   conditionOverride: boolean;
+  listingTypeId: "gold_special" | "gold_pro" | null;
+  listingTypeOverride: boolean;
+  shippingJson: string | null;
+  shippingOverride: boolean;
+  videoId: string | null;
+  videoOverride: boolean;
 };
 
 type Condition = "new" | "used";
+type ListingTypeId = "gold_special" | "gold_pro";
+
+type ShippingData = {
+  flex: boolean;
+  freeShipping: boolean;
+  localPickUp: boolean;
+};
+
+function parseShipping(json: string | null): ShippingData {
+  if (!json) return { flex: false, freeShipping: false, localPickUp: false };
+  try {
+    const p = JSON.parse(json) as Partial<ShippingData>;
+    return {
+      flex: Boolean(p?.flex),
+      freeShipping: Boolean(p?.freeShipping),
+      localPickUp: Boolean(p?.localPickUp),
+    };
+  } catch {
+    return { flex: false, freeShipping: false, localPickUp: false };
+  }
+}
+
+function shippingHasAny(s: ShippingData) {
+  return s.flex || s.freeShipping || s.localPickUp;
+}
+
+// Extrai id do YouTube. Aceita id puro (11 chars), URL `youtube.com/watch?v=`
+// ou `youtu.be/`. Retorna null se não casar.
+function extractYoutubeId(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const m = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
+  );
+  return m?.[1] ?? null;
+}
 
 type Dimensions = {
   height?: number | null;
@@ -93,6 +136,7 @@ type MlAttribute = {
   hint: string | null;
   maxLength: number | null;
   required: boolean;
+  relevance: number;
 };
 
 // Estrutura que persistimos em `attributesJson` (mapa id → valor).
@@ -178,6 +222,21 @@ export function CampaignItemAdDialog({
   const [packagingOverride, setPackagingOverride] = useState(false);
   const [conditionValue, setConditionValue] = useState<Condition | null>(null);
   const [conditionOverride, setConditionOverride] = useState(false);
+  const [listingTypeIdValue, setListingTypeIdValue] =
+    useState<ListingTypeId | null>(null);
+  const [listingTypeOverride, setListingTypeOverride] = useState(false);
+  const [listingTypes, setListingTypes] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [shipping, setShipping] = useState<ShippingData>({
+    flex: false,
+    freeShipping: false,
+    localPickUp: false,
+  });
+  const [shippingOverride, setShippingOverride] = useState(false);
+  const [videoIdValue, setVideoIdValue] = useState<string | null>(null);
+  const [videoInputRaw, setVideoInputRaw] = useState("");
+  const [videoOverride, setVideoOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -234,6 +293,13 @@ export function CampaignItemAdDialog({
     setPackagingOverride(row?.packagingOverride ?? false);
     setConditionValue(row?.condition ?? null);
     setConditionOverride(row?.conditionOverride ?? false);
+    setListingTypeIdValue(row?.listingTypeId ?? null);
+    setListingTypeOverride(row?.listingTypeOverride ?? false);
+    setShipping(parseShipping(row?.shippingJson ?? null));
+    setShippingOverride(row?.shippingOverride ?? false);
+    setVideoIdValue(row?.videoId ?? null);
+    setVideoInputRaw(row?.videoId ?? "");
+    setVideoOverride(row?.videoOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -269,6 +335,14 @@ export function CampaignItemAdDialog({
             packagingOverride: isAllScope ? true : packagingOverride,
             condition: conditionValue,
             conditionOverride: isAllScope ? true : conditionOverride,
+            listingTypeId: listingTypeIdValue,
+            listingTypeOverride: isAllScope ? true : listingTypeOverride,
+            shippingJson: shippingHasAny(shipping)
+              ? JSON.stringify(shipping)
+              : null,
+            shippingOverride: isAllScope ? true : shippingOverride,
+            videoId: videoIdValue,
+            videoOverride: isAllScope ? true : videoOverride,
           }),
         },
       );
@@ -335,6 +409,22 @@ export function CampaignItemAdDialog({
       ? conditionValue
       : (defaultAd?.condition ?? null);
   const conditionFieldEnabled = isAllScope || conditionOverride;
+  const effectiveListingTypeId: ListingTypeId | null =
+    isAllScope || listingTypeOverride
+      ? listingTypeIdValue
+      : (defaultAd?.listingTypeId ?? null);
+  const listingTypeFieldEnabled = isAllScope || listingTypeOverride;
+  const effectiveShipping = useMemo<ShippingData>(
+    () =>
+      isAllScope || shippingOverride
+        ? shipping
+        : parseShipping(defaultAd?.shippingJson ?? null),
+    [isAllScope, shippingOverride, shipping, defaultAd?.shippingJson],
+  );
+  const shippingFieldEnabled = isAllScope || shippingOverride;
+  const effectiveVideoId =
+    isAllScope || videoOverride ? videoIdValue : (defaultAd?.videoId ?? null);
+  const videoFieldEnabled = isAllScope || videoOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
@@ -373,6 +463,29 @@ export function CampaignItemAdDialog({
       cancelled = true;
     };
   }, [effectiveCategoryId, isMercadoLivre]);
+
+  // Listing types do ML. Carrega uma vez por sessão de dialog (não muda).
+  useEffect(() => {
+    if (!isMercadoLivre || listingTypes.length > 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/integrations/mercadolivre/listing-types`);
+        const json = (await res.json()) as
+          | { items: { id: string; name: string }[] }
+          | { error: string };
+        if (cancelled) return;
+        if (res.ok && "items" in json) {
+          setListingTypes(json.items);
+        }
+      } catch {
+        // engole — fallback é ter array vazio, UI mostra placeholder
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isMercadoLivre, listingTypes.length]);
 
   function updateAttrValue(
     attrId: string,
@@ -430,39 +543,6 @@ export function CampaignItemAdDialog({
               )}
             </div>
 
-            <FieldGroup
-              label="Título"
-              isAllScope={isAllScope}
-              override={titleOverride}
-              onOverrideChange={setTitleOverride}
-              defaultValue={defaultAd?.title ?? ""}
-            >
-              <Input
-                value={effectiveTitle}
-                onChange={(e) => setTitleValue(e.target.value)}
-                disabled={!isAllScope && !titleOverride}
-                placeholder="Ex.: Acabamento C40 preto..."
-                maxLength={200}
-              />
-            </FieldGroup>
-
-            <FieldGroup
-              label="Descrição"
-              isAllScope={isAllScope}
-              override={descriptionOverride}
-              onOverrideChange={setDescriptionOverride}
-              defaultValue={defaultAd?.description ?? ""}
-            >
-              <Textarea
-                value={effectiveDescription}
-                onChange={(e) => setDescriptionValue(e.target.value)}
-                disabled={!isAllScope && !descriptionOverride}
-                placeholder="Descrição completa do anúncio…"
-                rows={5}
-                maxLength={5000}
-              />
-            </FieldGroup>
-
             {isMercadoLivre && (
               <FieldGroup
                 label="Categoria"
@@ -514,39 +594,21 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
-            {isMercadoLivre && effectiveCategoryId && (
-              <FieldGroup
-                label="Características"
-                isAllScope={isAllScope}
-                override={attrOverride}
-                onOverrideChange={setAttrOverride}
-                defaultValue=""
-              >
-                <AttributesForm
-                  defs={attrDefs}
-                  loading={attrLoading}
-                  values={effectiveAttrValues}
-                  disabled={!attrFieldEnabled}
-                  onChange={updateAttrValue}
-                />
-              </FieldGroup>
-            )}
-
-            {isMercadoLivre && (
-              <FieldGroup
-                label="Embalagem e dimensões"
-                isAllScope={isAllScope}
-                override={packagingOverride}
-                onOverrideChange={setPackagingOverride}
-                defaultValue=""
-              >
-                <PackagingForm
-                  value={effectivePackaging}
-                  disabled={!packagingFieldEnabled}
-                  onChange={setPackaging}
-                />
-              </FieldGroup>
-            )}
+            <FieldGroup
+              label="Título"
+              isAllScope={isAllScope}
+              override={titleOverride}
+              onOverrideChange={setTitleOverride}
+              defaultValue={defaultAd?.title ?? ""}
+            >
+              <Input
+                value={effectiveTitle}
+                onChange={(e) => setTitleValue(e.target.value)}
+                disabled={!isAllScope && !titleOverride}
+                placeholder="Ex.: Acabamento C40 preto..."
+                maxLength={200}
+              />
+            </FieldGroup>
 
             {isMercadoLivre && (
               <FieldGroup
@@ -576,6 +638,138 @@ export function CampaignItemAdDialog({
                     onClick={() => setConditionValue("used")}
                   />
                 </div>
+              </FieldGroup>
+            )}
+
+            <FieldGroup
+              label="Descrição"
+              isAllScope={isAllScope}
+              override={descriptionOverride}
+              onOverrideChange={setDescriptionOverride}
+              defaultValue={defaultAd?.description ?? ""}
+            >
+              <Textarea
+                value={effectiveDescription}
+                onChange={(e) => setDescriptionValue(e.target.value)}
+                disabled={!isAllScope && !descriptionOverride}
+                placeholder="Descrição completa do anúncio…"
+                rows={5}
+                maxLength={5000}
+              />
+            </FieldGroup>
+
+            {isMercadoLivre && effectiveCategoryId && (
+              <FieldGroup
+                label="Ficha técnica"
+                isAllScope={isAllScope}
+                override={attrOverride}
+                onOverrideChange={setAttrOverride}
+                defaultValue=""
+              >
+                <AttributesForm
+                  defs={attrDefs}
+                  loading={attrLoading}
+                  values={effectiveAttrValues}
+                  disabled={!attrFieldEnabled}
+                  onChange={updateAttrValue}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Tipo de anúncio"
+                isAllScope={isAllScope}
+                override={listingTypeOverride}
+                onOverrideChange={setListingTypeOverride}
+                defaultValue={
+                  defaultAd?.listingTypeId === "gold_pro"
+                    ? "Premium"
+                    : defaultAd?.listingTypeId === "gold_special"
+                      ? "Clássico"
+                      : ""
+                }
+              >
+                {listingTypes.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Carregando opções…
+                  </p>
+                ) : (
+                  <div className="flex gap-2">
+                    {listingTypes.map((lt) => (
+                      <RadioPill
+                        key={lt.id}
+                        label={lt.name}
+                        selected={effectiveListingTypeId === lt.id}
+                        disabled={!listingTypeFieldEnabled}
+                        onClick={() =>
+                          setListingTypeIdValue(lt.id as ListingTypeId)
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+                <p className="pt-1 text-[10px] text-muted-foreground">
+                  Premium tem mais exposição mas taxa maior. Clássico é o
+                  padrão pra a maioria dos anúncios.
+                </p>
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Embalagem e dimensões"
+                isAllScope={isAllScope}
+                override={packagingOverride}
+                onOverrideChange={setPackagingOverride}
+                defaultValue=""
+              >
+                <PackagingForm
+                  value={effectivePackaging}
+                  disabled={!packagingFieldEnabled}
+                  onChange={setPackaging}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Envio"
+                isAllScope={isAllScope}
+                override={shippingOverride}
+                onOverrideChange={setShippingOverride}
+                defaultValue={
+                  defaultAd?.shippingJson
+                    ? shippingSummary(parseShipping(defaultAd.shippingJson))
+                    : ""
+                }
+              >
+                <ShippingForm
+                  value={effectiveShipping}
+                  disabled={!shippingFieldEnabled}
+                  onChange={setShipping}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Vídeo (YouTube)"
+                isAllScope={isAllScope}
+                override={videoOverride}
+                onOverrideChange={setVideoOverride}
+                defaultValue={defaultAd?.videoId ?? ""}
+              >
+                <VideoInput
+                  raw={videoInputRaw}
+                  effectiveId={effectiveVideoId}
+                  disabled={!videoFieldEnabled}
+                  onRawChange={(v) => {
+                    setVideoInputRaw(v);
+                    const id = extractYoutubeId(v);
+                    setVideoIdValue(id);
+                  }}
+                />
               </FieldGroup>
             )}
 
@@ -1032,95 +1226,295 @@ function AttributesForm({
   if (defs.length === 0) {
     return (
       <p className="py-2 text-xs text-muted-foreground">
-        Esta categoria não tem características obrigatórias.
+        Esta categoria não tem características.
       </p>
     );
   }
+  const requiredDefs = defs.filter((d) => d.required);
+  const optionalDefs = defs
+    .filter((d) => !d.required)
+    .sort((a, b) => {
+      if (a.relevance !== b.relevance) return a.relevance - b.relevance;
+      return a.name.localeCompare(b.name, "pt-BR");
+    });
+  const optionalFilled = optionalDefs.filter((d) => {
+    const v = values[d.id];
+    return Boolean(v?.value_id || v?.value_name);
+  }).length;
+
   return (
     <div className="space-y-3 rounded-md border bg-muted/10 p-3">
-      {defs.map((def) => {
-        const current = values[def.id];
-        return (
-          <div key={def.id} className="space-y-1">
-            <Label className="flex items-center gap-1 text-[11px]">
-              <span className="font-medium">{def.name}</span>
-              {def.required && (
-                <span className="text-[9px] uppercase text-destructive">
-                  obrigatório
-                </span>
-              )}
-            </Label>
-            {def.valueType === "list" ? (
-              <select
-                value={current?.value_id ?? ""}
-                onChange={(e) => {
-                  const valueId = e.target.value;
-                  if (!valueId) {
-                    onChange(def.id, null);
-                    return;
-                  }
-                  const v = def.values.find((x) => x.id === valueId);
-                  onChange(def.id, {
-                    value_id: valueId,
-                    value_name: v?.name ?? "",
-                  });
-                }}
+      {requiredDefs.length > 0 && (
+        <div className="space-y-3">
+          {requiredDefs.map((def) => (
+            <AttrField
+              key={def.id}
+              def={def}
+              current={values[def.id]}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          ))}
+        </div>
+      )}
+      {optionalDefs.length > 0 && (
+        <details className="group [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer items-center justify-between rounded border bg-background/50 px-2 py-1.5 text-[11px] font-medium text-foreground/80 hover:bg-background">
+            <span>
+              Mostrar mais características{" "}
+              <span className="text-muted-foreground">
+                ({optionalDefs.length}
+                {optionalFilled > 0 && ` · ${optionalFilled} preenchidas`})
+              </span>
+            </span>
+            <span className="text-muted-foreground transition-transform group-open:rotate-90">
+              ▸
+            </span>
+          </summary>
+          <div className="mt-3 space-y-3">
+            {optionalDefs.map((def) => (
+              <AttrField
+                key={def.id}
+                def={def}
+                current={values[def.id]}
                 disabled={disabled}
-                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-              >
-                <option value="">— escolha —</option>
-                {def.values.map((v) => (
-                  <option key={v.id ?? v.name} value={v.id ?? ""}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            ) : def.valueType === "boolean" ? (
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  checked={current?.value_name === "Sim"}
-                  onCheckedChange={(checked) =>
-                    onChange(def.id, {
-                      value_name: checked === true ? "Sim" : "Não",
-                    })
-                  }
-                  disabled={disabled}
-                />
-                <span className="text-xs text-muted-foreground">
-                  {current?.value_name === "Sim" ? "Sim" : "Não"}
-                </span>
-              </div>
-            ) : def.valueType === "number_unit" ? (
-              <NumberUnitField
-                value={current?.value_name ?? ""}
-                allowedUnits={def.allowedUnits}
-                defaultUnit={def.defaultUnit}
-                disabled={disabled}
-                onChange={(v) =>
-                  onChange(def.id, v ? { value_name: v } : null)
-                }
+                onChange={onChange}
               />
-            ) : (
-              <Input
-                value={current?.value_name ?? ""}
-                onChange={(e) =>
-                  onChange(
-                    def.id,
-                    e.target.value ? { value_name: e.target.value } : null,
-                  )
-                }
-                disabled={disabled}
-                maxLength={def.maxLength ?? undefined}
-                placeholder={def.hint ?? undefined}
-                className="h-9"
-              />
-            )}
-            {def.hint && (
-              <p className="text-[10px] text-muted-foreground">{def.hint}</p>
-            )}
+            ))}
           </div>
-        );
-      })}
+        </details>
+      )}
+    </div>
+  );
+}
+
+function AttrField({
+  def,
+  current,
+  disabled,
+  onChange,
+}: {
+  def: MlAttribute;
+  current: { value_name?: string; value_id?: string } | undefined;
+  disabled: boolean;
+  onChange: (
+    attrId: string,
+    v: { value_name?: string; value_id?: string } | null,
+  ) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label className="flex items-center gap-1 text-[11px]">
+        <span className="font-medium">{def.name}</span>
+        {def.required && (
+          <span className="text-[9px] uppercase text-destructive">
+            obrigatório
+          </span>
+        )}
+      </Label>
+      {def.valueType === "list" ? (
+        <select
+          value={current?.value_id ?? ""}
+          onChange={(e) => {
+            const valueId = e.target.value;
+            if (!valueId) {
+              onChange(def.id, null);
+              return;
+            }
+            const v = def.values.find((x) => x.id === valueId);
+            onChange(def.id, {
+              value_id: valueId,
+              value_name: v?.name ?? "",
+            });
+          }}
+          disabled={disabled}
+          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+        >
+          <option value="">— escolha —</option>
+          {def.values.map((v) => (
+            <option key={v.id ?? v.name} value={v.id ?? ""}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+      ) : def.valueType === "boolean" ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            checked={current?.value_name === "Sim"}
+            onCheckedChange={(checked) =>
+              onChange(def.id, {
+                value_name: checked === true ? "Sim" : "Não",
+              })
+            }
+            disabled={disabled}
+          />
+          <span className="text-xs text-muted-foreground">
+            {current?.value_name === "Sim" ? "Sim" : "Não"}
+          </span>
+        </div>
+      ) : def.valueType === "number_unit" ? (
+        <NumberUnitField
+          value={current?.value_name ?? ""}
+          allowedUnits={def.allowedUnits}
+          defaultUnit={def.defaultUnit}
+          disabled={disabled}
+          onChange={(v) => onChange(def.id, v ? { value_name: v } : null)}
+        />
+      ) : (
+        <Input
+          value={current?.value_name ?? ""}
+          onChange={(e) =>
+            onChange(
+              def.id,
+              e.target.value ? { value_name: e.target.value } : null,
+            )
+          }
+          disabled={disabled}
+          maxLength={def.maxLength ?? undefined}
+          placeholder={def.hint ?? undefined}
+          className="h-9"
+        />
+      )}
+      {def.hint && (
+        <p className="text-[10px] text-muted-foreground">{def.hint}</p>
+      )}
+    </div>
+  );
+}
+
+function ShippingForm({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: ShippingData;
+  disabled: boolean;
+  onChange: (next: ShippingData) => void;
+}) {
+  function toggle(field: keyof ShippingData) {
+    onChange({ ...value, [field]: !value[field] });
+  }
+  return (
+    <div className="space-y-2 rounded-md border bg-muted/10 p-3">
+      <ShippingToggle
+        label="Mercado Envios Flex"
+        hint="Entrega no mesmo dia em regiões habilitadas. Aumenta visibilidade."
+        checked={value.flex}
+        disabled={disabled}
+        onChange={() => toggle("flex")}
+      />
+      <ShippingToggle
+        label="Frete grátis"
+        hint="Você assume o custo do frete. Pode aumentar conversão."
+        checked={value.freeShipping}
+        disabled={disabled}
+        onChange={() => toggle("freeShipping")}
+      />
+      <ShippingToggle
+        label="Retirada no local"
+        hint="Comprador pode retirar pessoalmente no seu endereço."
+        checked={value.localPickUp}
+        disabled={disabled}
+        onChange={() => toggle("localPickUp")}
+      />
+      <p className="pt-1 text-[10px] italic text-muted-foreground">
+        As dimensões da embalagem acima são usadas pra cálculo de frete.
+      </p>
+    </div>
+  );
+}
+
+function ShippingToggle({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-start gap-2",
+        disabled && "cursor-not-allowed opacity-60",
+      )}
+    >
+      <Checkbox
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+        className="mt-0.5"
+      />
+      <div className="flex-1">
+        <div className="text-[12px] font-medium">{label}</div>
+        <div className="text-[10px] text-muted-foreground">{hint}</div>
+      </div>
+    </label>
+  );
+}
+
+function shippingSummary(s: ShippingData) {
+  const parts: string[] = [];
+  if (s.flex) parts.push("Flex");
+  if (s.freeShipping) parts.push("Frete grátis");
+  if (s.localPickUp) parts.push("Retirada");
+  return parts.join(" + ");
+}
+
+function VideoInput({
+  raw,
+  effectiveId,
+  disabled,
+  onRawChange,
+}: {
+  raw: string;
+  effectiveId: string | null;
+  disabled: boolean;
+  onRawChange: (v: string) => void;
+}) {
+  const showInvalid = raw.trim().length > 0 && extractYoutubeId(raw) === null;
+  return (
+    <div className="space-y-2">
+      <Input
+        value={raw}
+        onChange={(e) => onRawChange(e.target.value)}
+        disabled={disabled}
+        placeholder="URL do YouTube ou ID (ex.: dQw4w9WgXcQ)"
+        className={cn(showInvalid && "border-destructive")}
+      />
+      {showInvalid && (
+        <p className="text-[10px] text-destructive">
+          Não reconheci como URL/ID do YouTube.
+        </p>
+      )}
+      {effectiveId && (
+        <div className="flex items-center gap-2 rounded-md border bg-background/50 p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`https://img.youtube.com/vi/${effectiveId}/default.jpg`}
+            alt="thumbnail"
+            className="h-[45px] w-[60px] rounded object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-mono text-[10px] text-muted-foreground">
+              {effectiveId}
+            </p>
+            <a
+              href={`https://www.youtube.com/watch?v=${effectiveId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] underline underline-offset-2 hover:text-foreground"
+            >
+              Abrir no YouTube ↗
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
