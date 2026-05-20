@@ -424,6 +424,11 @@ model CampaignItemAd {
   // ID do vídeo do YouTube (11 chars). Persistimos só o id; URL é reconstruída.
   videoId             String?
   videoOverride       Boolean  @default(false)
+  // Fotos do anúncio. JSON serializado: array `[{id, url, secureUrl}]` na
+  // ordem de exibição. `id` é o picture id retornado pelo ML após upload e
+  // é o que vai em `item.pictures[].id` no payload de POST /items. Limite 10.
+  picturesJson        String?
+  picturesOverride    Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

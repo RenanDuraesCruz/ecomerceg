@@ -59,7 +59,26 @@ type AdRow = {
   shippingOverride: boolean;
   videoId: string | null;
   videoOverride: boolean;
+  picturesJson: string | null;
+  picturesOverride: boolean;
 };
+
+type Picture = { id: string; url: string | null; secureUrl: string | null };
+
+function parsePictures(json: string | null): Picture[] {
+  if (!json) return [];
+  try {
+    const arr = JSON.parse(json) as unknown;
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((p): p is Picture => Boolean(p && typeof p === "object" && "id" in p))
+      .slice(0, MAX_PICTURES);
+  } catch {
+    return [];
+  }
+}
+
+const MAX_PICTURES = 10;
 
 type Condition = "new" | "used";
 type ListingTypeId = "gold_special" | "gold_pro";
@@ -237,6 +256,8 @@ export function CampaignItemAdDialog({
   const [videoIdValue, setVideoIdValue] = useState<string | null>(null);
   const [videoInputRaw, setVideoInputRaw] = useState("");
   const [videoOverride, setVideoOverride] = useState(false);
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [picturesOverride, setPicturesOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -300,6 +321,8 @@ export function CampaignItemAdDialog({
     setVideoIdValue(row?.videoId ?? null);
     setVideoInputRaw(row?.videoId ?? "");
     setVideoOverride(row?.videoOverride ?? false);
+    setPictures(parsePictures(row?.picturesJson ?? null));
+    setPicturesOverride(row?.picturesOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -343,6 +366,9 @@ export function CampaignItemAdDialog({
             shippingOverride: isAllScope ? true : shippingOverride,
             videoId: videoIdValue,
             videoOverride: isAllScope ? true : videoOverride,
+            picturesJson:
+              pictures.length > 0 ? JSON.stringify(pictures) : null,
+            picturesOverride: isAllScope ? true : picturesOverride,
           }),
         },
       );
@@ -425,6 +451,14 @@ export function CampaignItemAdDialog({
   const effectiveVideoId =
     isAllScope || videoOverride ? videoIdValue : (defaultAd?.videoId ?? null);
   const videoFieldEnabled = isAllScope || videoOverride;
+  const effectivePictures = useMemo<Picture[]>(
+    () =>
+      isAllScope || picturesOverride
+        ? pictures
+        : parsePictures(defaultAd?.picturesJson ?? null),
+    [isAllScope, picturesOverride, pictures, defaultAd?.picturesJson],
+  );
+  const picturesFieldEnabled = isAllScope || picturesOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
@@ -612,6 +646,29 @@ export function CampaignItemAdDialog({
 
             {isMercadoLivre && (
               <FieldGroup
+                label="Fotos"
+                isAllScope={isAllScope}
+                override={picturesOverride}
+                onOverrideChange={setPicturesOverride}
+                defaultValue={
+                  (defaultAd?.picturesJson
+                    ? parsePictures(defaultAd.picturesJson).length
+                    : 0) > 0
+                    ? `${parsePictures(defaultAd?.picturesJson ?? null).length} fotos`
+                    : ""
+                }
+              >
+                <PhotosForm
+                  pictures={effectivePictures}
+                  disabled={!picturesFieldEnabled}
+                  onChange={setPictures}
+                  accountId={currentScope?.accountId ?? null}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
                 label="Condição"
                 isAllScope={isAllScope}
                 override={conditionOverride}
@@ -774,7 +831,7 @@ export function CampaignItemAdDialog({
             )}
 
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Próximas iterações: fotos, publicação no Mercado Livre.
+              Próxima iteração: publicação no Mercado Livre.
             </div>
           </div>
         )}
@@ -1464,6 +1521,171 @@ function shippingSummary(s: ShippingData) {
   if (s.freeShipping) parts.push("Frete grátis");
   if (s.localPickUp) parts.push("Retirada");
   return parts.join(" + ");
+}
+
+function PhotosForm({
+  pictures,
+  disabled,
+  onChange,
+  accountId,
+}: {
+  pictures: Picture[];
+  disabled: boolean;
+  onChange: (next: Picture[]) => void;
+  accountId: string | null;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const remaining = MAX_PICTURES - pictures.length;
+    if (remaining <= 0) {
+      toast.error(`Máximo de ${MAX_PICTURES} fotos.`);
+      return;
+    }
+    const selected = Array.from(files).slice(0, remaining);
+    setUploading(true);
+    const uploaded: Picture[] = [];
+    for (const file of selected) {
+      const form = new FormData();
+      form.append("file", file);
+      if (accountId) form.append("accountId", accountId);
+      try {
+        const res = await fetch(`/api/integrations/mercadolivre/pictures`, {
+          method: "POST",
+          body: form,
+        });
+        const json = (await res.json()) as
+          | { id: string; url: string | null; secureUrl: string | null }
+          | { error: string };
+        if (!res.ok || !("id" in json)) {
+          throw new Error("error" in json ? json.error : "Falha no upload");
+        }
+        uploaded.push({
+          id: json.id,
+          url: json.url,
+          secureUrl: json.secureUrl,
+        });
+      } catch (err) {
+        toast.error(
+          `Falha ao subir ${file.name}: ${err instanceof Error ? err.message : "erro"}`,
+        );
+      }
+    }
+    if (uploaded.length > 0) {
+      onChange([...pictures, ...uploaded]);
+      toast.success(
+        uploaded.length === 1
+          ? "Foto adicionada."
+          : `${uploaded.length} fotos adicionadas.`,
+      );
+    }
+    setUploading(false);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function move(idx: number, delta: number) {
+    const next = [...pictures];
+    const target = idx + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target], next[idx]];
+    onChange(next);
+  }
+
+  function remove(idx: number) {
+    const next = [...pictures];
+    next.splice(idx, 1);
+    onChange(next);
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border bg-muted/10 p-3">
+      {pictures.length === 0 ? (
+        <p className="py-2 text-center text-[11px] text-muted-foreground">
+          Nenhuma foto. ML aceita até {MAX_PICTURES}; a primeira é a capa.
+        </p>
+      ) : (
+        <div className="grid grid-cols-5 gap-2">
+          {pictures.map((p, idx) => (
+            <div
+              key={p.id}
+              className="group relative aspect-square overflow-hidden rounded border bg-background"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={p.secureUrl ?? p.url ?? ""}
+                alt={`Foto ${idx + 1}`}
+                className="h-full w-full object-cover"
+              />
+              {idx === 0 && (
+                <span className="absolute left-1 top-1 rounded bg-accent/90 px-1 py-0.5 text-[8px] font-semibold uppercase text-foreground">
+                  Capa
+                </span>
+              )}
+              {!disabled && (
+                <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-black/50 p-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => move(idx, -1)}
+                    disabled={idx === 0}
+                    className="rounded bg-white/90 px-1 text-[10px] text-foreground disabled:opacity-30"
+                    title="Mover pra esquerda"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(idx)}
+                    className="rounded bg-destructive/90 px-1 text-[10px] text-destructive-foreground"
+                    title="Remover"
+                  >
+                    ×
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(idx, 1)}
+                    disabled={idx === pictures.length - 1}
+                    className="rounded bg-white/90 px-1 text-[10px] text-foreground disabled:opacity-30"
+                    title="Mover pra direita"
+                  >
+                    →
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] text-muted-foreground">
+          {pictures.length}/{MAX_PICTURES} fotos
+        </p>
+        <div className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => handleFiles(e.target.files)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => inputRef.current?.click()}
+            disabled={
+              disabled || uploading || pictures.length >= MAX_PICTURES
+            }
+          >
+            {uploading && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+            {uploading ? "Subindo…" : "Adicionar fotos"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function VideoInput({

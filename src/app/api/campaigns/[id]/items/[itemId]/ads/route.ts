@@ -117,6 +117,8 @@ export async function GET(
       shippingOverride: true,
       videoId: true,
       videoOverride: true,
+      picturesJson: true,
+      picturesOverride: true,
       updatedAt: true,
     },
   });
@@ -157,6 +159,8 @@ const putSchema = z.object({
     .nullable()
     .optional(),
   videoOverride: z.boolean().optional(),
+  picturesJson: z.string().max(8000).nullable().optional(),
+  picturesOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -229,6 +233,8 @@ export async function PUT(
     shippingOverride: parsed.data.shippingOverride ?? false,
     videoId: parsed.data.videoId ?? null,
     videoOverride: parsed.data.videoOverride ?? false,
+    picturesJson: parsed.data.picturesJson ?? null,
+    picturesOverride: parsed.data.picturesOverride ?? false,
   };
 
   const ad = existing
