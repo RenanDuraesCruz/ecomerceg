@@ -1541,7 +1541,42 @@ function PhotosForm({
   accountId: string | null;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [urlAdding, setUrlAdding] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleAddByUrl() {
+    const raw = urlInput.trim();
+    if (!raw) return;
+    if (pictures.length >= MAX_PICTURES) {
+      toast.error(`Máximo de ${MAX_PICTURES} fotos.`);
+      return;
+    }
+    setUrlAdding(true);
+    try {
+      const res = await fetch(`/api/integrations/mercadolivre/pictures`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: raw, accountId: accountId ?? undefined }),
+      });
+      const json = (await res.json()) as
+        | { id: string; url: string | null; secureUrl: string | null }
+        | { error: string };
+      if (!res.ok || !("id" in json)) {
+        throw new Error("error" in json ? json.error : "Falha ao baixar URL");
+      }
+      onChange([
+        ...pictures,
+        { id: json.id, url: json.url, secureUrl: json.secureUrl },
+      ]);
+      setUrlInput("");
+      toast.success("Foto adicionada.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setUrlAdding(false);
+    }
+  }
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -1663,30 +1698,66 @@ function PhotosForm({
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] text-muted-foreground">
-          {pictures.length}/{MAX_PICTURES} fotos
-        </p>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[10px] text-muted-foreground">
+            {pictures.length}/{MAX_PICTURES} fotos
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => handleFiles(e.target.files)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => inputRef.current?.click()}
+              disabled={
+                disabled || uploading || pictures.length >= MAX_PICTURES
+              }
+            >
+              {uploading && (
+                <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+              )}
+              {uploading ? "Subindo…" : "Adicionar arquivos"}
+            </Button>
+          </div>
+        </div>
         <div className="flex items-center gap-2">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => handleFiles(e.target.files)}
+          <Input
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (!urlAdding && !disabled && urlInput.trim()) handleAddByUrl();
+              }
+            }}
+            placeholder="Cole uma URL de imagem (https://…)"
+            disabled={
+              disabled || urlAdding || pictures.length >= MAX_PICTURES
+            }
+            className="h-8 text-xs"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => inputRef.current?.click()}
+            onClick={handleAddByUrl}
             disabled={
-              disabled || uploading || pictures.length >= MAX_PICTURES
+              disabled ||
+              urlAdding ||
+              !urlInput.trim() ||
+              pictures.length >= MAX_PICTURES
             }
           >
-            {uploading && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
-            {uploading ? "Subindo…" : "Adicionar fotos"}
+            {urlAdding && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+            {urlAdding ? "Baixando…" : "Adicionar por URL"}
           </Button>
         </div>
       </div>

@@ -2,11 +2,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
-// Upload de foto pro Mercado Livre via `POST /pictures/items/upload`.
-// Aceita multipart com campo `file` (binário) + opcional `accountId` (string).
-// Sem accountId, usa a primeira ML CONNECTED do user (suficiente pra V1; ML
-// pictures não são per-account no sentido estrito — qualquer seller pode
-// referenciar o id, mas a posse fica com quem subiu).
+// Upload de foto pro Mercado Livre. Dois modos:
+//  - multipart com campo `file` (binário) → `POST /pictures/items/upload`
+//  - JSON `{url, accountId?}` → `POST /pictures` com `{source: url}` (ML baixa)
+//
+// `accountId` opcional em ambos os modos; sem ele, usa a primeira ML CONNECTED
+// do user.
 //
 // Retorna `{id, url, secureUrl}` — `id` é o picture id ML usado em
 // `item.pictures[].id` no payload de criação do anúncio.
@@ -38,35 +39,74 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return Response.json(
-      { error: "Esperado multipart/form-data" },
-      { status: 400 },
-    );
-  }
-  const file = form.get("file");
-  const accountId = form.get("accountId");
-  if (!(file instanceof File)) {
-    return Response.json(
-      { error: "Campo `file` obrigatório (binário)" },
-      { status: 400 },
-    );
-  }
-  if (file.size === 0) {
-    return Response.json({ error: "Arquivo vazio" }, { status: 400 });
-  }
-  if (file.size > MAX_BYTES) {
-    return Response.json(
-      { error: `Arquivo acima de ${MAX_BYTES / 1024 / 1024}MB` },
-      { status: 413 },
-    );
+  const contentType = request.headers.get("content-type") ?? "";
+  const isJson = contentType.includes("application/json");
+
+  let file: File | null = null;
+  let urlSource: string | null = null;
+  let accountIdRaw: string | null = null;
+
+  if (isJson) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: "JSON inválido" }, { status: 400 });
+    }
+    const parsed = body as { url?: unknown; accountId?: unknown };
+    if (typeof parsed.url !== "string" || !parsed.url.trim()) {
+      return Response.json(
+        { error: "Campo `url` obrigatório" },
+        { status: 400 },
+      );
+    }
+    const trimmedUrl = parsed.url.trim();
+    try {
+      const u = new URL(trimmedUrl);
+      if (u.protocol !== "https:" && u.protocol !== "http:") {
+        throw new Error("scheme");
+      }
+    } catch {
+      return Response.json(
+        { error: "URL inválida (precisa ser http/https)" },
+        { status: 400 },
+      );
+    }
+    urlSource = trimmedUrl;
+    if (typeof parsed.accountId === "string") accountIdRaw = parsed.accountId;
+  } else {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return Response.json(
+        { error: "Esperado multipart/form-data ou JSON" },
+        { status: 400 },
+      );
+    }
+    const f = form.get("file");
+    if (!(f instanceof File)) {
+      return Response.json(
+        { error: "Campo `file` obrigatório (binário)" },
+        { status: 400 },
+      );
+    }
+    if (f.size === 0) {
+      return Response.json({ error: "Arquivo vazio" }, { status: 400 });
+    }
+    if (f.size > MAX_BYTES) {
+      return Response.json(
+        { error: `Arquivo acima de ${MAX_BYTES / 1024 / 1024}MB` },
+        { status: 413 },
+      );
+    }
+    file = f;
+    const aid = form.get("accountId");
+    if (typeof aid === "string") accountIdRaw = aid;
   }
 
-  const accountWhere = accountId
-    ? { id: String(accountId), userId: session.user.id }
+  const accountWhere = accountIdRaw
+    ? { id: accountIdRaw, userId: session.user.id }
     : {
         userId: session.user.id,
         provider: "MERCADO_LIVRE",
@@ -97,17 +137,27 @@ export async function POST(request: Request) {
     );
   }
 
-  // Reembala em novo FormData só com o `file` pra evitar vazar `accountId`
-  // (que o ML ignoraria mas é higiene).
-  const uploadForm = new FormData();
-  uploadForm.append("file", file, file.name || "upload.jpg");
-
   try {
-    const json = await mlFetch<MlPictureResponse>(
-      account,
-      `/pictures/items/upload`,
-      { method: "POST", body: uploadForm },
-    );
+    let json: MlPictureResponse;
+    if (urlSource) {
+      // ML baixa a imagem da URL fornecida e cria um picture id próprio.
+      json = await mlFetch<MlPictureResponse>(account, `/pictures`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: urlSource }),
+      });
+    } else if (file) {
+      // Reembala em novo FormData só com `file` (sem accountId).
+      const uploadForm = new FormData();
+      uploadForm.append("file", file, file.name || "upload.jpg");
+      json = await mlFetch<MlPictureResponse>(
+        account,
+        `/pictures/items/upload`,
+        { method: "POST", body: uploadForm },
+      );
+    } else {
+      return Response.json({ error: "Sem arquivo nem URL" }, { status: 400 });
+    }
     // ML às vezes devolve `source`/`secure_url` no top-level; outras vezes só
     // popula `variations[]`. Quando nada vier, fallback pra URL canônica
     // construída a partir do id.
