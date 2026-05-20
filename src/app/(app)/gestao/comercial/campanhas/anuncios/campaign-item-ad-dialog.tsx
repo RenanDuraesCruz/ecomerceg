@@ -80,10 +80,17 @@ function parsePictures(json: string | null): Picture[] {
 
 const MAX_PICTURES = 10;
 
-// Constrói URL canônica da CDN do ML a partir do picture id. Usado quando
-// o upload veio com `url`/`secureUrl` nulos (ML às vezes não devolve).
+// Display de uma foto. Sempre constrói a URL canônica da CDN ML a partir do
+// id (`https://http2.mlstatic.com/D_<id>-O.jpg`) — mais robusto que confiar
+// nos campos `url`/`secureUrl` da resposta porque:
+//  - via upload de arquivo, ML às vezes devolve `null` em ambos
+//  - via URL, ML devolve um placeholder de "processing-image" enquanto
+//    ainda está baixando a imagem upstream
+// A URL canônica passa a servir em poucos segundos. Se a foto demorar a
+// processar, o `<img>` mostra quebrada por um instante e recarrega ao
+// abrir o dialog de novo.
 function pictureDisplayUrl(p: Picture): string {
-  return p.secureUrl || p.url || `https://http2.mlstatic.com/D_${p.id}-O.jpg`;
+  return `https://http2.mlstatic.com/D_${p.id}-O.jpg`;
 }
 
 type Condition = "new" | "used";
