@@ -36,7 +36,14 @@ async function assertOwnership(
 ) {
   const item = await prisma.campaignItem.findUnique({
     where: { id: itemId },
-    select: { id: true, campaignId: true, campaign: { select: { userId: true } } },
+    select: {
+      id: true,
+      campaignId: true,
+      sku: true,
+      salePrice: true,
+      promoPrice: true,
+      campaign: { select: { userId: true } },
+    },
   });
   if (
     !item ||
@@ -119,6 +126,12 @@ export async function GET(
       videoOverride: true,
       picturesJson: true,
       picturesOverride: true,
+      salePrice: true,
+      salePriceOverride: true,
+      promoPrice: true,
+      promoPriceOverride: true,
+      taxPercent: true,
+      taxPercentOverride: true,
       mlExternalItemId: true,
       mlPermalink: true,
       mlPublishedAt: true,
@@ -129,7 +142,12 @@ export async function GET(
   });
 
   return Response.json({
-    item: { id: item.id },
+    item: {
+      id: item.id,
+      sku: item.sku,
+      salePrice: item.salePrice,
+      promoPrice: item.promoPrice,
+    },
     scopes,
     ads: ads.map((a) => ({
       ...a,
@@ -167,6 +185,12 @@ const putSchema = z.object({
   videoOverride: z.boolean().optional(),
   picturesJson: z.string().max(8000).nullable().optional(),
   picturesOverride: z.boolean().optional(),
+  salePrice: z.number().nonnegative().nullable().optional(),
+  salePriceOverride: z.boolean().optional(),
+  promoPrice: z.number().nonnegative().nullable().optional(),
+  promoPriceOverride: z.boolean().optional(),
+  taxPercent: z.number().min(0).max(100).nullable().optional(),
+  taxPercentOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -241,6 +265,12 @@ export async function PUT(
     videoOverride: parsed.data.videoOverride ?? false,
     picturesJson: parsed.data.picturesJson ?? null,
     picturesOverride: parsed.data.picturesOverride ?? false,
+    salePrice: parsed.data.salePrice ?? null,
+    salePriceOverride: parsed.data.salePriceOverride ?? false,
+    promoPrice: parsed.data.promoPrice ?? null,
+    promoPriceOverride: parsed.data.promoPriceOverride ?? false,
+    taxPercent: parsed.data.taxPercent ?? null,
+    taxPercentOverride: parsed.data.taxPercentOverride ?? false,
   };
 
   const ad = existing

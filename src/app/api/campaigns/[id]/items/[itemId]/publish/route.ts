@@ -42,6 +42,7 @@ async function assertOwnership(
     select: {
       id: true,
       campaignId: true,
+      sku: true,
       title: true,
       salePrice: true,
       promoPrice: true,
@@ -165,6 +166,7 @@ export async function POST(
     effective,
     {
       title: item.title,
+      sku: item.sku,
       salePrice: item.salePrice,
       promoPrice: item.promoPrice,
       availableQuantity: item.availableQuantity,
@@ -180,6 +182,7 @@ export async function POST(
 
   const payload = buildMlItemPayload(effective, {
     title: item.title,
+    sku: item.sku,
     salePrice: item.salePrice,
     promoPrice: item.promoPrice,
     availableQuantity: item.availableQuantity,

@@ -28,6 +28,12 @@ export type AdRowInput = {
   videoOverride: boolean;
   picturesJson: string | null;
   picturesOverride: boolean;
+  salePrice: number | null;
+  salePriceOverride: boolean;
+  promoPrice: number | null;
+  promoPriceOverride: boolean;
+  taxPercent: number | null;
+  taxPercentOverride: boolean;
 };
 
 export type EffectiveAd = {
@@ -41,6 +47,9 @@ export type EffectiveAd = {
   shipping: ShippingData;
   videoId: string | null;
   pictures: { id: string; url: string | null; secureUrl: string | null }[];
+  salePrice: number | null;
+  promoPrice: number | null;
+  taxPercent: number | null;
 };
 
 export type PackagingData = {
@@ -65,6 +74,7 @@ export type ShippingData = {
 
 export type CampaignItemForPublish = {
   title: string;
+  sku: string;
   salePrice: number;
   promoPrice: number | null;
   availableQuantity: number;
@@ -187,6 +197,9 @@ export function resolveEffectiveAd(
     pictures: parsePictures(
       pick("picturesJson", "picturesOverride") as string | null,
     ),
+    salePrice: pick("salePrice", "salePriceOverride") as number | null,
+    promoPrice: pick("promoPrice", "promoPriceOverride") as number | null,
+    taxPercent: pick("taxPercent", "taxPercentOverride") as number | null,
   };
 }
 
@@ -231,13 +244,25 @@ export function validateAdForPublish(
     });
   }
 
-  const price = item.promoPrice ?? item.salePrice;
+  const price = resolveEffectivePrice(ad, item);
   if (!(price > 0))
     issues.push({ field: "price", message: "Preço deve ser maior que zero" });
   if (!(item.availableQuantity > 0))
     issues.push({ field: "stock", message: "Estoque deve ser ao menos 1" });
 
   return issues;
+}
+
+// Preço final pro payload: promoPrice efetivo (se houver) tem prioridade
+// sobre salePrice. Cada campo segue: override do anúncio > default do
+// CampaignItem.
+export function resolveEffectivePrice(
+  ad: EffectiveAd,
+  item: CampaignItemForPublish,
+): number {
+  const sale = ad.salePrice ?? item.salePrice;
+  const promo = ad.promoPrice ?? item.promoPrice;
+  return promo && promo > 0 ? promo : sale;
 }
 
 // ---------- Construção do payload ML ----------
@@ -310,8 +335,21 @@ export function buildMlItemPayload(
   item: CampaignItemForPublish,
 ): MlItemPayload {
   const title = (ad.title ?? item.title).trim();
-  const price = item.promoPrice ?? item.salePrice;
+  const price = resolveEffectivePrice(ad, item);
   const dims = formatMlDimensions(ad.packaging);
+  const attributes = Object.entries(ad.attributes)
+    .filter(([, v]) => v.value_id || v.value_name)
+    .map(([id, v]) => ({
+      id,
+      ...(v.value_id ? { value_id: v.value_id } : {}),
+      ...(v.value_name ? { value_name: v.value_name } : {}),
+    }));
+  // Inject SELLER_SKU automático (boa prática pra rastrear o anúncio pelo
+  // SKU interno). Não sobrescreve se o user já preencheu manualmente.
+  const sku = item.sku?.trim();
+  if (sku && !attributes.some((a) => a.id === "SELLER_SKU")) {
+    attributes.push({ id: "SELLER_SKU", value_name: sku });
+  }
   const payload: MlItemPayload = {
     title,
     category_id: ad.categoryId!,
@@ -323,13 +361,7 @@ export function buildMlItemPayload(
     condition: (ad.condition as "new" | "used") ?? "new",
     description: { plain_text: ad.description ?? "" },
     pictures: ad.pictures.map((p) => ({ id: p.id })),
-    attributes: Object.entries(ad.attributes)
-      .filter(([, v]) => v.value_id || v.value_name)
-      .map(([id, v]) => ({
-        id,
-        ...(v.value_id ? { value_id: v.value_id } : {}),
-        ...(v.value_name ? { value_name: v.value_name } : {}),
-      })),
+    attributes,
     shipping: {
       mode: "me2",
       local_pick_up: ad.shipping.localPickUp,

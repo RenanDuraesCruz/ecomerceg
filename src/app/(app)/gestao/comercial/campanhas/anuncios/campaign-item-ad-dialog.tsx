@@ -61,6 +61,12 @@ type AdRow = {
   videoOverride: boolean;
   picturesJson: string | null;
   picturesOverride: boolean;
+  salePrice: number | null;
+  salePriceOverride: boolean;
+  promoPrice: number | null;
+  promoPriceOverride: boolean;
+  taxPercent: number | null;
+  taxPercentOverride: boolean;
   mlExternalItemId: string | null;
   mlPermalink: string | null;
   mlPublishedAt: string | null;
@@ -84,6 +90,23 @@ function parsePictures(json: string | null): Picture[] {
 }
 
 const MAX_PICTURES = 10;
+
+// Aceita "12,34" (BR) ou "12.34" (US). Retorna null em vazio/inválido.
+function parseDecimal(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.replace(/\./g, "").replace(",", ".");
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
+function formatBRL(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return n.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
 
 // Display de uma foto. Sempre constrói a URL canônica da CDN ML a partir do
 // id (`https://http2.mlstatic.com/D_<id>-O.jpg`) — mais robusto que confiar
@@ -198,6 +221,12 @@ function parseAttrs(json: string | null): AttributeValueMap {
 type ApiResponse = {
   scopes: Scope[];
   ads: AdRow[];
+  item: {
+    id: string;
+    sku: string;
+    salePrice: number;
+    promoPrice: number | null;
+  };
 };
 
 function scopeKey(s: { marketplace: string; accountId: string | null }) {
@@ -276,6 +305,17 @@ export function CampaignItemAdDialog({
   const [videoOverride, setVideoOverride] = useState(false);
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [picturesOverride, setPicturesOverride] = useState(false);
+  const [itemMeta, setItemMeta] = useState<{
+    sku: string;
+    salePrice: number;
+    promoPrice: number | null;
+  } | null>(null);
+  const [salePriceValue, setSalePriceValue] = useState<string>("");
+  const [salePriceOverride, setSalePriceOverride] = useState(false);
+  const [promoPriceValue, setPromoPriceValue] = useState<string>("");
+  const [promoPriceOverride, setPromoPriceOverride] = useState(false);
+  const [taxPercentValue, setTaxPercentValue] = useState<string>("");
+  const [taxPercentOverride, setTaxPercentOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -290,6 +330,12 @@ export function CampaignItemAdDialog({
     [currentScope, ads],
   );
   const [publishing, setPublishing] = useState(false);
+  const [targetsDialogOpen, setTargetsDialogOpen] = useState(false);
+  // Resultado por accountId quando um multi-publish está rodando — usado pra
+  // mostrar progress inline ("✅ Conta A" / "⏳ Conta B…" / "❌ Conta C: …").
+  const [publishProgress, setPublishProgress] = useState<
+    Record<string, "pending" | "running" | "ok" | "error"> | null
+  >(null);
 
   // Carrega dados ao abrir.
   useEffect(() => {
@@ -311,6 +357,11 @@ export function CampaignItemAdDialog({
         setScopes(json.scopes);
         setAds(json.ads);
         setScopeIdx(0);
+        setItemMeta({
+          sku: json.item.sku,
+          salePrice: json.item.salePrice,
+          promoPrice: json.item.promoPrice,
+        });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erro inesperado");
       } finally {
@@ -348,18 +399,23 @@ export function CampaignItemAdDialog({
     setVideoOverride(row?.videoOverride ?? false);
     setPictures(parsePictures(row?.picturesJson ?? null));
     setPicturesOverride(row?.picturesOverride ?? false);
+    setSalePriceValue(row?.salePrice != null ? String(row.salePrice) : "");
+    setSalePriceOverride(row?.salePriceOverride ?? false);
+    setPromoPriceValue(row?.promoPrice != null ? String(row.promoPrice) : "");
+    setPromoPriceOverride(row?.promoPriceOverride ?? false);
+    setTaxPercentValue(row?.taxPercent != null ? String(row.taxPercent) : "");
+    setTaxPercentOverride(row?.taxPercentOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
-  async function onPublish() {
-    if (!currentScope || !currentScope.accountId || !item) return;
-    setPublishing(true);
+  async function publishOnce(accountId: string) {
+    if (!item) return { ok: false as const, error: "no item" };
     try {
       const res = await fetch(
         `/api/campaigns/${campaignId}/items/${item.id}/publish`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accountId: currentScope.accountId }),
+          body: JSON.stringify({ accountId }),
         },
       );
       const json = (await res.json()) as
@@ -370,33 +426,58 @@ export function CampaignItemAdDialog({
             causes?: { code?: string; message?: string }[];
           };
       if (!res.ok) {
+        let msg: string;
         if ("issues" in json && json.issues && json.issues.length > 0) {
-          toast.error(
-            `Faltam dados: ${json.issues.map((i) => i.message).join("; ")}`,
-          );
+          msg = json.issues.map((i) => i.message).join("; ");
         } else if ("causes" in json && json.causes && json.causes.length > 0) {
-          toast.error(
-            `${(json as { error: string }).error} — ${json.causes
-              .map((c) => c.message ?? c.code)
-              .filter(Boolean)
-              .join("; ")}`,
-          );
+          msg = `${(json as { error: string }).error} — ${json.causes
+            .map((c) => c.message ?? c.code)
+            .filter(Boolean)
+            .join("; ")}`;
         } else {
-          toast.error((json as { error: string }).error ?? "Falha ao publicar");
+          msg = (json as { error: string }).error ?? "Falha";
         }
-        // Re-busca o ad pra atualizar mlLastError no banner.
-        await refetchAds();
-        return;
+        return { ok: false as const, error: msg };
       }
-      toast.success(
-        `Anúncio publicado · ${(json as { id: string }).id}`,
-      );
-      await refetchAds();
+      return { ok: true as const, id: (json as { id: string }).id };
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro inesperado");
-    } finally {
-      setPublishing(false);
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Erro de rede",
+      };
     }
+  }
+
+  async function runMultiPublish(accountIds: string[]) {
+    if (accountIds.length === 0) return;
+    setPublishing(true);
+    const initial: Record<string, "pending" | "running" | "ok" | "error"> = {};
+    for (const id of accountIds) initial[id] = "pending";
+    setPublishProgress(initial);
+    let okCount = 0;
+    let errCount = 0;
+    // Sequencial pra evitar rate-limit do app ML.
+    for (const aid of accountIds) {
+      setPublishProgress((prev) => ({ ...(prev ?? {}), [aid]: "running" }));
+      const result = await publishOnce(aid);
+      setPublishProgress((prev) => ({
+        ...(prev ?? {}),
+        [aid]: result.ok ? "ok" : "error",
+      }));
+      if (result.ok) okCount += 1;
+      else errCount += 1;
+    }
+    await refetchAds();
+    setPublishing(false);
+    if (errCount === 0) {
+      toast.success(`${okCount} anúncio${okCount > 1 ? "s" : ""} publicado${okCount > 1 ? "s" : ""}.`);
+    } else if (okCount === 0) {
+      toast.error(`Falha em todas as ${errCount} contas. Veja detalhes no banner.`);
+    } else {
+      toast.warning(`${okCount} ok / ${errCount} com erro.`);
+    }
+    // Limpa o progress após 3s pra UI relaxar.
+    setTimeout(() => setPublishProgress(null), 3000);
   }
 
   async function refetchAds() {
@@ -458,6 +539,12 @@ export function CampaignItemAdDialog({
             picturesJson:
               pictures.length > 0 ? JSON.stringify(pictures) : null,
             picturesOverride: isAllScope ? true : picturesOverride,
+            salePrice: parseDecimal(salePriceValue),
+            salePriceOverride: isAllScope ? true : salePriceOverride,
+            promoPrice: parseDecimal(promoPriceValue),
+            promoPriceOverride: isAllScope ? true : promoPriceOverride,
+            taxPercent: parseDecimal(taxPercentValue),
+            taxPercentOverride: isAllScope ? true : taxPercentOverride,
           }),
         },
       );
@@ -548,6 +635,31 @@ export function CampaignItemAdDialog({
     [isAllScope, picturesOverride, pictures, defaultAd?.picturesJson],
   );
   const picturesFieldEnabled = isAllScope || picturesOverride;
+  // Preço efetivo: override do scope > default da row "Todas" > legado do
+  // CampaignItem. Resolução também aplicada no server pra publish.
+  const effectiveSalePrice =
+    (isAllScope || salePriceOverride
+      ? parseDecimal(salePriceValue)
+      : (defaultAd?.salePrice ?? null)) ??
+    itemMeta?.salePrice ??
+    null;
+  const effectivePromoPrice =
+    (isAllScope || promoPriceOverride
+      ? parseDecimal(promoPriceValue)
+      : (defaultAd?.promoPrice ?? null)) ??
+    itemMeta?.promoPrice ??
+    null;
+  const effectiveTaxPercent =
+    (isAllScope || taxPercentOverride
+      ? parseDecimal(taxPercentValue)
+      : (defaultAd?.taxPercent ?? null)) ?? null;
+  const effectiveFinalPrice =
+    effectivePromoPrice && effectivePromoPrice > 0
+      ? effectivePromoPrice
+      : effectiveSalePrice;
+  const salePriceFieldEnabled = isAllScope || salePriceOverride;
+  const promoPriceFieldEnabled = isAllScope || promoPriceOverride;
+  const taxPercentFieldEnabled = isAllScope || taxPercentOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
@@ -868,6 +980,78 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
+            <div className="space-y-2">
+              <Label className="text-xs">Preço</Label>
+              <PriceCalculator
+                sku={itemMeta?.sku ?? ""}
+                salePrice={effectiveFinalPrice}
+                categoryId={effectiveCategoryId}
+                listingTypeId={effectiveListingTypeId}
+                packaging={effectivePackaging}
+                freeShipping={effectiveShipping.freeShipping}
+                condition={effectiveCondition}
+                taxPercent={effectiveTaxPercent}
+                onTaxPercentChange={(v) => setTaxPercentValue(v)}
+                taxFieldEnabled={taxPercentFieldEnabled}
+              />
+            </div>
+
+            <FieldGroup
+              label="Preço de venda *"
+              isAllScope={isAllScope}
+              override={salePriceOverride}
+              onOverrideChange={setSalePriceOverride}
+              defaultValue={
+                defaultAd?.salePrice != null
+                  ? formatBRL(defaultAd.salePrice)
+                  : ""
+              }
+            >
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={
+                  salePriceFieldEnabled
+                    ? salePriceValue
+                    : (defaultAd?.salePrice != null
+                        ? String(defaultAd.salePrice)
+                        : (itemMeta?.salePrice != null
+                            ? String(itemMeta.salePrice)
+                            : ""))
+                }
+                onChange={(e) => setSalePriceValue(e.target.value)}
+                disabled={!salePriceFieldEnabled}
+                placeholder="0,00"
+              />
+            </FieldGroup>
+
+            <FieldGroup
+              label="Preço promocional (opcional)"
+              isAllScope={isAllScope}
+              override={promoPriceOverride}
+              onOverrideChange={setPromoPriceOverride}
+              defaultValue={
+                defaultAd?.promoPrice != null
+                  ? formatBRL(defaultAd.promoPrice)
+                  : ""
+              }
+            >
+              <Input
+                type="text"
+                inputMode="decimal"
+                value={
+                  promoPriceFieldEnabled
+                    ? promoPriceValue
+                    : (defaultAd?.promoPrice != null
+                        ? String(defaultAd.promoPrice)
+                        : "")
+                }
+                onChange={(e) => setPromoPriceValue(e.target.value)}
+                disabled={!promoPriceFieldEnabled}
+                placeholder="0,00"
+              />
+            </FieldGroup>
+
             {isMercadoLivre && (
               <FieldGroup
                 label="Embalagem e dimensões"
@@ -934,21 +1118,15 @@ export function CampaignItemAdDialog({
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Fechar</DialogClose>
-          {!isAllScope &&
-            currentScope?.marketplace === "MERCADO_LIVRE" &&
-            !accountAd?.mlExternalItemId && (
-              <Button
-                variant="outline"
-                onClick={onPublish}
-                disabled={loading || saving || publishing}
-                title="Publica este anúncio no Mercado Livre"
-              >
-                {publishing && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Publicar no ML
-              </Button>
-            )}
+          <Button
+            variant="outline"
+            onClick={() => setTargetsDialogOpen(true)}
+            disabled={loading || saving || publishing || scopes.length === 0}
+            title="Escolher contas/marketplaces pra publicar"
+          >
+            {publishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {publishing ? "Publicando…" : "Publicar"}
+          </Button>
           <Button
             onClick={onSave}
             disabled={loading || saving || publishing || scopes.length === 0}
@@ -967,6 +1145,18 @@ export function CampaignItemAdDialog({
           setCategoryIdValue(picked.id);
           setCategoryPathValue(picked.path);
           setCategoryPickerOpen(false);
+        }}
+      />
+
+      <PublishTargetsDialog
+        open={targetsDialogOpen}
+        onOpenChange={setTargetsDialogOpen}
+        scopes={scopes}
+        ads={ads}
+        progress={publishProgress}
+        onConfirm={(accountIds) => {
+          setTargetsDialogOpen(false);
+          void runMultiPublish(accountIds);
         }}
       />
     </Dialog>
@@ -1631,6 +1821,500 @@ function shippingSummary(s: ShippingData) {
   if (s.freeShipping) parts.push("Frete grátis");
   if (s.localPickUp) parts.push("Retirada");
   return parts.join(" + ");
+}
+
+// Dialog hierárquico de seleção de contas pra publicação. Estrutura:
+//   [ ] Todos
+//     [ ] Todos Mercado Livre   (master por marketplace)
+//       [ ] Conta A — Já publicado · MLB123 ↗
+//       [ ] Conta B — Não publicado
+//
+// Contas já publicadas mostram chip + link mas continuam selecionáveis
+// (V1 não republica — o backend bloqueia com 409 se o user insistir, e
+// progress mostra ✕ pra essa conta).
+function PublishTargetsDialog({
+  open,
+  onOpenChange,
+  scopes,
+  ads,
+  progress,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  scopes: Scope[];
+  ads: AdRow[];
+  progress: Record<string, "pending" | "running" | "ok" | "error"> | null;
+  onConfirm: (accountIds: string[]) => void;
+}) {
+  // Apenas scopes com accountId (rows "Todas" não publicam).
+  const accountScopes = useMemo(
+    () => scopes.filter((s) => s.accountId !== null),
+    [scopes],
+  );
+  const groups = useMemo(() => {
+    const m = new Map<string, Scope[]>();
+    for (const s of accountScopes) {
+      if (!m.has(s.marketplace)) m.set(s.marketplace, []);
+      m.get(s.marketplace)!.push(s);
+    }
+    return m;
+  }, [accountScopes]);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Reset quando dialog reabre.
+  useEffect(() => {
+    if (open) setSelected(new Set());
+  }, [open]);
+
+  function findAdForScope(s: Scope) {
+    return ads.find(
+      (a) => a.marketplace === s.marketplace && a.accountId === s.accountId,
+    );
+  }
+
+  function toggleAccount(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function toggleMarketplace(marketplace: string) {
+    const ids = (groups.get(marketplace) ?? [])
+      .map((s) => s.accountId!)
+      .filter(Boolean);
+    setSelected((prev) => {
+      const allSelected = ids.every((id) => prev.has(id));
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+  function toggleAll() {
+    const allIds = accountScopes.map((s) => s.accountId!).filter(Boolean);
+    const allSelected = allIds.every((id) => selected.has(id));
+    setSelected(allSelected ? new Set() : new Set(allIds));
+  }
+
+  const allSelected =
+    accountScopes.length > 0 &&
+    accountScopes.every((s) => selected.has(s.accountId!));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle>Publicar em quais contas?</DialogTitle>
+          <DialogDescription>
+            Cada conta vira um anúncio separado. Já publicados aparecem com
+            link.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+          {accountScopes.length === 0 ? (
+            <p className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+              Nenhuma conta de marketplace conectada. Vá em /integracoes.
+            </p>
+          ) : (
+            <>
+              <label className="flex cursor-pointer items-center gap-2 rounded border bg-muted/30 px-3 py-2 text-sm font-medium">
+                <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
+                Todos ({accountScopes.length} contas)
+              </label>
+              {[...groups.entries()].map(([marketplace, mpScopes]) => {
+                const ids = mpScopes.map((s) => s.accountId!).filter(Boolean);
+                const mpAllSelected =
+                  ids.length > 0 && ids.every((id) => selected.has(id));
+                return (
+                  <div key={marketplace} className="space-y-1">
+                    <label className="flex cursor-pointer items-center gap-2 rounded px-3 py-1.5 text-sm font-medium hover:bg-muted/50">
+                      <Checkbox
+                        checked={mpAllSelected}
+                        onCheckedChange={() => toggleMarketplace(marketplace)}
+                      />
+                      Todos {marketplace.replace("_", " ")} ({ids.length})
+                    </label>
+                    <ul className="space-y-0.5 pl-6">
+                      {mpScopes.map((s) => {
+                        const ad = findAdForScope(s);
+                        const published = Boolean(ad?.mlExternalItemId);
+                        const error = !published && ad?.mlLastError;
+                        const status = s.accountId
+                          ? (progress?.[s.accountId] ?? null)
+                          : null;
+                        // Label sem o prefixo do marketplace.
+                        const label = s.label.replace(/^.*?— /, "");
+                        return (
+                          <li key={s.accountId}>
+                            <label className="flex cursor-pointer items-center gap-2 rounded px-3 py-1.5 text-xs hover:bg-muted/50">
+                              <Checkbox
+                                checked={selected.has(s.accountId!)}
+                                onCheckedChange={() =>
+                                  toggleAccount(s.accountId!)
+                                }
+                              />
+                              <span className="flex-1 truncate">{label}</span>
+                              {status === "running" && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              {status === "ok" && (
+                                <span className="text-emerald-600">✓</span>
+                              )}
+                              {status === "error" && (
+                                <span className="text-destructive">✕</span>
+                              )}
+                              {!status && published && ad?.mlExternalItemId && (
+                                <>
+                                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] uppercase text-emerald-700 dark:text-emerald-300">
+                                    Publicado
+                                  </span>
+                                  {ad.mlPermalink && (
+                                    <a
+                                      href={ad.mlPermalink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="text-[10px] underline"
+                                    >
+                                      ↗
+                                    </a>
+                                  )}
+                                </>
+                              )}
+                              {!status && error && (
+                                <span
+                                  className="rounded bg-destructive/20 px-1.5 py-0.5 text-[9px] uppercase text-destructive"
+                                  title={ad?.mlLastError ?? ""}
+                                >
+                                  Erro
+                                </span>
+                              )}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            Cancelar
+          </DialogClose>
+          <Button
+            onClick={() => onConfirm([...selected])}
+            disabled={selected.size === 0}
+          >
+            Publicar em {selected.size}{" "}
+            {selected.size === 1 ? "conta" : "contas"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Calculadora de margem: custo Tiny + comissão ML + frete (se free shipping)
+// + imposto manual. Margem = price - cost - commission - shipping - tax.
+//
+// Cada custo é fetchado quando seus inputs estão completos; "—" quando não dá.
+function PriceCalculator({
+  sku,
+  salePrice,
+  categoryId,
+  listingTypeId,
+  packaging,
+  freeShipping,
+  condition,
+  taxPercent,
+  onTaxPercentChange,
+  taxFieldEnabled,
+}: {
+  sku: string;
+  salePrice: number | null;
+  categoryId: string | null;
+  listingTypeId: "gold_special" | "gold_pro" | null;
+  packaging: PackagingData;
+  freeShipping: boolean;
+  condition: Condition | null;
+  taxPercent: number | null;
+  onTaxPercentChange: (v: string) => void;
+  taxFieldEnabled: boolean;
+}) {
+  const [cost, setCost] = useState<number | null>(null);
+  const [costStatus, setCostStatus] = useState<
+    "idle" | "loading" | "ok" | "missing"
+  >("idle");
+  const [commission, setCommission] = useState<{
+    amount: number;
+    percentage: number | null;
+  } | null>(null);
+  const [commissionLoading, setCommissionLoading] = useState(false);
+  const [shippingCost, setShippingCost] = useState<number | null>(null);
+  const [shippingLoading, setShippingLoading] = useState(false);
+
+  // 1) Custo Tiny pelo SKU.
+  useEffect(() => {
+    if (!sku) {
+      setCost(null);
+      setCostStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setCostStatus("loading");
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/integrations/tiny/products?q=${encodeURIComponent(sku)}&mode=sku&limit=1`,
+        );
+        const json = (await res.json()) as
+          | { items: { sku: string; cost: number | null }[] }
+          | { error: string };
+        if (cancelled) return;
+        if (res.ok && "items" in json) {
+          const exact = json.items.find((i) => i.sku === sku);
+          if (exact?.cost != null) {
+            setCost(exact.cost);
+            setCostStatus("ok");
+          } else {
+            setCost(null);
+            setCostStatus("missing");
+          }
+        } else {
+          setCost(null);
+          setCostStatus("missing");
+        }
+      } catch {
+        if (!cancelled) {
+          setCost(null);
+          setCostStatus("missing");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sku]);
+
+  // 2) Comissão ML — re-fetch debounced.
+  useEffect(() => {
+    if (
+      !salePrice ||
+      salePrice <= 0 ||
+      !categoryId ||
+      !listingTypeId
+    ) {
+      setCommission(null);
+      return;
+    }
+    let cancelled = false;
+    setCommissionLoading(true);
+    const h = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({
+          price: String(salePrice),
+          categoryId,
+          listingTypeId,
+        });
+        const res = await fetch(
+          `/api/integrations/mercadolivre/listing-prices?${qs.toString()}`,
+        );
+        const json = (await res.json()) as
+          | {
+              result: {
+                saleFeeAmount: number;
+                saleFeePercentage: number | null;
+              } | null;
+            }
+          | { error: string };
+        if (cancelled) return;
+        if (res.ok && "result" in json && json.result) {
+          setCommission({
+            amount: json.result.saleFeeAmount,
+            percentage: json.result.saleFeePercentage,
+          });
+        } else {
+          setCommission(null);
+        }
+      } catch {
+        if (!cancelled) setCommission(null);
+      } finally {
+        if (!cancelled) setCommissionLoading(false);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(h);
+    };
+  }, [salePrice, categoryId, listingTypeId]);
+
+  // 3) Frete (quando free shipping marcado).
+  const dimsString = useMemo(
+    () => formatPackagingDimensions(packaging),
+    [packaging],
+  );
+  useEffect(() => {
+    if (
+      !freeShipping ||
+      !dimsString ||
+      !salePrice ||
+      salePrice <= 0 ||
+      !categoryId ||
+      !listingTypeId
+    ) {
+      setShippingCost(null);
+      return;
+    }
+    let cancelled = false;
+    setShippingLoading(true);
+    const h = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({
+          dimensions: dimsString,
+          categoryId,
+          listingTypeId,
+          itemPrice: String(salePrice),
+          condition: condition ?? "new",
+        });
+        const res = await fetch(
+          `/api/integrations/mercadolivre/shipping-cost?${qs.toString()}`,
+        );
+        const json = (await res.json()) as
+          | { result: { listCost: number } | null }
+          | { error: string };
+        if (cancelled) return;
+        setShippingCost(
+          res.ok && "result" in json && json.result
+            ? json.result.listCost
+            : null,
+        );
+      } catch {
+        if (!cancelled) setShippingCost(null);
+      } finally {
+        if (!cancelled) setShippingLoading(false);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(h);
+    };
+  }, [freeShipping, dimsString, salePrice, categoryId, listingTypeId, condition]);
+
+  const taxAmount =
+    salePrice && taxPercent ? (salePrice * taxPercent) / 100 : 0;
+  const totalCosts =
+    (cost ?? 0) + (commission?.amount ?? 0) + (shippingCost ?? 0) + taxAmount;
+  const margin = salePrice != null ? salePrice - totalCosts : null;
+  const marginPercent =
+    margin != null && salePrice && salePrice > 0
+      ? (margin / salePrice) * 100
+      : null;
+  const marginNegative = margin != null && margin < 0;
+
+  return (
+    <div className="space-y-1.5 rounded-md border bg-muted/10 p-3 text-[11px]">
+      <CalcRow
+        label={
+          costStatus === "missing"
+            ? "Custo do produto (sem Tiny ou SKU não encontrado)"
+            : "Custo do produto (Tiny)"
+        }
+        value={costStatus === "loading" ? "…" : formatBRL(cost)}
+      />
+      <CalcRow
+        label={
+          commission?.percentage != null
+            ? `Comissão ML (${commission.percentage.toFixed(1)}%)`
+            : "Comissão ML"
+        }
+        value={
+          commissionLoading
+            ? "…"
+            : commission
+              ? formatBRL(commission.amount)
+              : "—"
+        }
+      />
+      <CalcRow
+        label={
+          freeShipping ? "Frete grátis (assumido por você)" : "Frete (cliente paga)"
+        }
+        value={
+          !freeShipping
+            ? formatBRL(0)
+            : shippingLoading
+              ? "…"
+              : formatBRL(shippingCost)
+        }
+      />
+      <div className="flex items-center justify-between gap-2">
+        <Label className="flex items-center gap-1 text-[11px]">
+          Imposto
+          <Input
+            type="text"
+            inputMode="decimal"
+            value={taxPercent != null ? String(taxPercent) : ""}
+            disabled={!taxFieldEnabled}
+            onChange={(e) => onTaxPercentChange(e.target.value)}
+            placeholder="0"
+            className="h-6 w-16 text-right"
+          />
+          %
+        </Label>
+        <span className="font-mono">{formatBRL(taxAmount)}</span>
+      </div>
+      <div className="my-1 h-px bg-border" />
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2 font-medium",
+          marginNegative && "text-destructive",
+        )}
+      >
+        <span>Margem</span>
+        <span className="font-mono">
+          {formatBRL(margin)}
+          {marginPercent != null && (
+            <span className="ml-2 text-[10px]">
+              ({marginPercent.toFixed(1)}%)
+            </span>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function CalcRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-mono">{value}</span>
+    </div>
+  );
+}
+
+// Formato esperado pelo ML em /shipping_options: "HxLxP,Wg" (peso em gramas).
+function formatPackagingDimensions(p: PackagingData): string | null {
+  const candidate = p.shipping ?? p.factoryBox;
+  if (
+    !candidate ||
+    !(candidate.height && candidate.width && candidate.depth && candidate.weight)
+  ) {
+    return null;
+  }
+  const h = Math.round(candidate.height * 10) / 10;
+  const w = Math.round(candidate.width * 10) / 10;
+  const d = Math.round(candidate.depth * 10) / 10;
+  const wg = Math.round(candidate.weight * 1000);
+  return `${h}x${w}x${d},${wg}`;
 }
 
 function PublishStatusBanner({ ad }: { ad: AdRow | null }) {

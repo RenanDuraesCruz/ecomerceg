@@ -434,6 +434,18 @@ model CampaignItemAd {
   picturesJson        String?
   picturesOverride    Boolean  @default(false)
 
+  // Preço por anúncio. Quando override=true, sobrescreve o default da row
+  // "Todas as contas" / o legado em `CampaignItem.salePrice`. Resolução final
+  // segue: adAccount.override ? adAccount.value : (adAll.value ?? campaignItem.value).
+  salePrice           Float?
+  salePriceOverride   Boolean  @default(false)
+  promoPrice          Float?
+  promoPriceOverride  Boolean  @default(false)
+  // Imposto manual em % (ex.: 12.5 = 12,5%). Usado pela calculadora de margem;
+  // não vai pro payload ML. Override mesmo padrão.
+  taxPercent          Float?
+  taxPercentOverride  Boolean  @default(false)
+
   // ----- Estado da publicação real no ML -----
   // Populados após POST /items bem-sucedido. Só fazem sentido em rows com
   // `accountId != null` (scope "Todas as contas" não publica). Quando há

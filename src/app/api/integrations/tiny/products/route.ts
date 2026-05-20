@@ -10,7 +10,31 @@ import { prisma } from "@/lib/prisma";
 // Latência local (~ms) vs upstream (~500ms). Se o produto não existe local,
 // significa que está fora de sync — usuário precisa re-sincronizar manualmente.
 
-type ResultItem = { id: string; sku: string; name: string; gtin: string };
+type ResultItem = {
+  id: string;
+  sku: string;
+  name: string;
+  gtin: string;
+  cost: number | null;
+};
+
+// Extrai o preço de custo do payload bruto do Tiny (campo `precoCusto`
+// na API v3). Tolerante a string "12,34" ou number direto.
+function extractCost(raw: string | null): number | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const v = parsed.precoCusto ?? parsed.preco_custo ?? parsed.precoCustoMedio;
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+    if (typeof v === "string") {
+      const n = Number(v.replace(/\./g, "").replace(",", "."));
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+  } catch {
+    // ignora
+  }
+  return null;
+}
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -65,7 +89,13 @@ export async function GET(request: Request) {
     },
     orderBy: { name: "asc" },
     take: limit,
-    select: { externalId: true, sku: true, name: true, gtin: true },
+    select: {
+      externalId: true,
+      sku: true,
+      name: true,
+      gtin: true,
+      raw: true,
+    },
   });
 
   const items: ResultItem[] = products.map((p) => ({
@@ -73,6 +103,7 @@ export async function GET(request: Request) {
     sku: p.sku ?? "",
     name: p.name,
     gtin: p.gtin ?? "",
+    cost: extractCost(p.raw),
   }));
 
   return Response.json({ items });

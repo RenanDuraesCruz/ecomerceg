@@ -1372,3 +1372,11 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    6de7743..9343ff6  HEAD -> main
 [2026-05-20T18:08:29Z] pushed 9343ff6
+[main 637c96a] auto: 2026-05-20T18:35:05Z
+ 10 files changed, 893 insertions(+), 2 deletions(-)
+ create mode 100644 prisma/migrations/20260520182743_add_ad_publish_state/migration.sql
+ create mode 100644 src/app/api/campaigns/[id]/items/[itemId]/publish/route.ts
+ create mode 100644 src/lib/ad-publish.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   9343ff6..637c96a  HEAD -> main
+[2026-05-20T18:35:07Z] pushed 637c96a
