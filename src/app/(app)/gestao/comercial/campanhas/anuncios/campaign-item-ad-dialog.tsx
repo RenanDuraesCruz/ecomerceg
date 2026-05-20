@@ -2056,6 +2056,8 @@ function PriceCalculator({
   const [commission, setCommission] = useState<{
     amount: number;
     percentage: number | null;
+    fixedFee: number;
+    variableAmount: number;
   } | null>(null);
   const [commissionLoading, setCommissionLoading] = useState(false);
   // Frete sempre é estimado (mesmo sem free_shipping marcado) pra UI exibir o
@@ -2132,6 +2134,7 @@ function PriceCalculator({
           price: String(salePrice),
           categoryId,
           listingTypeId,
+          logisticType: "drop_off",
         });
         const res = await fetch(
           `/api/integrations/mercadolivre/listing-prices?${qs.toString()}`,
@@ -2141,6 +2144,8 @@ function PriceCalculator({
               result: {
                 saleFeeAmount: number;
                 saleFeePercentage: number | null;
+                fixedFee: number;
+                variableAmount: number;
               } | null;
             }
           | { error: string };
@@ -2149,6 +2154,8 @@ function PriceCalculator({
           setCommission({
             amount: json.result.saleFeeAmount,
             percentage: json.result.saleFeePercentage,
+            fixedFee: json.result.fixedFee,
+            variableAmount: json.result.variableAmount,
           });
         } else {
           setCommission(null);
@@ -2273,17 +2280,23 @@ function PriceCalculator({
       <CalcRow
         label={
           commission?.percentage != null
-            ? `Comissão ML (${commission.percentage.toFixed(1)}%)`
-            : "Comissão ML"
+            ? `Tarifa de venda (${commission.percentage.toFixed(1)}%)`
+            : "Tarifa de venda"
         }
         value={
           commissionLoading
             ? "…"
             : commission
-              ? formatBRL(commission.amount)
+              ? formatBRL(commission.variableAmount)
               : "—"
         }
       />
+      {commission && commission.fixedFee > 0 && (
+        <CalcRow
+          label="Custo fixo (ticket baixo)"
+          value={formatBRL(commission.fixedFee)}
+        />
+      )}
       <ShippingRow
         freeShipping={freeShipping}
         loading={shippingLoading}

@@ -11,9 +11,11 @@ type MlListingPrice = {
   listing_type_id: string;
   sale_fee_amount?: number;
   sale_fee_details?: {
-    percentage_fee?: number;
-    fixed_fee?: number;
-    gross_amount?: number;
+    percentage_fee?: number;     // % total (inclui financing_add_on em Premium)
+    meli_percentage_fee?: number; // % "base" ML (sem add-ons)
+    fixed_fee?: number;           // Taxa fixa de ticket baixo
+    gross_amount?: number;        // valor bruto antes de descontos
+    financing_add_on_fee?: number; // custo de parcelamento (Premium)
   };
 };
 
@@ -27,6 +29,10 @@ export async function GET(request: Request) {
   const priceRaw = url.searchParams.get("price");
   const categoryId = (url.searchParams.get("categoryId") ?? "").trim();
   const listingTypeId = (url.searchParams.get("listingTypeId") ?? "").trim();
+  // logistic_type afeta o cálculo (drop_off / cross_docking / fulfillment /
+  // self_service / xd_drop_off). Default "drop_off" — Mercado Envios padrão.
+  const logisticType =
+    (url.searchParams.get("logisticType") ?? "drop_off").trim() || "drop_off";
   const price = Number(priceRaw);
   if (
     !priceRaw ||
@@ -63,6 +69,8 @@ export async function GET(request: Request) {
     price: String(price),
     category_id: categoryId,
     listing_type_id: listingTypeId,
+    currency_id: "BRL",
+    logistic_type: logisticType,
   });
   try {
     const data = await mlFetch<MlListingPrice | MlListingPrice[]>(
@@ -73,12 +81,23 @@ export async function GET(request: Request) {
     const match = list.find((d) => d.listing_type_id === listingTypeId);
     if (!match) return Response.json({ result: null });
     const fee = match.sale_fee_amount ?? 0;
-    const percentage = match.sale_fee_details?.percentage_fee ?? null;
+    const details = match.sale_fee_details ?? {};
+    // % base do ML (sem financing add-on); cai pra percentage_fee se ausente.
+    const baseMeliPct = details.meli_percentage_fee ?? details.percentage_fee ?? null;
+    // Comissão variável (R$) = fee total − taxa fixa de ticket baixo.
+    const fixedFee = details.fixed_fee ?? 0;
+    const variableAmount = Math.max(0, fee - fixedFee);
     return Response.json({
       result: {
         listingTypeId: match.listing_type_id,
         saleFeeAmount: fee,
-        saleFeePercentage: percentage,
+        // Percentual "base" (mais útil pra exibir; corresponde ao que o
+        // simulador mostra como "Tarifa de venda X%").
+        saleFeePercentage: baseMeliPct,
+        totalPercentage: details.percentage_fee ?? null,
+        fixedFee,
+        variableAmount,
+        financingAddOnFee: details.financing_add_on_fee ?? null,
       },
     });
   } catch (err) {
