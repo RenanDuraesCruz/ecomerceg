@@ -408,6 +408,10 @@ model CampaignItemAd {
   // Dimensões em cm, peso em kg (padrão ML).
   packagingJson       String?
   packagingOverride   Boolean  @default(false)
+  // Condição do produto. ML aceita "new" | "used" (também "not_specified", mas
+  // não expomos). Default canônico é "new" — quase tudo que vendemos é novo.
+  condition           String?
+  conditionOverride   Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

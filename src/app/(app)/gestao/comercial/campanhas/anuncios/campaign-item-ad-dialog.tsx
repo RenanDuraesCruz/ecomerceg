@@ -51,7 +51,11 @@ type AdRow = {
   attributesOverride: boolean;
   packagingJson: string | null;
   packagingOverride: boolean;
+  condition: "new" | "used" | null;
+  conditionOverride: boolean;
 };
+
+type Condition = "new" | "used";
 
 type Dimensions = {
   height?: number | null;
@@ -172,6 +176,8 @@ export function CampaignItemAdDialog({
     hasFactoryBox: null,
   });
   const [packagingOverride, setPackagingOverride] = useState(false);
+  const [conditionValue, setConditionValue] = useState<Condition | null>(null);
+  const [conditionOverride, setConditionOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -226,6 +232,8 @@ export function CampaignItemAdDialog({
     setAttrOverride(row?.attributesOverride ?? false);
     setPackaging(parsePackaging(row?.packagingJson ?? null));
     setPackagingOverride(row?.packagingOverride ?? false);
+    setConditionValue(row?.condition ?? null);
+    setConditionOverride(row?.conditionOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function onSave() {
@@ -259,6 +267,8 @@ export function CampaignItemAdDialog({
                 ? null
                 : JSON.stringify(packaging),
             packagingOverride: isAllScope ? true : packagingOverride,
+            condition: conditionValue,
+            conditionOverride: isAllScope ? true : conditionOverride,
           }),
         },
       );
@@ -320,6 +330,11 @@ export function CampaignItemAdDialog({
     [isAllScope, packagingOverride, packaging, defaultAd?.packagingJson],
   );
   const packagingFieldEnabled = isAllScope || packagingOverride;
+  const effectiveCondition: Condition | null =
+    isAllScope || conditionOverride
+      ? conditionValue
+      : (defaultAd?.condition ?? null);
+  const conditionFieldEnabled = isAllScope || conditionOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
 
@@ -532,8 +547,39 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Condição"
+                isAllScope={isAllScope}
+                override={conditionOverride}
+                onOverrideChange={setConditionOverride}
+                defaultValue={
+                  defaultAd?.condition === "new"
+                    ? "Novo"
+                    : defaultAd?.condition === "used"
+                      ? "Usado"
+                      : ""
+                }
+              >
+                <div className="flex gap-2">
+                  <RadioPill
+                    label="Novo"
+                    selected={effectiveCondition === "new"}
+                    disabled={!conditionFieldEnabled}
+                    onClick={() => setConditionValue("new")}
+                  />
+                  <RadioPill
+                    label="Usado"
+                    selected={effectiveCondition === "used"}
+                    disabled={!conditionFieldEnabled}
+                    onClick={() => setConditionValue("used")}
+                  />
+                </div>
+              </FieldGroup>
+            )}
+
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Próximas iterações: condição (novo/usado), fotos.
+              Próximas iterações: fotos, publicação no Mercado Livre.
             </div>
           </div>
         )}
