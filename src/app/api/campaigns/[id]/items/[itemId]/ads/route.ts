@@ -119,6 +119,11 @@ export async function GET(
       videoOverride: true,
       picturesJson: true,
       picturesOverride: true,
+      mlExternalItemId: true,
+      mlPermalink: true,
+      mlPublishedAt: true,
+      mlStatus: true,
+      mlLastError: true,
       updatedAt: true,
     },
   });
@@ -129,6 +134,7 @@ export async function GET(
     ads: ads.map((a) => ({
       ...a,
       updatedAt: a.updatedAt.toISOString(),
+      mlPublishedAt: a.mlPublishedAt ? a.mlPublishedAt.toISOString() : null,
     })),
   });
 }

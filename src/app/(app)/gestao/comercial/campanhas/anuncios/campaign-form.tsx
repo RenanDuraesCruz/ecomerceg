@@ -68,6 +68,7 @@ type ItemDraft = {
   salePrice: string;
   promoPrice: string;
   cost: string;
+  availableQuantity: string;
 };
 
 function emptyItem(): ItemDraft {
@@ -79,6 +80,7 @@ function emptyItem(): ItemDraft {
     salePrice: "",
     promoPrice: "",
     cost: "",
+    availableQuantity: "1",
   };
 }
 
@@ -107,6 +109,7 @@ export type CampaignFormInitial = {
     salePrice: number;
     promoPrice: number | null;
     cost: number | null;
+    availableQuantity: number;
   }>;
 };
 
@@ -158,6 +161,7 @@ export function CampaignForm({
         salePrice: moneyToString(i.salePrice),
         promoPrice: moneyToString(i.promoPrice),
         cost: moneyToString(i.cost),
+        availableQuantity: String(i.availableQuantity ?? 1),
       }));
     }
     return mode === "create" ? [emptyItem()] : [];
@@ -228,11 +232,13 @@ export function CampaignForm({
       salePrice: number;
       promoPrice: number | null;
       cost: number | null;
+      availableQuantity: number;
     }> = [];
     for (const i of items) {
       const sku = i.sku.trim();
       const title = i.title.trim() || sku;
       if (!sku) continue;
+      const qtyParsed = parseInt(i.availableQuantity, 10);
       validItems.push({
         id: i.id,
         sku,
@@ -241,6 +247,8 @@ export function CampaignForm({
         salePrice: parseMoney(i.salePrice) ?? 0,
         promoPrice: parseMoney(i.promoPrice),
         cost: parseMoney(i.cost),
+        availableQuantity:
+          Number.isFinite(qtyParsed) && qtyParsed > 0 ? qtyParsed : 1,
       });
     }
 
@@ -429,6 +437,7 @@ export function CampaignForm({
                 <TableRow>
                   <TableHead className="w-[180px]">SKU</TableHead>
                   <TableHead>Nome</TableHead>
+                  <TableHead className="w-[90px] text-right">Estoque</TableHead>
                   <TableHead className="w-[100px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -467,6 +476,23 @@ export function CampaignForm({
                             ? "Sincronizado do projeto. Edite no projeto pra mudar."
                             : undefined
                         }
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={i.availableQuantity}
+                        onChange={(e) =>
+                          updateItem(
+                            i.key,
+                            "availableQuantity",
+                            e.target.value,
+                          )
+                        }
+                        className="h-8 text-right"
+                        title="Quantidade disponível pra venda"
                       />
                     </TableCell>
                     <TableCell className="text-right">

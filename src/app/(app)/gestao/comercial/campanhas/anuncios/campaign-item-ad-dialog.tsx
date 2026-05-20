@@ -61,6 +61,11 @@ type AdRow = {
   videoOverride: boolean;
   picturesJson: string | null;
   picturesOverride: boolean;
+  mlExternalItemId: string | null;
+  mlPermalink: string | null;
+  mlPublishedAt: string | null;
+  mlStatus: string | null;
+  mlLastError: string | null;
 };
 
 type Picture = { id: string; url: string | null; secureUrl: string | null };
@@ -278,6 +283,13 @@ export function CampaignItemAdDialog({
     () => (currentScope ? defaultAdFor(currentScope.marketplace, ads) : undefined),
     [currentScope, ads],
   );
+  // Row da conta específica (não a default "Todas"). Carrega status de
+  // publicação real (mlExternalItemId, mlLastError, etc.).
+  const accountAd = useMemo(
+    () => (currentScope ? findAd(ads, currentScope) : undefined),
+    [currentScope, ads],
+  );
+  const [publishing, setPublishing] = useState(false);
 
   // Carrega dados ao abrir.
   useEffect(() => {
@@ -337,6 +349,70 @@ export function CampaignItemAdDialog({
     setPictures(parsePictures(row?.picturesJson ?? null));
     setPicturesOverride(row?.picturesOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
+
+  async function onPublish() {
+    if (!currentScope || !currentScope.accountId || !item) return;
+    setPublishing(true);
+    try {
+      const res = await fetch(
+        `/api/campaigns/${campaignId}/items/${item.id}/publish`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accountId: currentScope.accountId }),
+        },
+      );
+      const json = (await res.json()) as
+        | { id: string; permalink: string | null; status: string }
+        | {
+            error: string;
+            issues?: { field: string; message: string }[];
+            causes?: { code?: string; message?: string }[];
+          };
+      if (!res.ok) {
+        if ("issues" in json && json.issues && json.issues.length > 0) {
+          toast.error(
+            `Faltam dados: ${json.issues.map((i) => i.message).join("; ")}`,
+          );
+        } else if ("causes" in json && json.causes && json.causes.length > 0) {
+          toast.error(
+            `${(json as { error: string }).error} — ${json.causes
+              .map((c) => c.message ?? c.code)
+              .filter(Boolean)
+              .join("; ")}`,
+          );
+        } else {
+          toast.error((json as { error: string }).error ?? "Falha ao publicar");
+        }
+        // Re-busca o ad pra atualizar mlLastError no banner.
+        await refetchAds();
+        return;
+      }
+      toast.success(
+        `Anúncio publicado · ${(json as { id: string }).id}`,
+      );
+      await refetchAds();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function refetchAds() {
+    if (!item) return;
+    try {
+      const res = await fetch(
+        `/api/campaigns/${campaignId}/items/${item.id}/ads`,
+      );
+      const json = (await res.json()) as ApiResponse | { error: string };
+      if (res.ok && "ads" in json) {
+        setAds(json.ads);
+      }
+    } catch {
+      // engole — usuário pode recarregar
+    }
+  }
 
   async function onSave() {
     if (!currentScope || !item) return;
@@ -589,6 +665,12 @@ export function CampaignItemAdDialog({
                 </p>
               )}
             </div>
+
+            {!isAllScope && (
+              <PublishStatusBanner
+                ad={accountAd ?? null}
+              />
+            )}
 
             {isMercadoLivre && (
               <FieldGroup
@@ -852,9 +934,24 @@ export function CampaignItemAdDialog({
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Fechar</DialogClose>
+          {!isAllScope &&
+            currentScope?.marketplace === "MERCADO_LIVRE" &&
+            !accountAd?.mlExternalItemId && (
+              <Button
+                variant="outline"
+                onClick={onPublish}
+                disabled={loading || saving || publishing}
+                title="Publica este anúncio no Mercado Livre"
+              >
+                {publishing && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                Publicar no ML
+              </Button>
+            )}
           <Button
             onClick={onSave}
-            disabled={loading || saving || scopes.length === 0}
+            disabled={loading || saving || publishing || scopes.length === 0}
           >
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Salvar
@@ -1534,6 +1631,61 @@ function shippingSummary(s: ShippingData) {
   if (s.freeShipping) parts.push("Frete grátis");
   if (s.localPickUp) parts.push("Retirada");
   return parts.join(" + ");
+}
+
+function PublishStatusBanner({ ad }: { ad: AdRow | null }) {
+  // Não publicado.
+  if (!ad?.mlExternalItemId && !ad?.mlLastError) {
+    return (
+      <div className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+        Anúncio não publicado nesta conta ainda. Preencha os campos e clique
+        em &ldquo;Publicar no ML&rdquo;.
+      </div>
+    );
+  }
+  // Publicado.
+  if (ad.mlExternalItemId) {
+    return (
+      <div className="space-y-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[11px]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium text-emerald-900 dark:text-emerald-200">
+            Publicado · {ad.mlExternalItemId}
+            {ad.mlStatus && (
+              <span className="ml-2 rounded-full border border-emerald-600/40 bg-background/50 px-1.5 py-0.5 text-[9px] uppercase tracking-wide">
+                {ad.mlStatus}
+              </span>
+            )}
+          </span>
+          {ad.mlPermalink && (
+            <a
+              href={ad.mlPermalink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              Abrir no Mercado Livre ↗
+            </a>
+          )}
+        </div>
+        {ad.mlPublishedAt && (
+          <p className="text-[10px] text-muted-foreground">
+            Publicado em {new Date(ad.mlPublishedAt).toLocaleString("pt-BR")}
+          </p>
+        )}
+        <p className="text-[10px] italic text-muted-foreground">
+          V1 não re-publica. Pra ajustes, edite direto no painel ML por
+          enquanto.
+        </p>
+      </div>
+    );
+  }
+  // Erro de publicação.
+  return (
+    <div className="space-y-1 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-[11px]">
+      <p className="font-medium text-destructive">Falha na última publicação</p>
+      <p className="text-foreground/80">{ad.mlLastError}</p>
+    </div>
+  );
 }
 
 // Thumb com retry automático: ML demora alguns segundos pra processar a

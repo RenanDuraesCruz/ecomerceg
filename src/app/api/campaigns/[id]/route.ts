@@ -14,6 +14,8 @@ const itemInputSchema = z.object({
   salePrice: z.number().nonnegative(),
   promoPrice: z.number().nonnegative().optional().nullable(),
   cost: z.number().nonnegative().optional().nullable(),
+  // Estoque (available_quantity no ML). Default 1; mínimo 1.
+  availableQuantity: z.number().int().min(1).optional(),
 });
 
 const patchSchema = z.object({
@@ -98,6 +100,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
         salePrice: i.salePrice,
         promoPrice: i.promoPrice,
         cost: i.cost,
+        availableQuantity: i.availableQuantity,
         externalItemId: i.externalItemId,
         accountId: i.accountId,
       })),
@@ -303,6 +306,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
           salePrice: i.salePrice,
           promoPrice: i.promoPrice ?? null,
           cost: i.cost ?? null,
+          ...(typeof i.availableQuantity === "number"
+            ? { availableQuantity: i.availableQuantity }
+            : {}),
         };
         if (i.id && currentIds.has(i.id)) {
           // NÃO sobrescreve sku/title quando item é linkado a projectItem —
@@ -319,6 +325,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
                   salePrice: data.salePrice,
                   promoPrice: data.promoPrice,
                   cost: data.cost,
+                  ...(typeof i.availableQuantity === "number"
+                    ? { availableQuantity: i.availableQuantity }
+                    : {}),
                 }
               : data,
           });

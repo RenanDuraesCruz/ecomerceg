@@ -357,7 +357,11 @@ model CampaignItem {
   salePrice      Float
   promoPrice     Float?
   cost           Float?   // null até Tiny ou input manual
-  externalItemId String?  // populado quando anúncio é publicado no ML (V3+)
+  // Estoque global do item (mesma quantidade vale pra todas as contas/marketplaces).
+  // V1: editável na UI; default 1 pra qualquer item recém-criado conseguir
+  // publicar. V2: pull do Tiny ERP / override por conta.
+  availableQuantity Int   @default(1)
+  externalItemId String?  // legado — tracking real de publicação vai no CampaignItemAd
   accountId      String?  // mesma ref futura
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -429,6 +433,17 @@ model CampaignItemAd {
   // é o que vai em `item.pictures[].id` no payload de POST /items. Limite 10.
   picturesJson        String?
   picturesOverride    Boolean  @default(false)
+
+  // ----- Estado da publicação real no ML -----
+  // Populados após POST /items bem-sucedido. Só fazem sentido em rows com
+  // `accountId != null` (scope "Todas as contas" não publica). Quando há
+  // mlExternalItemId, o anúncio já está no ar — botão Publicar bloqueia
+  // republicação em V1.
+  mlExternalItemId    String?   // MLB123456789
+  mlPermalink         String?
+  mlPublishedAt       DateTime?
+  mlStatus            String?   // active | paused | closed | under_review | ...
+  mlLastError         String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

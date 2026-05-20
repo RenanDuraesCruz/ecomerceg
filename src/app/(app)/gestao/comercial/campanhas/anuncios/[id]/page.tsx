@@ -96,6 +96,7 @@ export default async function CampanhaDetailPage(
               salePrice: i.salePrice,
               promoPrice: i.promoPrice,
               cost: i.cost,
+              availableQuantity: i.availableQuantity,
             })),
           }}
           statusLogs={campaign.statusLogs.map((l) => ({
