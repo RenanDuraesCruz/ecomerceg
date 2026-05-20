@@ -2058,7 +2058,15 @@ function PriceCalculator({
     percentage: number | null;
   } | null>(null);
   const [commissionLoading, setCommissionLoading] = useState(false);
-  const [shippingCost, setShippingCost] = useState<number | null>(null);
+  // Frete sempre é estimado (mesmo sem free_shipping marcado) pra UI exibir o
+  // que o comprador pagaria. `sellerCost` já reflete o subsídio do ML quando
+  // aplicável (Mercado Líder, items ≥ R$ 79 em categorias elegíveis, etc.).
+  const [shippingInfo, setShippingInfo] = useState<{
+    listCost: number;
+    discount: number;
+    discountRate: number | null;
+    sellerCost: number;
+  } | null>(null);
   const [shippingLoading, setShippingLoading] = useState(false);
 
   // 1) Custo Tiny pelo SKU.
@@ -2156,21 +2164,22 @@ function PriceCalculator({
     };
   }, [salePrice, categoryId, listingTypeId]);
 
-  // 3) Frete (quando free shipping marcado).
+  // 3) Frete — sempre fetcha (mesmo sem free shipping) pra mostrar
+  // estimativa pro comprador. Quando freeShipping=true, sellerCost entra
+  // no cálculo da margem; senão, é só informativo.
   const dimsString = useMemo(
     () => formatPackagingDimensions(packaging),
     [packaging],
   );
   useEffect(() => {
     if (
-      !freeShipping ||
       !dimsString ||
       !salePrice ||
       salePrice <= 0 ||
       !categoryId ||
       !listingTypeId
     ) {
-      setShippingCost(null);
+      setShippingInfo(null);
       return;
     }
     let cancelled = false;
@@ -2188,16 +2197,21 @@ function PriceCalculator({
           `/api/integrations/mercadolivre/shipping-cost?${qs.toString()}`,
         );
         const json = (await res.json()) as
-          | { result: { listCost: number } | null }
+          | {
+              result: {
+                listCost: number;
+                discount: number;
+                discountRate: number | null;
+                sellerCost: number;
+              } | null;
+            }
           | { error: string };
         if (cancelled) return;
-        setShippingCost(
-          res.ok && "result" in json && json.result
-            ? json.result.listCost
-            : null,
+        setShippingInfo(
+          res.ok && "result" in json && json.result ? json.result : null,
         );
       } catch {
-        if (!cancelled) setShippingCost(null);
+        if (!cancelled) setShippingInfo(null);
       } finally {
         if (!cancelled) setShippingLoading(false);
       }
@@ -2206,12 +2220,15 @@ function PriceCalculator({
       cancelled = true;
       clearTimeout(h);
     };
-  }, [freeShipping, dimsString, salePrice, categoryId, listingTypeId, condition]);
+  }, [dimsString, salePrice, categoryId, listingTypeId, condition]);
 
   const taxAmount =
     salePrice && taxPercent ? (salePrice * taxPercent) / 100 : 0;
+  // Frete só entra na margem do vendedor quando ele oferece frete grátis;
+  // senão o comprador paga e não afeta o lucro do vendedor.
+  const sellerShippingCost = freeShipping ? (shippingInfo?.sellerCost ?? 0) : 0;
   const totalCosts =
-    (cost ?? 0) + (commission?.amount ?? 0) + (shippingCost ?? 0) + taxAmount;
+    (cost ?? 0) + (commission?.amount ?? 0) + sellerShippingCost + taxAmount;
   const margin = salePrice != null ? salePrice - totalCosts : null;
   const marginPercent =
     margin != null && salePrice && salePrice > 0
@@ -2243,17 +2260,10 @@ function PriceCalculator({
               : "—"
         }
       />
-      <CalcRow
-        label={
-          freeShipping ? "Frete grátis (assumido por você)" : "Frete (cliente paga)"
-        }
-        value={
-          !freeShipping
-            ? formatBRL(0)
-            : shippingLoading
-              ? "…"
-              : formatBRL(shippingCost)
-        }
+      <ShippingRow
+        freeShipping={freeShipping}
+        loading={shippingLoading}
+        info={shippingInfo}
       />
       <div className="flex items-center justify-between gap-2">
         <Label className="flex items-center gap-1 text-[11px]">
@@ -2297,6 +2307,67 @@ function CalcRow({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between gap-2">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-mono">{value}</span>
+    </div>
+  );
+}
+
+// Linha do frete: trata os 2 cenários explicitamente.
+// - Frete grátis (vendedor paga): mostra sellerCost (após subsídio ML).
+//   Tooltip/hint mostra listCost original + desconto quando há subsídio.
+// - Frete pago pelo cliente: mostra listCost estimado pro comprador.
+//   Valor não entra na margem (cinza).
+function ShippingRow({
+  freeShipping,
+  loading,
+  info,
+}: {
+  freeShipping: boolean;
+  loading: boolean;
+  info: {
+    listCost: number;
+    discount: number;
+    discountRate: number | null;
+    sellerCost: number;
+  } | null;
+}) {
+  if (freeShipping) {
+    const hasDiscount = info && info.discount > 0;
+    return (
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1">
+          <p className="text-muted-foreground">
+            Frete grátis (você paga)
+            {hasDiscount && info && (
+              <span className="ml-1 text-[10px] italic text-emerald-700 dark:text-emerald-300">
+                ML cobre {formatBRL(info.discount)}
+                {info.discountRate != null &&
+                  ` (${Math.round(info.discountRate * 100)}%)`}
+              </span>
+            )}
+          </p>
+          {info && (
+            <p className="text-[10px] text-muted-foreground/70">
+              Cálculo: lista {formatBRL(info.listCost)} − ML {formatBRL(info.discount)}
+            </p>
+          )}
+        </div>
+        <span className="font-mono">
+          {loading ? "…" : info ? formatBRL(info.sellerCost) : "—"}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-start justify-between gap-2 text-muted-foreground">
+      <div className="flex-1">
+        <p>Frete (cliente paga)</p>
+        <p className="text-[10px] italic">
+          Estimativa pro comprador · não afeta sua margem
+        </p>
+      </div>
+      <span className="font-mono">
+        {loading ? "…" : info ? formatBRL(info.listCost) : "—"}
+      </span>
     </div>
   );
 }

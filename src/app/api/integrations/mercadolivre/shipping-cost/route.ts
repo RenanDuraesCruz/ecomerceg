@@ -2,20 +2,32 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
-// Estimativa do custo de frete grátis (assumido pelo seller) ML.
+// Estimativa do custo de frete ML.
 //
 // Proxy autenticado pra `/users/{user_id}/shipping_options/free?dimensions=…&
 // category_id=…&listing_type_id=…&item_price=…&condition=…&mode=me2&
 // logistic_type=drop_off&zip_code=…&verbose=true`.
 //
-// Retorna `{result: {listCost}}` ou `{result: null}` quando algum input
-// essencial estiver faltando. ML retorna o custo médio Brasil-todo via
-// `coverage.all_country.list_cost`.
+// Retorna `{result: {listCost, discount, sellerCost}}`:
+//  - `listCost`: custo cheio do frete pra cobertura Brasil-todo.
+//  - `discount`: subsídio do ML quando o seller oferece frete grátis (varia
+//    com loyal status do seller, listing_type Premium, preço acima de R$79
+//    em algumas categorias). Quando o ML não subsidia, vem 0.
+//  - `sellerCost = listCost - discount` — o que efetivamente sai do bolso
+//    do vendedor SE ele oferecer frete grátis.
+//
+// Quando o seller NÃO oferece frete grátis, o `listCost` ainda serve como
+// estimativa do que o COMPRADOR pagará (não entra na margem do vendedor).
 
 type ShippingOptionsResponse = {
   coverage?: {
     all_country?: {
       list_cost?: number;
+      discount?: {
+        rate?: number;
+        promoted_amount?: number;
+        type?: string;
+      };
     };
   };
 };
@@ -83,8 +95,23 @@ export async function GET(request: Request) {
       account,
       `/users/${encodeURIComponent(account.externalAccountId)}/shipping_options/free?${qs.toString()}`,
     );
-    const cost = data?.coverage?.all_country?.list_cost ?? null;
-    return Response.json({ result: cost != null ? { listCost: cost } : null });
+    const country = data?.coverage?.all_country;
+    if (!country || country.list_cost == null) {
+      return Response.json({ result: null });
+    }
+    const listCost = country.list_cost;
+    const discountAmount = country.discount?.promoted_amount ?? 0;
+    const discountRate = country.discount?.rate ?? null;
+    const sellerCost = Math.max(0, listCost - discountAmount);
+    return Response.json({
+      result: {
+        listCost,
+        discount: discountAmount,
+        discountRate,
+        discountType: country.discount?.type ?? null,
+        sellerCost,
+      },
+    });
   } catch (err) {
     if (err instanceof MlFetchError) {
       // 4xx genérico do ML costuma significar input inválido — retorna null

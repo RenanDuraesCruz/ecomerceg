@@ -14,15 +14,6 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
@@ -172,8 +163,6 @@ export function CampaignForm({
     sku: string;
     name: string;
   } | null>(null);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState("");
   const [pending, setPending] = useState(false);
 
   function toggleSeller(id: string) {
@@ -187,23 +176,6 @@ export function CampaignForm({
 
   function updateItem(key: string, field: keyof ItemDraft, value: string) {
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, [field]: value } : i)));
-  }
-
-  function applyPaste() {
-    const lines = pasteText
-      .split(/[\n,]/g)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) {
-      setPasteOpen(false);
-      return;
-    }
-    setItems((prev) => [
-      ...prev.filter((i) => i.sku.trim() || i.title.trim()), // mantém linhas já preenchidas
-      ...lines.map((sku) => ({ ...emptyItem(), sku })),
-    ]);
-    setPasteText("");
-    setPasteOpen(false);
   }
 
   async function onSubmit() {
@@ -405,12 +377,7 @@ export function CampaignForm({
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <CardTitle className="text-base">Anúncios planejados</CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
-              Colar SKUs
-            </Button>
-          </div>
+          <CardTitle className="text-base">Anúncios planejados</CardTitle>
         </CardHeader>
         <CardContent>
           {items.length === 0 ? (
@@ -526,27 +493,6 @@ export function CampaignForm({
           {mode === "create" ? "Criar campanha" : "Salvar"}
         </Button>
       </div>
-
-      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Colar lista de SKUs</DialogTitle>
-            <DialogDescription>
-              Um por linha ou separados por vírgula. Cria rows vazios pra você preencher o resto.
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
-            rows={8}
-            placeholder={"26234//2576\n26234//1457"}
-          />
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancelar</DialogClose>
-            <Button onClick={applyPaste}>Adicionar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <CampaignItemAdDialog
         campaignId={initial?.id ?? ""}
