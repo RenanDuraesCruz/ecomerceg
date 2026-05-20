@@ -996,6 +996,63 @@ export function CampaignItemAdDialog({
               </FieldGroup>
             )}
 
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Embalagem e dimensões"
+                isAllScope={isAllScope}
+                override={packagingOverride}
+                onOverrideChange={setPackagingOverride}
+                defaultValue=""
+              >
+                <PackagingForm
+                  value={effectivePackaging}
+                  disabled={!packagingFieldEnabled}
+                  onChange={setPackaging}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Envio"
+                isAllScope={isAllScope}
+                override={shippingOverride}
+                onOverrideChange={setShippingOverride}
+                defaultValue={
+                  defaultAd?.shippingJson
+                    ? shippingSummary(parseShipping(defaultAd.shippingJson))
+                    : ""
+                }
+              >
+                <ShippingForm
+                  value={effectiveShipping}
+                  disabled={!shippingFieldEnabled}
+                  onChange={setShipping}
+                />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Vídeo (YouTube)"
+                isAllScope={isAllScope}
+                override={videoOverride}
+                onOverrideChange={setVideoOverride}
+                defaultValue={defaultAd?.videoId ?? ""}
+              >
+                <VideoInput
+                  raw={videoInputRaw}
+                  effectiveId={effectiveVideoId}
+                  disabled={!videoFieldEnabled}
+                  onRawChange={(v) => {
+                    setVideoInputRaw(v);
+                    const id = extractYoutubeId(v);
+                    setVideoIdValue(id);
+                  }}
+                />
+              </FieldGroup>
+            )}
+
             <div className="space-y-2">
               <Label className="text-xs">Preço</Label>
               <PriceCalculator
@@ -1072,63 +1129,6 @@ export function CampaignItemAdDialog({
                 placeholder="0,00"
               />
             </FieldGroup>
-
-            {isMercadoLivre && (
-              <FieldGroup
-                label="Embalagem e dimensões"
-                isAllScope={isAllScope}
-                override={packagingOverride}
-                onOverrideChange={setPackagingOverride}
-                defaultValue=""
-              >
-                <PackagingForm
-                  value={effectivePackaging}
-                  disabled={!packagingFieldEnabled}
-                  onChange={setPackaging}
-                />
-              </FieldGroup>
-            )}
-
-            {isMercadoLivre && (
-              <FieldGroup
-                label="Envio"
-                isAllScope={isAllScope}
-                override={shippingOverride}
-                onOverrideChange={setShippingOverride}
-                defaultValue={
-                  defaultAd?.shippingJson
-                    ? shippingSummary(parseShipping(defaultAd.shippingJson))
-                    : ""
-                }
-              >
-                <ShippingForm
-                  value={effectiveShipping}
-                  disabled={!shippingFieldEnabled}
-                  onChange={setShipping}
-                />
-              </FieldGroup>
-            )}
-
-            {isMercadoLivre && (
-              <FieldGroup
-                label="Vídeo (YouTube)"
-                isAllScope={isAllScope}
-                override={videoOverride}
-                onOverrideChange={setVideoOverride}
-                defaultValue={defaultAd?.videoId ?? ""}
-              >
-                <VideoInput
-                  raw={videoInputRaw}
-                  effectiveId={effectiveVideoId}
-                  disabled={!videoFieldEnabled}
-                  onRawChange={(v) => {
-                    setVideoInputRaw(v);
-                    const id = extractYoutubeId(v);
-                    setVideoIdValue(id);
-                  }}
-                />
-              </FieldGroup>
-            )}
 
             <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
               Próxima iteração: publicação no Mercado Livre.
@@ -2303,8 +2303,8 @@ function PriceCalculator({
       <CalcRow
         label={
           costStatus === "missing"
-            ? "Custo do produto (sem Tiny ou SKU não encontrado)"
-            : "Custo do produto (Tiny)"
+            ? "Custo do produto (sem ERP ou SKU não encontrado)"
+            : "Custo do produto (ERP)"
         }
         value={costStatus === "loading" ? "…" : formatBRL(cost)}
       />
@@ -2501,12 +2501,6 @@ function ShippingRow({
                   : "—"}
           </span>
         </div>
-        <ManualShippingInput
-          value={manualShipping}
-          onChange={onManualShippingChange}
-          disabled={!manualFieldEnabled}
-          apiSuggestion={apiSuggestion}
-        />
       </div>
     );
   }
@@ -2544,12 +2538,6 @@ function ShippingRow({
           {loading ? "…" : displayValue != null ? formatBRL(displayValue) : "—"}
         </span>
       </div>
-      <ManualShippingInput
-        value={manualShipping}
-        onChange={onManualShippingChange}
-        disabled={!manualFieldEnabled}
-        apiSuggestion={apiSuggestion}
-      />
     </div>
   );
 }

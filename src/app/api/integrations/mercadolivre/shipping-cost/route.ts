@@ -78,7 +78,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const qs = new URLSearchParams({
+  const baseQs = {
     dimensions,
     category_id: categoryId,
     listing_type_id: listingTypeId,
@@ -88,28 +88,106 @@ export async function GET(request: Request) {
     logistic_type: "drop_off",
     zip_code: DEFAULT_ZIP,
     verbose: "true",
-  });
+  };
 
-  try {
-    const data = await mlFetch<ShippingOptionsResponse>(
-      account,
-      `/users/${encodeURIComponent(account.externalAccountId)}/shipping_options/free?${qs.toString()}`,
-    );
-    const country = data?.coverage?.all_country;
-    if (!country || country.list_cost == null) {
-      return Response.json({ result: null });
-    }
-    const listCost = country.list_cost;
-    const discountAmount = country.discount?.promoted_amount ?? 0;
-    const discountRate = country.discount?.rate ?? null;
-    const sellerCost = Math.max(0, listCost - discountAmount);
-    return Response.json({
-      result: {
+  // ML tem várias variações deste endpoint que retornam valores diferentes:
+  //  - /users/{id}/shipping_options/free?... — cenário "se você oferecesse
+  //    frete grátis"; retorna list_cost + discount (subsídio ML).
+  //  - /users/{id}/shipping_options/free?free_method=optional — cenário
+  //    "não oferece frete grátis"; ML pode cobrar uma taxa do vendedor
+  //    mesmo assim (pós-março/2026).
+  //  - /users/{id}/shipping_options?... (sem /free) — modo "padrão" sem
+  //    flag, retorna o frete que o comprador pagaria.
+  // Tentamos os 3 e usamos o que reflete melhor o cenário real. Loga todas
+  // as respostas no dev pra debug.
+  const variants: { name: string; path: string; extra: Record<string, string> }[] = [
+    { name: "free-default", path: "/shipping_options/free", extra: {} },
+    {
+      name: "free-optional",
+      path: "/shipping_options/free",
+      extra: { free_method: "optional" },
+    },
+    {
+      name: "free-mandatory",
+      path: "/shipping_options/free",
+      extra: { free_method: "mandatory" },
+    },
+    { name: "standard", path: "/shipping_options", extra: {} },
+  ];
+
+  type VariantResult = {
+    name: string;
+    listCost: number | null;
+    discount: number;
+    discountRate: number | null;
+    discountType: string | null;
+    sellerCost: number;
+  };
+
+  const results: VariantResult[] = [];
+  for (const v of variants) {
+    const qs = new URLSearchParams({ ...baseQs, ...v.extra });
+    try {
+      const data = await mlFetch<ShippingOptionsResponse>(
+        account,
+        `/users/${encodeURIComponent(account.externalAccountId)}${v.path}?${qs.toString()}`,
+      );
+      const country = data?.coverage?.all_country;
+      const listCost = country?.list_cost ?? null;
+      const discountAmount = country?.discount?.promoted_amount ?? 0;
+      const discountRate = country?.discount?.rate ?? null;
+      const sellerCost = listCost != null ? Math.max(0, listCost - discountAmount) : 0;
+      results.push({
+        name: v.name,
         listCost,
         discount: discountAmount,
         discountRate,
-        discountType: country.discount?.type ?? null,
+        discountType: country?.discount?.type ?? null,
         sellerCost,
+      });
+      // Log estruturado pra debug — ajuda a comparar com o simulador.
+      console.log(
+        `[shipping-cost] variant=${v.name}: list=${listCost} discount=${discountAmount} sellerCost=${sellerCost}`,
+      );
+    } catch (err) {
+      console.warn(
+        `[shipping-cost] variant=${v.name} failed:`,
+        err instanceof Error ? err.message : err,
+      );
+      results.push({
+        name: v.name,
+        listCost: null,
+        discount: 0,
+        discountRate: null,
+        discountType: null,
+        sellerCost: 0,
+      });
+    }
+  }
+
+  // Estratégia de escolha: pega a variante que retornou maior `sellerCost`
+  // (o que melhor representa "ML cobra X do vendedor"). Se nenhuma cobrar,
+  // cai pro free-default (subsídio).
+  const chosen =
+    results.reduce<VariantResult | null>((acc, r) => {
+      if (r.listCost == null) return acc;
+      if (!acc) return r;
+      return r.sellerCost > acc.sellerCost ? r : acc;
+    }, null) ?? results.find((r) => r.listCost != null) ?? null;
+
+  if (!chosen) return Response.json({ result: null });
+
+  try {
+    return Response.json({
+      result: {
+        listCost: chosen.listCost,
+        discount: chosen.discount,
+        discountRate: chosen.discountRate,
+        discountType: chosen.discountType,
+        sellerCost: chosen.sellerCost,
+        // Pra debug visível no client: qual variante usamos + todos os resultados.
+        chosenVariant: chosen.name,
+        allVariants: results,
       },
     });
   } catch (err) {
