@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -183,14 +183,6 @@ export function CampaignForm({
       else next.add(id);
       return next;
     });
-  }
-
-  function addItem() {
-    setItems((prev) => [...prev, emptyItem()]);
-  }
-
-  function removeItem(key: string) {
-    setItems((prev) => prev.filter((i) => i.key !== key));
   }
 
   function updateItem(key: string, field: keyof ItemDraft, value: string) {
@@ -415,15 +407,9 @@ export function CampaignForm({
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <CardTitle className="text-base">Anúncios planejados</CardTitle>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
-                Colar SKUs
-              </Button>
-              <Button size="sm" onClick={addItem}>
-                <Plus className="mr-1 h-4 w-4" />
-                Adicionar
-              </Button>
-            </div>
+            <Button size="sm" variant="outline" onClick={() => setPasteOpen(true)}>
+              Colar SKUs
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -520,15 +506,6 @@ export function CampaignForm({
                         disabled={!i.id}
                       >
                         <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        onClick={() => removeItem(i.key)}
-                        aria-label="Remover"
-                      >
-                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   </TableRow>

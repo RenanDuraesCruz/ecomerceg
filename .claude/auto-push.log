@@ -1380,3 +1380,11 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    9343ff6..637c96a  HEAD -> main
 [2026-05-20T18:35:07Z] pushed 637c96a
+[main b2c7a71] auto: 2026-05-20T19:02:54Z
+ 10 files changed, 1106 insertions(+), 52 deletions(-)
+ create mode 100644 prisma/migrations/20260520185424_add_ad_price_override/migration.sql
+ create mode 100644 src/app/api/integrations/mercadolivre/listing-prices/route.ts
+ create mode 100644 src/app/api/integrations/mercadolivre/shipping-cost/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   637c96a..b2c7a71  HEAD -> main
+[2026-05-20T19:02:56Z] pushed b2c7a71
