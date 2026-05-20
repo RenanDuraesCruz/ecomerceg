@@ -445,6 +445,13 @@ model CampaignItemAd {
   // não vai pro payload ML. Override mesmo padrão.
   taxPercent          Float?
   taxPercentOverride  Boolean  @default(false)
+  // Custo de frete manual em R$ (ex.: 11.64). Quando setado, sobrescreve o
+  // valor que a API ML retorna em /shipping_options. Útil quando o simulador
+  // do ML mostra valor diferente do que a API pública retorna (cenário
+  // "Você não oferece frete grátis" tem cálculo proprietário não 100% exposto
+  // em API). Override segue o mesmo padrão dos outros campos.
+  manualShippingCost  Float?
+  manualShippingCostOverride Boolean @default(false)
 
   // ----- Estado da publicação real no ML -----
   // Populados após POST /items bem-sucedido. Só fazem sentido em rows com

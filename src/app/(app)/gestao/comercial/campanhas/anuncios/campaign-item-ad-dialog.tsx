@@ -67,6 +67,8 @@ type AdRow = {
   promoPriceOverride: boolean;
   taxPercent: number | null;
   taxPercentOverride: boolean;
+  manualShippingCost: number | null;
+  manualShippingCostOverride: boolean;
   mlExternalItemId: string | null;
   mlPermalink: string | null;
   mlPublishedAt: string | null;
@@ -316,6 +318,8 @@ export function CampaignItemAdDialog({
   const [promoPriceOverride, setPromoPriceOverride] = useState(false);
   const [taxPercentValue, setTaxPercentValue] = useState<string>("");
   const [taxPercentOverride, setTaxPercentOverride] = useState(false);
+  const [manualShippingValue, setManualShippingValue] = useState<string>("");
+  const [manualShippingOverride, setManualShippingOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -405,6 +409,10 @@ export function CampaignItemAdDialog({
     setPromoPriceOverride(row?.promoPriceOverride ?? false);
     setTaxPercentValue(row?.taxPercent != null ? String(row.taxPercent) : "");
     setTaxPercentOverride(row?.taxPercentOverride ?? false);
+    setManualShippingValue(
+      row?.manualShippingCost != null ? String(row.manualShippingCost) : "",
+    );
+    setManualShippingOverride(row?.manualShippingCostOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function publishOnce(accountId: string) {
@@ -545,6 +553,10 @@ export function CampaignItemAdDialog({
             promoPriceOverride: isAllScope ? true : promoPriceOverride,
             taxPercent: parseDecimal(taxPercentValue),
             taxPercentOverride: isAllScope ? true : taxPercentOverride,
+            manualShippingCost: parseDecimal(manualShippingValue),
+            manualShippingCostOverride: isAllScope
+              ? true
+              : manualShippingOverride,
           }),
         },
       );
@@ -653,6 +665,10 @@ export function CampaignItemAdDialog({
     (isAllScope || taxPercentOverride
       ? parseDecimal(taxPercentValue)
       : (defaultAd?.taxPercent ?? null)) ?? null;
+  const effectiveManualShipping =
+    (isAllScope || manualShippingOverride
+      ? parseDecimal(manualShippingValue)
+      : (defaultAd?.manualShippingCost ?? null)) ?? null;
   const effectiveFinalPrice =
     effectivePromoPrice && effectivePromoPrice > 0
       ? effectivePromoPrice
@@ -993,6 +1009,11 @@ export function CampaignItemAdDialog({
                 taxPercent={effectiveTaxPercent}
                 onTaxPercentChange={(v) => setTaxPercentValue(v)}
                 taxFieldEnabled={taxPercentFieldEnabled}
+                manualShipping={effectiveManualShipping}
+                onManualShippingChange={(v) => setManualShippingValue(v)}
+                manualShippingFieldEnabled={
+                  isAllScope || manualShippingOverride
+                }
               />
             </div>
 
@@ -2037,6 +2058,9 @@ function PriceCalculator({
   taxPercent,
   onTaxPercentChange,
   taxFieldEnabled,
+  manualShipping,
+  onManualShippingChange,
+  manualShippingFieldEnabled,
 }: {
   sku: string;
   salePrice: number | null;
@@ -2048,6 +2072,9 @@ function PriceCalculator({
   taxPercent: number | null;
   onTaxPercentChange: (v: string) => void;
   taxFieldEnabled: boolean;
+  manualShipping: number | null;
+  onManualShippingChange: (v: string) => void;
+  manualShippingFieldEnabled: boolean;
 }) {
   const [cost, setCost] = useState<number | null>(null);
   const [costStatus, setCostStatus] = useState<
@@ -2233,11 +2260,15 @@ function PriceCalculator({
 
   const taxAmount =
     salePrice && taxPercent ? (salePrice * taxPercent) / 100 : 0;
-  // Frete SEMPRE entra na margem quando ML retorna valor > 0. ML pode cobrar
-  // taxa do vendedor mesmo sem free shipping marcado (taxa de envio variável
-  // pós-março/2026 em produtos < R$ 79 com Mercado Envios). O `sellerCost`
-  // do endpoint já reflete o que efetivamente sai do bolso do vendedor.
-  const sellerShippingCost = shippingInfo?.sellerCost ?? 0;
+  // Frete: prioridade pro valor manual (do simulador ML); senão usa o que a
+  // API retorna. A API `/shipping_options/free` retorna o subsídio em cenário
+  // free shipping — não o frete cobrado em cenário non-free. Por isso o
+  // manual override é necessário até descobrirmos o endpoint exato.
+  const apiShippingCost = shippingInfo?.sellerCost ?? 0;
+  const sellerShippingCost =
+    manualShipping != null && manualShipping > 0
+      ? manualShipping
+      : apiShippingCost;
   const totalCosts =
     (cost ?? 0) + (commission?.amount ?? 0) + sellerShippingCost + taxAmount;
   const margin = salePrice != null ? salePrice - totalCosts : null;
@@ -2301,6 +2332,9 @@ function PriceCalculator({
         freeShipping={freeShipping}
         loading={shippingLoading}
         info={shippingInfo}
+        manualShipping={manualShipping}
+        onManualShippingChange={onManualShippingChange}
+        manualFieldEnabled={manualShippingFieldEnabled}
       />
       <div className="flex items-center justify-between gap-2">
         <Label className="flex items-center gap-1 text-[11px]">
@@ -2407,6 +2441,9 @@ function ShippingRow({
   freeShipping,
   loading,
   info,
+  manualShipping,
+  onManualShippingChange,
+  manualFieldEnabled,
 }: {
   freeShipping: boolean;
   loading: boolean;
@@ -2417,72 +2454,139 @@ function ShippingRow({
     discountType: string | null;
     sellerCost: number;
   } | null;
+  manualShipping: number | null;
+  onManualShippingChange: (v: string) => void;
+  manualFieldEnabled: boolean;
 }) {
+  const usingManual = manualShipping != null && manualShipping > 0;
+  const apiSuggestion =
+    info && !freeShipping ? info.listCost : info?.sellerCost ?? null;
   if (freeShipping) {
     const hasDiscount = info && info.discount > 0;
     const fullSubsidy = info && info.sellerCost === 0 && info.listCost > 0;
     const isLoyal = info?.discountType === "loyal";
     return (
+      <div className="space-y-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1">
+            <p className="text-muted-foreground">
+              Frete grátis (você paga)
+              {hasDiscount && info && (
+                <span className="ml-1 text-[10px] italic text-emerald-700 dark:text-emerald-300">
+                  ML cobre {formatBRL(info.discount)}
+                  {info.discountRate != null &&
+                    ` (${Math.round(info.discountRate * 100)}%)`}
+                  {isLoyal && " · Mercado Líder"}
+                </span>
+              )}
+            </p>
+            {fullSubsidy && (
+              <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                ML cobre 100% do frete nesta faixa de preço
+              </p>
+            )}
+            {info && !fullSubsidy && !usingManual && (
+              <p className="text-[10px] text-muted-foreground/70">
+                Cálculo: lista {formatBRL(info.listCost)} − ML {formatBRL(info.discount)}
+              </p>
+            )}
+          </div>
+          <span className="font-mono">
+            {usingManual
+              ? formatBRL(manualShipping)
+              : loading
+                ? "…"
+                : info
+                  ? formatBRL(info.sellerCost)
+                  : "—"}
+          </span>
+        </div>
+        <ManualShippingInput
+          value={manualShipping}
+          onChange={onManualShippingChange}
+          disabled={!manualFieldEnabled}
+          apiSuggestion={apiSuggestion}
+        />
+      </div>
+    );
+  }
+  // Sem free shipping: comprador paga `listCost` no checkout, mas ML pode
+  // cobrar do vendedor uma taxa de envio variável (pós-março/2026 em produtos
+  // < R$ 79). A API pública não expõe esse valor exato — só o "Custo cheio
+  // cobrado" via simulador ML. User pode digitar manual.
+  const displayValue = usingManual
+    ? manualShipping
+    : info
+      ? info.sellerCost > 0
+        ? info.sellerCost
+        : 0
+      : null;
+  return (
+    <div className="space-y-1">
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1">
-          <p className="text-muted-foreground">
-            Frete grátis (você paga)
-            {hasDiscount && info && (
-              <span className="ml-1 text-[10px] italic text-emerald-700 dark:text-emerald-300">
-                ML cobre {formatBRL(info.discount)}
-                {info.discountRate != null &&
-                  ` (${Math.round(info.discountRate * 100)}%)`}
-                {isLoyal && " · Mercado Líder"}
+          <p>
+            Frete (cliente paga, mas ML pode cobrar taxa)
+            {usingManual && (
+              <span className="ml-1 text-[10px] italic text-foreground/70">
+                · manual
               </span>
             )}
           </p>
-          {fullSubsidy && (
-            <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-              ML cobre 100% do frete nesta faixa de preço
-            </p>
-          )}
-          {info && !fullSubsidy && (
-            <p className="text-[10px] text-muted-foreground/70">
-              Cálculo: lista {formatBRL(info.listCost)} − ML {formatBRL(info.discount)}
+          {info && (
+            <p className="text-[10px] text-muted-foreground/80">
+              Cliente paga {formatBRL(info.listCost)} no checkout · ML pode
+              cobrar de você (use o simulador ML pra valor exato)
             </p>
           )}
         </div>
         <span className="font-mono">
-          {loading ? "…" : info ? formatBRL(info.sellerCost) : "—"}
+          {loading ? "…" : displayValue != null ? formatBRL(displayValue) : "—"}
         </span>
       </div>
-    );
-  }
-  // Sem free shipping: comprador paga o `listCost`, mas o vendedor pode
-  // pagar uma parcela (`sellerCost`) via taxa de envio variável ML —
-  // comum em produtos < R$ 79 com Mercado Envios.
-  const sellerPaysAnyway = info && info.sellerCost > 0;
+      <ManualShippingInput
+        value={manualShipping}
+        onChange={onManualShippingChange}
+        disabled={!manualFieldEnabled}
+        apiSuggestion={apiSuggestion}
+      />
+    </div>
+  );
+}
+
+// Input pra sobrescrever o frete manualmente — usado quando a API ML não
+// retorna o valor exato do simulador (cenário "Você não oferece frete grátis").
+function ManualShippingInput({
+  value,
+  onChange,
+  disabled,
+  apiSuggestion,
+}: {
+  value: number | null;
+  onChange: (v: string) => void;
+  disabled: boolean;
+  apiSuggestion: number | null;
+}) {
   return (
-    <div className="flex items-start justify-between gap-2">
-      <div className="flex-1">
-        <p className={cn(!sellerPaysAnyway && "text-muted-foreground")}>
-          Frete
-          {sellerPaysAnyway && (
-            <span className="ml-1 text-[10px] italic text-foreground/70">
-              taxa ML cobrada do vendedor
-            </span>
-          )}
-        </p>
-        {info && (
-          <p className="text-[10px] text-muted-foreground/80">
-            Cliente paga {formatBRL(info.listCost)} no checkout
-            {sellerPaysAnyway && ` · você paga ${formatBRL(info.sellerCost)} ao ML`}
-          </p>
-        )}
-      </div>
-      <span className="font-mono">
-        {loading
-          ? "…"
-          : info
-            ? sellerPaysAnyway
-              ? formatBRL(info.sellerCost)
-              : formatBRL(0)
-            : "—"}
+    <div className="flex items-center justify-between gap-2 border-t border-dashed pt-1">
+      <Label className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        Sobrescrever frete (do simulador ML)
+        <Input
+          type="text"
+          inputMode="decimal"
+          placeholder={
+            apiSuggestion != null && apiSuggestion > 0
+              ? `auto: ${apiSuggestion.toFixed(2).replace(".", ",")}`
+              : "0,00"
+          }
+          value={value != null ? String(value).replace(".", ",") : ""}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-6 w-24 text-right"
+        />
+      </Label>
+      <span className="text-[10px] italic text-muted-foreground/60">
+        deixe vazio pra usar auto
       </span>
     </div>
   );

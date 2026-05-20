@@ -132,6 +132,8 @@ export async function GET(
       promoPriceOverride: true,
       taxPercent: true,
       taxPercentOverride: true,
+      manualShippingCost: true,
+      manualShippingCostOverride: true,
       mlExternalItemId: true,
       mlPermalink: true,
       mlPublishedAt: true,
@@ -191,6 +193,8 @@ const putSchema = z.object({
   promoPriceOverride: z.boolean().optional(),
   taxPercent: z.number().min(0).max(100).nullable().optional(),
   taxPercentOverride: z.boolean().optional(),
+  manualShippingCost: z.number().min(0).nullable().optional(),
+  manualShippingCostOverride: z.boolean().optional(),
 });
 
 export async function PUT(
@@ -271,6 +275,8 @@ export async function PUT(
     promoPriceOverride: parsed.data.promoPriceOverride ?? false,
     taxPercent: parsed.data.taxPercent ?? null,
     taxPercentOverride: parsed.data.taxPercentOverride ?? false,
+    manualShippingCost: parsed.data.manualShippingCost ?? null,
+    manualShippingCostOverride: parsed.data.manualShippingCostOverride ?? false,
   };
 
   const ad = existing
