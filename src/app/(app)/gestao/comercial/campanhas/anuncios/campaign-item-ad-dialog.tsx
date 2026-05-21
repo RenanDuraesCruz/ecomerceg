@@ -834,13 +834,28 @@ export function CampaignItemAdDialog({
               onOverrideChange={setTitleOverride}
               defaultValue={defaultAd?.title ?? ""}
             >
-              <Input
-                value={effectiveTitle}
-                onChange={(e) => setTitleValue(e.target.value)}
-                disabled={!isAllScope && !titleOverride}
-                placeholder="Ex.: Acabamento C40 preto..."
-                maxLength={200}
-              />
+              <div className="relative">
+                <Input
+                  value={effectiveTitle}
+                  onChange={(e) => setTitleValue(e.target.value)}
+                  disabled={!isAllScope && !titleOverride}
+                  placeholder="Ex.: Acabamento C40 preto..."
+                  maxLength={60}
+                  className="pr-14"
+                />
+                <span
+                  className={cn(
+                    "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] tabular-nums",
+                    effectiveTitle.length >= 60
+                      ? "text-destructive"
+                      : effectiveTitle.length >= 55
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {effectiveTitle.length}/60
+                </span>
+              </div>
             </FieldGroup>
 
             {isMercadoLivre && (
