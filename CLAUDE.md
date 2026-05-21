@@ -274,6 +274,26 @@ The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, et
 
 Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
 
+- **v0.1.6 / 2026-05-21**:
+  - **Publicação de anúncios ML via API destravada** — modelo User Products (seller Bruen tem tag `user_product_seller`). Causa raiz descoberta com ajuda de devsupport ML: `title` NÃO deve ser enviado no POST /items pra UP sellers; ML deriva título do `family_name`. Sem isso, erro `body.invalid_fields [title]` opaco. Fix em `src/lib/ad-publish.ts` — `MlItemPayload` perdeu campo `title`, `buildMlItemPayload` seta `family_name` com o nome descritivo.
+  - **`SELLER_PACKAGE_*` como atributos** (não só `shipping.dimensions`) — pra UP sellers, ML cause_id 5400 exige `SELLER_PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT` no array `attributes`.
+  - **Filtro de atributos fora-da-categoria** no publish endpoint — pega `validAttributeIds` via `/categories/{id}/attributes` + whitelist (`SELLER_SKU`, `SELLER_PACKAGE_*`, `ITEM_CONDITION`, `GTIN`, `EMPTY_GTIN_REASON`). Remove sobras de quando user trocou de categoria no dialog (evita "Attribute X is not valid for this category").
+  - **Descrição em chamada separada** `POST /items/{id}/description` após criar item — ML ignora `description` no POST /items inicial. Erro não-fatal (anúncio já criado).
+  - **`sale_terms` com garantia** — WARRANTY_TYPE (Garantia fábrica/vendedor/sem) + WARRANTY_TIME (valor + unidade). Novos campos no `CampaignItemAd` + migration `add_ad_warranty`.
+  - **"Não se aplica" em atributos opcionais** — checkbox no header de cada atributo não-required; envia `{value_id: "-1"}` pro ML (formato oficial).
+  - **Contador de chars no título** com `max_title_length` dinâmico da categoria (`/categories/{id}.settings.max_title_length`). Preparado pra Shopee usar outro endpoint.
+  - **Garantia (tipo + prazo)** no dialog logo abaixo do bloco Envio.
+  - **Removido do dialog**: campo Vídeo (YouTube), preço promocional, manual override de frete, PriceBandBadge, "(ML cobra de você)", "Próxima iteração: publicação no Mercado Livre.".
+  - **Clip ML beta** — UI `ClipUploadSection` + backend `/api/campaigns/[id]/items/[itemId]/clip` (POST multipart, GET listar, DELETE) — proxy pra `POST /marketplace/items/{mlbId}/clips/upload` da ML. **Não testado empiricamente** ainda; status: experimental.
+  - **Estoque do Tiny via webhook** — coluna `stock` + `stockUpdatedAt` em `TinyProduct`. Handler do webhook detecta eventos `estoque`/`saldo` e atualiza saldo direto do payload (sem extra call a `/estoque/{id}`). Botão "Sincronizar estoque" pra backfill manual (~35min pra 4k produtos, resumível). Tabela `TinyWebhookEvent` (FIFO 200 mais recentes) com SKU/saldo/delta pra debug. UI em `/integracoes` mostra status "Aguardando primeiro evento" / "X eventos · último Y min atrás (tipo)" + tabela últimos 30.
+  - **Estoque na campanha read-only** — coluna "Estoque" na tabela de items vira `<TinyStockCell>` (substitui input manual), fetch via `/api/integrations/tiny/stock?skus=...`. Tooltip mostra "Tiny · atualizado dd/mm hh:mm".
+  - **Publish usa Tiny stock** — `/api/campaigns/.../publish` lookup `TinyProduct.stock` por SKU, fallback pra `availableQuantity` quando SKU não está no Tiny.
+  - **Calculadora de margem deduz `listCost`** (frete cheio Brasil) sempre — não `sellerCost`. ML aparenta subsidiar mas cobra do vendedor de forma indireta (decisão user).
+  - **`resolveEffectivePrice` ignora `promoPrice`** — promo fica reservado pra uso futuro de promoções.
+  - **WebhookUrlField** reativado em `/integracoes` (TINY_ERP), agora com texto orientando pra evento "lançamento de estoque".
+  - **Endpoint privado simulador-de-custos ML** confirmado inacessível via OAuth (exige cookies de sessão navegador + csrf-token). Documentado em memória.
+  - **Reverse engineering BaseLinker** revelou: app deles tem Silver Cert, mas user_product_seller tag aplicada na seller faz a API funcionar; o gargalo era app-level + payload com title. Sem necessidade de cert no nosso caso.
+
 - **v4.0 / 2026-05-18**:
   - **Tiny ERP integrado (API v3, OAuth Keycloak)**: `src/lib/tiny.ts` + `src/lib/tiny-fetch.ts` espelham padrão ML. Single-account enforced em `/api/integrations/tiny/connect`. Token JWT `sub` vira `externalAccountId`.
   - **Espelho local de produtos** (`TinyProduct`, migration `add_tiny_products`): backfill paginado via `offset`+`limit` (Tiny ignora `pagina`/`limite` PT-BR — descoberta crítica), throttle 500ms entre páginas, retry 429 com backoff até 5x. Hard-delete de produtos sumidos. Campo bruto da API é `descricao` (mapeado pra `name` com fallback `nome`). Cron `*/15 * * * *` BRT mantém em dia.
