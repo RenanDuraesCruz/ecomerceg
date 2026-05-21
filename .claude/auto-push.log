@@ -1455,3 +1455,12 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    b187c87..f61ee80  HEAD -> main
 [2026-05-21T17:40:49Z] pushed f61ee80
+[main 7ca53d9] auto: 2026-05-21T18:18:03Z
+ 12 files changed, 395 insertions(+), 32 deletions(-)
+ create mode 100644 prisma/migrations/20260521174924_add_tiny_product_stock/migration.sql
+ create mode 100644 src/app/(app)/integracoes/tiny-stock-sync-button.tsx
+ create mode 100644 src/app/api/integrations/tiny/stock/route.ts
+ create mode 100644 src/app/api/integrations/tiny/stock/sync/route.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   f61ee80..7ca53d9  HEAD -> main
+[2026-05-21T18:18:06Z] pushed 7ca53d9

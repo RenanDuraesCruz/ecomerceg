@@ -41,13 +41,20 @@ export function TinyStockSyncButton() {
   }
 
   return (
-    <Button size="sm" variant="outline" onClick={onClick} disabled={pending}>
-      {pending ? (
-        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-      ) : (
-        <Package className="mr-2 h-3 w-3" />
-      )}
-      Sincronizar estoque
-    </Button>
+    <div className="flex flex-col gap-1">
+      <Button size="sm" variant="outline" onClick={onClick} disabled={pending}>
+        {pending ? (
+          <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+        ) : (
+          <Package className="mr-2 h-3 w-3" />
+        )}
+        Sincronizar estoque
+      </Button>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Carga inicial — rode uma vez. Com o webhook abaixo configurado, o
+        estoque atualiza sozinho a cada lançamento no Tiny e esse botão não
+        é mais necessário.
+      </p>
+    </div>
   );
 }
