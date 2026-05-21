@@ -215,6 +215,9 @@ export async function POST(
     });
   } catch (err) {
     if (err instanceof MlFetchError) {
+      // Log do payload + resposta crua pra debug (aparece no terminal do dev).
+      console.error("[publish] ML rejeitou. Payload enviado:", JSON.stringify(payload, null, 2));
+      console.error("[publish] ML response body:", err.body);
       const parsedErr = parseMlError(err.body);
       const msgFull =
         parsedErr.causes.length > 0
@@ -222,7 +225,7 @@ export async function POST(
               .map((c) => c.message ?? c.code)
               .filter(Boolean)
               .join("; ")}`
-          : parsedErr.message;
+          : `${parsedErr.message} — raw: ${(err.body ?? "").slice(0, 500)}`;
       // Persiste mlLastError na row da conta — cria se não existir
       await prisma.campaignItemAd.upsert({
         where: rowAccount
