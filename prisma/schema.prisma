@@ -103,6 +103,12 @@ model IntegrationAccount {
   // só depois da conexão Tiny (não usado por outros providers).
   webhookToken   String?
 
+  // Status do webhook — usado pra UI mostrar se eventos estão chegando.
+  // Incrementa a cada evento; null/0 = nunca recebeu nada.
+  webhookLastAt     DateTime?
+  webhookLastEvent  String?
+  webhookCount      Int       @default(0)
+
   @@unique([userId, provider, externalAccountId])
   @@index([userId, provider])
   @@index([responsibleSellerId])

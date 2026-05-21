@@ -105,6 +105,21 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  const eventLabel = String(
+    body.tipo ?? body.evento ?? body.event ?? body.acao ?? "desconhecido",
+  ).slice(0, 80);
+
+  // Marca recebimento ANTES de processar — assim user vê "chegou" mesmo se
+  // o processamento falhar depois.
+  await prisma.integrationAccount.update({
+    where: { id: account.id },
+    data: {
+      webhookLastAt: new Date(),
+      webhookLastEvent: eventLabel,
+      webhookCount: { increment: 1 },
+    },
+  });
+
   const productId = extractProductId(body);
   if (!productId) {
     console.warn("[tiny webhook] payload sem produto.id:", body);

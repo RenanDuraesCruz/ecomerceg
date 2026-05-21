@@ -59,6 +59,9 @@ type Account = {
   lastSyncError: string | null;
   responsibleSellerId: string | null;
   webhookToken: string | null;
+  webhookLastAt: Date | null;
+  webhookLastEvent: string | null;
+  webhookCount: number;
 };
 
 type SellerOption = { id: string; name: string };
@@ -265,7 +268,12 @@ function AccountRow({
             <TinyStockSyncButton />
           </div>
           {account.webhookToken && (
-            <WebhookUrlField token={account.webhookToken} />
+            <WebhookUrlField
+              token={account.webhookToken}
+              lastAt={account.webhookLastAt}
+              lastEvent={account.webhookLastEvent}
+              count={account.webhookCount}
+            />
           )}
         </div>
       )}
