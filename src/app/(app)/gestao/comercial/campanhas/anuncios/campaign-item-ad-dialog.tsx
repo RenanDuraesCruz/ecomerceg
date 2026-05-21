@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 
@@ -1041,6 +1041,15 @@ export function CampaignItemAdDialog({
                   }}
                 />
               </FieldGroup>
+            )}
+
+            {isMercadoLivre && !isAllScope && item && (
+              <ClipUploadSection
+                campaignId={campaignId}
+                itemId={item.id}
+                accountId={currentScope!.accountId!}
+                mlExternalItemId={accountAd?.mlExternalItemId ?? null}
+              />
             )}
 
             <div className="space-y-2">
@@ -2360,6 +2369,237 @@ function ShippingRow({
 }
 
 // Formato esperado pelo ML em /shipping_options: "HxLxP,Wg" (peso em gramas).
+// ⚠️ EXPERIMENTAL: upload de Clip (vídeo vertical curto) pro ML.
+// Doc oficial só descreve esse endpoint pra CBT items — não sabemos ainda se
+// funciona com IDs MLB regulares. Se ML responder 404, exibe a mensagem.
+//
+// Aparece só quando o scope é uma conta específica E o anúncio já foi publicado
+// (precisa do mlExternalItemId pra subir clip nele).
+type ClipMl = {
+  clip_relation_id?: string;
+  clip_uuid?: string;
+  moderation_status?: string;
+  url?: string;
+  thumbnail?: string;
+  site_id?: string;
+};
+
+const CLIP_STATUS_LABEL: Record<string, string> = {
+  UNDER_REVIEW: "Em moderação",
+  PUBLISHED: "Publicado",
+  REJECTED: "Rejeitado",
+  TRANSCODING_REJECTED: "Falha no transcoding",
+  PAUSED: "Pausado",
+};
+
+const CLIP_STATUS_CLASS: Record<string, string> = {
+  UNDER_REVIEW: "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  PUBLISHED: "border-emerald-500/40 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200",
+  REJECTED: "border-destructive/40 bg-destructive/10 text-destructive",
+  TRANSCODING_REJECTED: "border-destructive/40 bg-destructive/10 text-destructive",
+  PAUSED: "border-muted-foreground/40 bg-muted text-muted-foreground",
+};
+
+function ClipUploadSection({
+  campaignId,
+  itemId,
+  accountId,
+  mlExternalItemId,
+}: {
+  campaignId: string;
+  itemId: string;
+  accountId: string;
+  mlExternalItemId: string | null;
+}) {
+  const [clips, setClips] = useState<ClipMl[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const load = useCallback(async () => {
+    if (!mlExternalItemId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/campaigns/${campaignId}/items/${itemId}/clip?accountId=${encodeURIComponent(accountId)}`,
+      );
+      const json = (await res.json()) as { clips?: ClipMl[]; error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Falha ao listar clips");
+      setClips(json.clips ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro");
+    } finally {
+      setLoading(false);
+    }
+  }, [campaignId, itemId, accountId, mlExternalItemId]);
+
+  useEffect(() => {
+    if (mlExternalItemId) load();
+  }, [mlExternalItemId, load]);
+
+  async function onUpload(file: File) {
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("accountId", accountId);
+      const res = await fetch(
+        `/api/campaigns/${campaignId}/items/${itemId}/clip`,
+        { method: "POST", body: form },
+      );
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) throw new Error(json.error ?? `Falha (${res.status})`);
+      toast.success("Clip enviado. Moderação ML pode levar 24-48h.");
+      await load();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function onDelete(clipRelationId: string) {
+    if (!window.confirm("Remover esse clip do anúncio?")) return;
+    try {
+      const res = await fetch(
+        `/api/campaigns/${campaignId}/items/${itemId}/clip?accountId=${encodeURIComponent(accountId)}&clipRelationId=${encodeURIComponent(clipRelationId)}`,
+        { method: "DELETE" },
+      );
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) throw new Error(json.error ?? `Falha (${res.status})`);
+      toast.success("Clip removido.");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro");
+    }
+  }
+
+  if (!mlExternalItemId) {
+    return (
+      <div className="space-y-1">
+        <Label className="text-xs">Clip ML (vídeo vertical)</Label>
+        <div className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+          Publique o anúncio nesta conta primeiro pra subir um clip.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label className="text-xs">
+          Clip ML (vídeo vertical){" "}
+          <span className="ml-1 rounded bg-amber-500/15 px-1 py-0.5 text-[9px] uppercase text-amber-700 dark:text-amber-300">
+            beta
+          </span>
+        </Label>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={load}
+          disabled={loading}
+          className="h-6 px-2 text-[10px]"
+        >
+          {loading ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            "Atualizar"
+          )}
+        </Button>
+      </div>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        MP4/MOV vertical (9:16), 10–60s, ≤ 280 MB, ≥ 360×640. Moderação ML
+        async (24–48h).
+      </p>
+      <div className="flex items-center gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/mp4,video/quicktime,video/mpeg,video/x-msvideo"
+          disabled={uploading}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onUpload(f);
+          }}
+          className="text-[11px] file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-medium"
+        />
+        {uploading && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" /> enviando
+          </span>
+        )}
+      </div>
+      {error && (
+        <div className="rounded border border-destructive/40 bg-destructive/5 px-2 py-1 text-[10px] text-destructive">
+          {error}
+        </div>
+      )}
+      {clips.length > 0 && (
+        <ul className="space-y-1">
+          {clips.map((clip, i) => {
+            const status = clip.moderation_status ?? "UNDER_REVIEW";
+            return (
+              <li
+                key={clip.clip_relation_id ?? clip.clip_uuid ?? i}
+                className="flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-[11px]"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "rounded border px-1.5 py-0.5 text-[9px] font-medium uppercase",
+                        CLIP_STATUS_CLASS[status] ??
+                          "border-muted-foreground/40 bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {CLIP_STATUS_LABEL[status] ?? status}
+                    </span>
+                    {clip.site_id && (
+                      <span className="text-[10px] text-muted-foreground">
+                        {clip.site_id}
+                      </span>
+                    )}
+                  </div>
+                  {clip.url && (
+                    <a
+                      href={clip.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block truncate text-[10px] text-primary hover:underline"
+                    >
+                      {clip.url}
+                    </a>
+                  )}
+                </div>
+                {clip.clip_relation_id && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[10px] text-destructive hover:text-destructive"
+                    onClick={() => onDelete(clip.clip_relation_id!)}
+                  >
+                    Remover
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function formatPackagingDimensions(p: PackagingData): string | null {
   const candidate = p.shipping ?? p.factoryBox;
   if (
