@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -164,6 +164,50 @@ export function CampaignForm({
     name: string;
   } | null>(null);
   const [pending, setPending] = useState(false);
+
+  // Estoque do Tiny por SKU — buscado live ao abrir/mudar items.
+  // Mantido pelo webhook do Tiny + backfill manual em /integracoes.
+  const [stocks, setStocks] = useState<
+    Record<string, { stock: number | null; updatedAt: string | null }>
+  >({});
+  const skusKey = useMemo(
+    () =>
+      items
+        .map((i) => i.sku.trim())
+        .filter(Boolean)
+        .sort()
+        .join(","),
+    [items],
+  );
+  useEffect(() => {
+    if (!skusKey) {
+      setStocks({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/integrations/tiny/stock?skus=${encodeURIComponent(skusKey)}`,
+        );
+        const json = (await res.json()) as
+          | {
+              stocks: Record<
+                string,
+                { stock: number | null; updatedAt: string | null }
+              >;
+            }
+          | { error: string };
+        if (cancelled) return;
+        if (res.ok && "stocks" in json) setStocks(json.stocks);
+      } catch {
+        if (!cancelled) setStocks({});
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [skusKey]);
 
   function toggleSeller(id: string) {
     setSelectedSellers((prev) => {
@@ -432,20 +476,9 @@ export function CampaignForm({
                       />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Input
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={i.availableQuantity}
-                        onChange={(e) =>
-                          updateItem(
-                            i.key,
-                            "availableQuantity",
-                            e.target.value,
-                          )
-                        }
-                        className="h-8 text-right"
-                        title="Quantidade disponível pra venda"
+                      <TinyStockCell
+                        sku={i.sku.trim()}
+                        stockInfo={stocks[i.sku.trim()]}
                       />
                     </TableCell>
                     <TableCell className="text-right">
@@ -503,5 +536,39 @@ export function CampaignForm({
         }}
       />
     </div>
+  );
+}
+
+// Célula read-only de estoque. Mostra o saldo do Tiny pra esse SKU.
+// "—" quando SKU vazio; "?" quando o SKU não foi achado no Tiny;
+// "··" durante loading inicial.
+function TinyStockCell({
+  sku,
+  stockInfo,
+}: {
+  sku: string;
+  stockInfo: { stock: number | null; updatedAt: string | null } | undefined;
+}) {
+  if (!sku) return <span className="text-xs text-muted-foreground">—</span>;
+  if (stockInfo === undefined) {
+    return <span className="text-xs text-muted-foreground">··</span>;
+  }
+  if (stockInfo.stock == null) {
+    return (
+      <span
+        className="text-xs text-muted-foreground"
+        title="SKU não encontrado no Tiny ou estoque ainda não sincronizado. Rode o backfill em /integracoes."
+      >
+        ?
+      </span>
+    );
+  }
+  const tooltip = stockInfo.updatedAt
+    ? `Tiny · atualizado ${new Date(stockInfo.updatedAt).toLocaleString("pt-BR")}`
+    : "Tiny";
+  return (
+    <span className="font-mono text-sm" title={tooltip}>
+      {stockInfo.stock}
+    </span>
   );
 }

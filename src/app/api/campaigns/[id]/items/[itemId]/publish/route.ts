@@ -143,6 +143,24 @@ export async function POST(
 
   const effective = resolveEffectiveAd(rowAll ?? null, rowAccount ?? null);
 
+  // Estoque vem do Tiny (TinyProduct.stock, mantido por webhook/backfill).
+  // Fallback pro CampaignItem.availableQuantity quando o SKU não tem espelho
+  // local (Tiny desconectado ou produto novo ainda não sincronizado).
+  let effectiveStock = item.availableQuantity;
+  if (item.sku) {
+    const tinyMatch = await prisma.tinyProduct.findFirst({
+      where: {
+        sku: item.sku,
+        active: true,
+        account: { userId: session.user.id, provider: "TINY_ERP" },
+      },
+      select: { stock: true },
+    });
+    if (tinyMatch?.stock != null) {
+      effectiveStock = Math.max(1, tinyMatch.stock);
+    }
+  }
+
   // Pra validar atributos obrigatórios precisamos saber quais a categoria pede.
   // Usa o endpoint interno (mesmas regras de filtro).
   let requiredAttributeIds: string[] = [];
@@ -169,7 +187,7 @@ export async function POST(
       sku: item.sku,
       salePrice: item.salePrice,
       promoPrice: item.promoPrice,
-      availableQuantity: item.availableQuantity,
+      availableQuantity: effectiveStock,
     },
     requiredAttributeIds,
   );
@@ -185,7 +203,7 @@ export async function POST(
     sku: item.sku,
     salePrice: item.salePrice,
     promoPrice: item.promoPrice,
-    availableQuantity: item.availableQuantity,
+    availableQuantity: effectiveStock,
   });
 
   let mlResponse: MlItemResponse;

@@ -124,6 +124,10 @@ model TinyProduct {
   // Payload bruto do produto retornado pela API Tiny — preserva campos extras
   // (estoque, preço, etc.) pra futuros usos sem precisar refetch.
   raw         String?
+  // Saldo atual do estoque vindo de /estoque/{id} ou webhook de estoque do Tiny.
+  // Null = nunca foi populado (produto novo ou backfill ainda não rodou).
+  stock           Int?
+  stockUpdatedAt  DateTime?
   syncedAt    DateTime @default(now())
 
   account     IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)

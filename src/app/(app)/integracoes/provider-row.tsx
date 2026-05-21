@@ -30,6 +30,7 @@ import { ConnectButton } from "./connect-button";
 import { DisconnectButton } from "./disconnect-button";
 import { ResponsibleSellerSelect } from "./responsible-seller-select";
 import { SyncButton } from "./sync-button";
+import { TinyStockSyncButton } from "./tiny-stock-sync-button";
 import { TinySyncButton } from "./tiny-sync-button";
 import { WebhookUrlField } from "./webhook-url-field";
 
@@ -255,15 +256,17 @@ function AccountRow({
 
       {provider === "TINY_ERP" && isConnected && (
         <div className="mt-3 ml-6 space-y-3">
-          <TinySyncButton
-            accountId={account.id}
-            lastSyncAt={account.lastSyncAt}
-            lastSyncError={account.lastSyncError}
-          />
-          {/* WebhookUrlField oculto por enquanto — eventos do Tiny só cobrem
-              vendas/estoque/NF, não produtos. Reabilitar quando subirmos
-              features que aproveitem esses eventos:
-              {account.webhookToken && <WebhookUrlField token={account.webhookToken} />} */}
+          <div className="flex flex-wrap items-center gap-2">
+            <TinySyncButton
+              accountId={account.id}
+              lastSyncAt={account.lastSyncAt}
+              lastSyncError={account.lastSyncError}
+            />
+            <TinyStockSyncButton />
+          </div>
+          {account.webhookToken && (
+            <WebhookUrlField token={account.webhookToken} />
+          )}
         </div>
       )}
     </li>

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   deleteTinyProduct,
+  refreshStockForProduct,
   upsertTinyProductFromApi,
 } from "@/lib/tiny-sync";
 
@@ -26,10 +27,15 @@ type RawEvent = Record<string, unknown> & {
   id?: number | string;
 };
 
-function classify(event: RawEvent): "upsert" | "delete" | "unknown" {
+function classify(event: RawEvent): "upsert" | "delete" | "stock" | "unknown" {
   const kind = String(
     event.tipo ?? event.evento ?? event.event ?? event.acao ?? "",
   ).toLowerCase();
+  // Eventos de estoque do Tiny (lançamento, alteração de saldo) — refresh do
+  // saldo via /estoque/{id} sem mexer no resto do produto.
+  if (kind.includes("estoque") || kind.includes("saldo")) {
+    return "stock";
+  }
   if (
     kind.includes("excluid") ||
     kind.includes("delete") ||
@@ -108,6 +114,10 @@ export async function POST(request: Request) {
   const action = classify(body);
 
   try {
+    if (action === "stock") {
+      const result = await refreshStockForProduct(account, productId);
+      return Response.json({ ok: true, action: "stock_refreshed", productId, ...result });
+    }
     if (action === "delete") {
       await deleteTinyProduct(account.id, productId);
       return Response.json({ ok: true, action: "deleted", productId });

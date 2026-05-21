@@ -234,3 +234,100 @@ export async function deleteTinyProduct(
     where: { accountId, externalId },
   });
 }
+
+// ---------- Estoque (Tiny v3 /estoque/{id}) ----------
+
+// Resposta do `/estoque/{idProduto}`. Campos top-level (`saldo`, `reservado`,
+// `disponivel`) já agregam apenas depósitos não marcados como `desconsiderar`.
+// Usamos `disponivel` (= saldo - reservado, filtrado pelos depósitos válidos)
+// como o valor de estoque que vai pro anúncio.
+type StockResponse = {
+  saldo?: number;
+  reservado?: number;
+  disponivel?: number;
+};
+
+export async function fetchProductStock(
+  account: TinyAccount,
+  externalId: string,
+): Promise<number | null> {
+  try {
+    const data = await tinyFetch<StockResponse>(
+      account,
+      `/estoque/${encodeURIComponent(externalId)}`,
+    );
+    if (typeof data.disponivel === "number" && Number.isFinite(data.disponivel)) {
+      return Math.max(0, Math.floor(data.disponivel));
+    }
+    if (typeof data.saldo === "number" && Number.isFinite(data.saldo)) {
+      return Math.max(0, Math.floor(data.saldo));
+    }
+    return null;
+  } catch (err) {
+    console.warn(`[tiny-stock] /estoque/${externalId} falhou:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function refreshStockForProduct(
+  account: TinyAccount,
+  externalId: string,
+): Promise<{ stock: number | null; updated: boolean }> {
+  const stock = await fetchProductStock(account, externalId);
+  if (stock == null) return { stock: null, updated: false };
+  const res = await prisma.tinyProduct.updateMany({
+    where: { accountId: account.id, externalId },
+    data: { stock, stockUpdatedAt: new Date() },
+  });
+  return { stock, updated: res.count > 0 };
+}
+
+// Backfill de estoque: itera todos TinyProducts ativos da conta e busca /estoque
+// per produto. Throttle pra respeitar rate limit do Tiny (~120 req/min).
+//
+// Custo: ~4222 produtos × 500ms = ~35min. Roda em background via endpoint
+// dedicado; status fica salvo em `lastSyncError` (textual) pra UI mostrar.
+const STOCK_DELAY_MS = 500;
+
+export async function syncAllTinyProductStocks(
+  account: TinyAccount,
+): Promise<{ updated: number; failed: number; total: number }> {
+  await setStatus(account.id, "Sincronizando estoque do Tiny…");
+  const products = await prisma.tinyProduct.findMany({
+    where: { accountId: account.id, active: true },
+    select: { externalId: true },
+  });
+  let updated = 0;
+  let failed = 0;
+  try {
+    for (let i = 0; i < products.length; i++) {
+      const p = products[i];
+      const stock = await fetchProductStock(account, p.externalId);
+      if (stock == null) {
+        failed++;
+      } else {
+        await prisma.tinyProduct.updateMany({
+          where: { accountId: account.id, externalId: p.externalId },
+          data: { stock, stockUpdatedAt: new Date() },
+        });
+        updated++;
+      }
+      if (i % 25 === 0) {
+        await setStatus(
+          account.id,
+          `Sincronizando estoque… ${i + 1}/${products.length}`,
+        );
+      }
+      if (i < products.length - 1) await sleep(STOCK_DELAY_MS);
+    }
+    await prisma.integrationAccount.update({
+      where: { id: account.id },
+      data: { lastSyncError: null },
+    });
+    return { updated, failed, total: products.length };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Erro desconhecido";
+    await setStatus(account.id, `Falha no sync de estoque: ${msg}`);
+    throw err;
+  }
+}

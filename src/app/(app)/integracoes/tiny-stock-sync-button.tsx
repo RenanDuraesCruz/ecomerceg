@@ -1,0 +1,53 @@
+"use client";
+
+import { useState } from "react";
+import { Loader2, Package } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+
+// Backfill manual do estoque do Tiny: itera todos TinyProducts ativos e busca
+// /estoque/{id} pra cada um. Custo: ~35 min pra 4k produtos. Após o primeiro
+// backfill, o webhook do Tiny mantém o estoque atualizado em tempo real.
+export function TinyStockSyncButton() {
+  const [pending, setPending] = useState(false);
+
+  async function onClick() {
+    if (pending) return;
+    const confirmed = window.confirm(
+      "Backfill de estoque pode demorar até ~35 min pra ~4k produtos. Rodar agora?",
+    );
+    if (!confirmed) return;
+    setPending(true);
+    try {
+      const res = await fetch("/api/integrations/tiny/stock/sync", {
+        method: "POST",
+      });
+      const json = (await res.json()) as {
+        updated?: number;
+        failed?: number;
+        total?: number;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(json.error ?? `Falha (${res.status})`);
+      toast.success("Backfill de estoque concluído", {
+        description: `${json.updated ?? 0}/${json.total ?? 0} atualizados · ${json.failed ?? 0} falhas`,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao sincronizar estoque");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Button size="sm" variant="outline" onClick={onClick} disabled={pending}>
+      {pending ? (
+        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+      ) : (
+        <Package className="mr-2 h-3 w-3" />
+      )}
+      Sincronizar estoque
+    </Button>
+  );
+}

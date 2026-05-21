@@ -27,7 +27,7 @@ export function WebhookUrlField({ token }: { token: string }) {
     <div className="space-y-1">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Webhook className="h-3 w-3" />
-        URL do webhook (uso futuro)
+        URL do webhook (eventos de estoque)
       </div>
       <div className="flex items-center gap-1">
         <code className="flex-1 truncate rounded border border-border bg-muted px-2 py-1.5 text-[11px]">
@@ -48,10 +48,11 @@ export function WebhookUrlField({ token }: { token: string }) {
         </Button>
       </div>
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Produtos sincronizam automaticamente a cada 15 min. Os webhooks do Tiny
-        (vendas, pedidos enviados, lançamentos de estoque, NF autorizadas) ficam
-        pra features futuras — cole essa URL no painel quando ativarmos cada
-        evento.
+        Cole essa URL no painel do Tiny em <em>Configurações &gt; Webhooks</em>{" "}
+        e ative o evento de <strong>lançamento de estoque</strong> — quando
+        chega notificação, atualizamos o saldo do produto no nosso espelho
+        local em tempo real (sem precisar do botão &quot;Sincronizar
+        estoque&quot;).
       </p>
     </div>
   );
