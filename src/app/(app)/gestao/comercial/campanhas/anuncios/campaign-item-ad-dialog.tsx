@@ -170,18 +170,6 @@ function shippingHasAny(s: ShippingData) {
   return s.flex || s.freeShipping || s.localPickUp;
 }
 
-// Extrai id do YouTube. Aceita id puro (11 chars), URL `youtube.com/watch?v=`
-// ou `youtu.be/`. Retorna null se não casar.
-function extractYoutubeId(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  const m = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
-  );
-  return m?.[1] ?? null;
-}
-
 type Dimensions = {
   height?: number | null;
   width?: number | null;
@@ -325,9 +313,6 @@ export function CampaignItemAdDialog({
     localPickUp: false,
   });
   const [shippingOverride, setShippingOverride] = useState(false);
-  const [videoIdValue, setVideoIdValue] = useState<string | null>(null);
-  const [videoInputRaw, setVideoInputRaw] = useState("");
-  const [videoOverride, setVideoOverride] = useState(false);
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [picturesOverride, setPicturesOverride] = useState(false);
   const [itemMeta, setItemMeta] = useState<{
@@ -422,9 +407,6 @@ export function CampaignItemAdDialog({
     setListingTypeOverride(row?.listingTypeOverride ?? false);
     setShipping(parseShipping(row?.shippingJson ?? null));
     setShippingOverride(row?.shippingOverride ?? false);
-    setVideoIdValue(row?.videoId ?? null);
-    setVideoInputRaw(row?.videoId ?? "");
-    setVideoOverride(row?.videoOverride ?? false);
     setPictures(parsePictures(row?.picturesJson ?? null));
     setPicturesOverride(row?.picturesOverride ?? false);
     setSalePriceValue(formatDecimalBR(row?.salePrice));
@@ -567,8 +549,6 @@ export function CampaignItemAdDialog({
               ? JSON.stringify(shipping)
               : null,
             shippingOverride: isAllScope ? true : shippingOverride,
-            videoId: videoIdValue,
-            videoOverride: isAllScope ? true : videoOverride,
             picturesJson:
               pictures.length > 0 ? JSON.stringify(pictures) : null,
             picturesOverride: isAllScope ? true : picturesOverride,
@@ -678,9 +658,6 @@ export function CampaignItemAdDialog({
       ? warrantyTimeUnit
       : (defaultAd?.warrantyTimeUnit ?? "meses");
   const warrantyTimeFieldEnabled = isAllScope || warrantyTimeOverride;
-  const effectiveVideoId =
-    isAllScope || videoOverride ? videoIdValue : (defaultAd?.videoId ?? null);
-  const videoFieldEnabled = isAllScope || videoOverride;
   const effectivePictures = useMemo<Picture[]>(
     () =>
       isAllScope || picturesOverride
@@ -1167,27 +1144,6 @@ export function CampaignItemAdDialog({
                     <option value="anos">anos</option>
                   </select>
                 </div>
-              </FieldGroup>
-            )}
-
-            {isMercadoLivre && (
-              <FieldGroup
-                label="Vídeo (YouTube)"
-                isAllScope={isAllScope}
-                override={videoOverride}
-                onOverrideChange={setVideoOverride}
-                defaultValue={defaultAd?.videoId ?? ""}
-              >
-                <VideoInput
-                  raw={videoInputRaw}
-                  effectiveId={effectiveVideoId}
-                  disabled={!videoFieldEnabled}
-                  onRawChange={(v) => {
-                    setVideoInputRaw(v);
-                    const id = extractYoutubeId(v);
-                    setVideoIdValue(id);
-                  }}
-                />
               </FieldGroup>
             )}
 
@@ -3074,59 +3030,6 @@ function PhotosForm({
           </Button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function VideoInput({
-  raw,
-  effectiveId,
-  disabled,
-  onRawChange,
-}: {
-  raw: string;
-  effectiveId: string | null;
-  disabled: boolean;
-  onRawChange: (v: string) => void;
-}) {
-  const showInvalid = raw.trim().length > 0 && extractYoutubeId(raw) === null;
-  return (
-    <div className="space-y-2">
-      <Input
-        value={raw}
-        onChange={(e) => onRawChange(e.target.value)}
-        disabled={disabled}
-        placeholder="URL do YouTube ou ID (ex.: dQw4w9WgXcQ)"
-        className={cn(showInvalid && "border-destructive")}
-      />
-      {showInvalid && (
-        <p className="text-[10px] text-destructive">
-          Não reconheci como URL/ID do YouTube.
-        </p>
-      )}
-      {effectiveId && (
-        <div className="flex items-center gap-2 rounded-md border bg-background/50 p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`https://img.youtube.com/vi/${effectiveId}/default.jpg`}
-            alt="thumbnail"
-            className="h-[45px] w-[60px] rounded object-cover"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-mono text-[10px] text-muted-foreground">
-              {effectiveId}
-            </p>
-            <a
-              href={`https://www.youtube.com/watch?v=${effectiveId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[10px] underline underline-offset-2 hover:text-foreground"
-            >
-              Abrir no YouTube ↗
-            </a>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
