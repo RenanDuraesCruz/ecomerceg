@@ -291,12 +291,24 @@ const STOCK_DELAY_MS = 500;
 
 export async function syncAllTinyProductStocks(
   account: TinyAccount,
-): Promise<{ updated: number; failed: number; total: number }> {
+): Promise<{ updated: number; failed: number; total: number; skipped: number }> {
   await setStatus(account.id, "Sincronizando estoque do Tiny…");
+  // Resumível: pula produtos cujo estoque foi atualizado nas últimas 24h
+  // (seja por backfill anterior ou por webhook). Permite reiniciar o sync
+  // se for interrompido sem reprocessar do zero.
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const products = await prisma.tinyProduct.findMany({
-    where: { accountId: account.id, active: true },
+    where: {
+      accountId: account.id,
+      active: true,
+      OR: [{ stockUpdatedAt: null }, { stockUpdatedAt: { lt: cutoff } }],
+    },
     select: { externalId: true },
   });
+  const totalAll = await prisma.tinyProduct.count({
+    where: { accountId: account.id, active: true },
+  });
+  const skipped = totalAll - products.length;
   let updated = 0;
   let failed = 0;
   try {
@@ -324,7 +336,7 @@ export async function syncAllTinyProductStocks(
       where: { id: account.id },
       data: { lastSyncError: null },
     });
-    return { updated, failed, total: products.length };
+    return { updated, failed, total: products.length, skipped };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Erro desconhecido";
     await setStatus(account.id, `Falha no sync de estoque: ${msg}`);

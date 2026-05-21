@@ -27,11 +27,12 @@ export function TinyStockSyncButton() {
         updated?: number;
         failed?: number;
         total?: number;
+        skipped?: number;
         error?: string;
       };
       if (!res.ok) throw new Error(json.error ?? `Falha (${res.status})`);
       toast.success("Backfill de estoque concluído", {
-        description: `${json.updated ?? 0}/${json.total ?? 0} atualizados · ${json.failed ?? 0} falhas`,
+        description: `${json.updated ?? 0} atualizados · ${json.failed ?? 0} falhas · ${json.skipped ?? 0} já estavam em dia`,
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao sincronizar estoque");

@@ -1469,3 +1469,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    7ca53d9..b7f1e87  HEAD -> main
 [2026-05-21T18:29:00Z] pushed b7f1e87
+[main 1b84189] auto: 2026-05-21T18:34:50Z
+ 6 files changed, 122 insertions(+), 3 deletions(-)
+ create mode 100644 prisma/migrations/20260521183040_add_webhook_status/migration.sql
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   b7f1e87..1b84189  HEAD -> main
+[2026-05-21T18:34:53Z] pushed 1b84189

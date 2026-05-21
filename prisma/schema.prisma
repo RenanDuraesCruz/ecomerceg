@@ -95,6 +95,7 @@ model IntegrationAccount {
   mlItems        MlItem[]
   itemMetrics    DailyItemMetric[]
   tinyProducts   TinyProduct[]
+  tinyWebhookEvents TinyWebhookEvent[]
   campaignAds    CampaignItemAd[]
 
   // Token aleatório usado como segredo no URL do webhook Tiny
@@ -119,6 +120,26 @@ model IntegrationAccount {
 // e mantido em sincronia via webhook (`/api/integrations/tiny/webhook`). Quando
 // um produto é inativado ou excluído no Tiny, é hard-deletado aqui. Usado pela
 // busca em `/api/integrations/tiny/products` (substitui chamada upstream).
+// Log de eventos recebidos via webhook do Tiny — usado pra debug/UI mostrar
+// últimos eventos (SKU, saldo, tipo). Trimado a 200 eventos por conta (FIFO)
+// pra não crescer infinitamente.
+model TinyWebhookEvent {
+  id              String   @id @default(cuid())
+  accountId       String
+  receivedAt      DateTime @default(now())
+  eventType       String   // ex.: "estoque", "produto.alterado"
+  productExternalId String?
+  sku             String?
+  productName     String?
+  saldo           Int?
+  delta           Int?     // diff com saldo anterior (calculado no momento do recebimento)
+  raw             String   // payload bruto truncado
+
+  account         IntegrationAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, receivedAt])
+}
+
 model TinyProduct {
   id          String   @id @default(cuid())
   accountId   String

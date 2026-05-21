@@ -32,6 +32,7 @@ import { ResponsibleSellerSelect } from "./responsible-seller-select";
 import { SyncButton } from "./sync-button";
 import { TinyStockSyncButton } from "./tiny-stock-sync-button";
 import { TinySyncButton } from "./tiny-sync-button";
+import { TinyWebhookEvents } from "./tiny-webhook-events";
 import { WebhookUrlField } from "./webhook-url-field";
 
 const ICONS: Record<IntegrationProvider, typeof ShoppingBag> = {
@@ -268,12 +269,15 @@ function AccountRow({
             <TinyStockSyncButton />
           </div>
           {account.webhookToken && (
-            <WebhookUrlField
-              token={account.webhookToken}
-              lastAt={account.webhookLastAt}
-              lastEvent={account.webhookLastEvent}
-              count={account.webhookCount}
-            />
+            <>
+              <WebhookUrlField
+                token={account.webhookToken}
+                lastAt={account.webhookLastAt}
+                lastEvent={account.webhookLastEvent}
+                count={account.webhookCount}
+              />
+              <TinyWebhookEvents />
+            </>
           )}
         </div>
       )}
