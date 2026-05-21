@@ -355,6 +355,22 @@ export function buildMlItemPayload(
   if (sku && !attributes.some((a) => a.id === "SELLER_SKU")) {
     attributes.push({ id: "SELLER_SKU", value_name: sku });
   }
+  // SELLER_PACKAGE_* — pra sellers UP, ML exige altura/largura/comprimento/peso
+  // como ATRIBUTOS separados (não só dentro de shipping.dimensions).
+  // Confirmado por validation_error cause_id 5400 em 2026-05-21.
+  // Pacote vem em cm/kg na nossa estrutura; ML quer "N cm" / "N g".
+  const pkg = ad.packaging.shipping ?? ad.packaging.factoryBox;
+  if (pkg && pkg.height && pkg.width && pkg.depth && pkg.weight) {
+    const sellerPkg: Array<{ id: string; value_name: string }> = [
+      { id: "SELLER_PACKAGE_HEIGHT", value_name: `${round1(pkg.height)} cm` },
+      { id: "SELLER_PACKAGE_WIDTH", value_name: `${round1(pkg.width)} cm` },
+      { id: "SELLER_PACKAGE_LENGTH", value_name: `${round1(pkg.depth)} cm` },
+      { id: "SELLER_PACKAGE_WEIGHT", value_name: `${Math.round(pkg.weight * 1000)} g` },
+    ];
+    for (const p of sellerPkg) {
+      if (!attributes.some((a) => a.id === p.id)) attributes.push(p);
+    }
+  }
   const payload: MlItemPayload = {
     // family_name = o nome descritivo (antigamente o title). No modelo UP, ML
     // usa family_name como identificador da família + título efetivo do anúncio.
