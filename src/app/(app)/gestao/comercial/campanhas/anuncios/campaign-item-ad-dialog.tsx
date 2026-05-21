@@ -318,8 +318,6 @@ export function CampaignItemAdDialog({
   } | null>(null);
   const [salePriceValue, setSalePriceValue] = useState<string>("");
   const [salePriceOverride, setSalePriceOverride] = useState(false);
-  const [promoPriceValue, setPromoPriceValue] = useState<string>("");
-  const [promoPriceOverride, setPromoPriceOverride] = useState(false);
   const [taxPercentValue, setTaxPercentValue] = useState<string>("");
   const [taxPercentOverride, setTaxPercentOverride] = useState(false);
 
@@ -407,8 +405,6 @@ export function CampaignItemAdDialog({
     setPicturesOverride(row?.picturesOverride ?? false);
     setSalePriceValue(formatDecimalBR(row?.salePrice));
     setSalePriceOverride(row?.salePriceOverride ?? false);
-    setPromoPriceValue(formatDecimalBR(row?.promoPrice));
-    setPromoPriceOverride(row?.promoPriceOverride ?? false);
     setTaxPercentValue(row?.taxPercent != null ? String(row.taxPercent) : "");
     setTaxPercentOverride(row?.taxPercentOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
@@ -547,8 +543,6 @@ export function CampaignItemAdDialog({
             picturesOverride: isAllScope ? true : picturesOverride,
             salePrice: parseDecimal(salePriceValue),
             salePriceOverride: isAllScope ? true : salePriceOverride,
-            promoPrice: parseDecimal(promoPriceValue),
-            promoPriceOverride: isAllScope ? true : promoPriceOverride,
             taxPercent: parseDecimal(taxPercentValue),
             taxPercentOverride: isAllScope ? true : taxPercentOverride,
           }),
@@ -649,22 +643,14 @@ export function CampaignItemAdDialog({
       : (defaultAd?.salePrice ?? null)) ??
     itemMeta?.salePrice ??
     null;
-  const effectivePromoPrice =
-    (isAllScope || promoPriceOverride
-      ? parseDecimal(promoPriceValue)
-      : (defaultAd?.promoPrice ?? null)) ??
-    itemMeta?.promoPrice ??
-    null;
   const effectiveTaxPercent =
     (isAllScope || taxPercentOverride
       ? parseDecimal(taxPercentValue)
       : (defaultAd?.taxPercent ?? null)) ?? null;
-  const effectiveFinalPrice =
-    effectivePromoPrice && effectivePromoPrice > 0
-      ? effectivePromoPrice
-      : effectiveSalePrice;
+  // Preço final = salePrice. Coluna promoPrice mantida no schema pra uso
+  // futuro (promoções), mas não influencia a publicação hoje.
+  const effectiveFinalPrice = effectiveSalePrice;
   const salePriceFieldEnabled = isAllScope || salePriceOverride;
-  const promoPriceFieldEnabled = isAllScope || promoPriceOverride;
   const taxPercentFieldEnabled = isAllScope || taxPercentOverride;
   // Só ML tem categoria no V1; Shopee no futuro pode ter outra árvore.
   const isMercadoLivre = currentScope?.marketplace === "MERCADO_LIVRE";
@@ -1096,37 +1082,6 @@ export function CampaignItemAdDialog({
                 placeholder="0,00"
               />
             </FieldGroup>
-
-            <FieldGroup
-              label="Preço promocional (opcional)"
-              isAllScope={isAllScope}
-              override={promoPriceOverride}
-              onOverrideChange={setPromoPriceOverride}
-              defaultValue={
-                defaultAd?.promoPrice != null
-                  ? formatBRL(defaultAd.promoPrice)
-                  : ""
-              }
-            >
-              <Input
-                type="text"
-                inputMode="decimal"
-                value={
-                  promoPriceFieldEnabled
-                    ? promoPriceValue
-                    : (defaultAd?.promoPrice != null
-                        ? String(defaultAd.promoPrice)
-                        : "")
-                }
-                onChange={(e) => setPromoPriceValue(e.target.value)}
-                disabled={!promoPriceFieldEnabled}
-                placeholder="0,00"
-              />
-            </FieldGroup>
-
-            <div className="rounded-md border border-dashed bg-muted/30 p-3 text-[11px] text-muted-foreground">
-              Próxima iteração: publicação no Mercado Livre.
-            </div>
           </div>
         )}
         </div>

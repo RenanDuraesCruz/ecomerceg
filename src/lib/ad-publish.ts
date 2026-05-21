@@ -253,16 +253,13 @@ export function validateAdForPublish(
   return issues;
 }
 
-// Preço final pro payload: promoPrice efetivo (se houver) tem prioridade
-// sobre salePrice. Cada campo segue: override do anúncio > default do
-// CampaignItem.
+// Preço final pro payload: usa salePrice (override do anúncio > default do
+// CampaignItem). promoPrice fica reservado pra uso futuro em promoções.
 export function resolveEffectivePrice(
   ad: EffectiveAd,
   item: CampaignItemForPublish,
 ): number {
-  const sale = ad.salePrice ?? item.salePrice;
-  const promo = ad.promoPrice ?? item.promoPrice;
-  return promo && promo > 0 ? promo : sale;
+  return ad.salePrice ?? item.salePrice;
 }
 
 // ---------- Construção do payload ML ----------
