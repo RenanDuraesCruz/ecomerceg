@@ -310,6 +310,10 @@ function round1(n: number) {
 
 export type MlItemPayload = {
   title: string;
+  // Nome curto da família/linha do produto. ML exige pra categorias com
+  // catálogo (ex.: MLB-TOILET_TANKS retorna `required_fields [family_name]`).
+  // Sem doc clara de regras de validação — usamos o título como fallback.
+  family_name: string;
   category_id: string;
   price: number;
   currency_id: "BRL";
@@ -352,6 +356,9 @@ export function buildMlItemPayload(
   }
   const payload: MlItemPayload = {
     title,
+    // family_name = título por enquanto. Idealmente seria um campo separado
+    // no CampaignItemAd, mas pra primeiro publish o título serve.
+    family_name: title,
     category_id: ad.categoryId!,
     price,
     currency_id: "BRL",
