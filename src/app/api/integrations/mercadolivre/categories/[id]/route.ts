@@ -9,6 +9,12 @@ type CategoryDetail = {
   id: string;
   name: string;
   path_from_root?: { id: string; name: string }[];
+  settings?: {
+    max_title_length?: number;
+    max_pictures_per_item?: number;
+    max_description_length?: number;
+    catalog_domain?: string;
+  };
 };
 
 export async function GET(
@@ -56,6 +62,10 @@ export async function GET(
       id: data.id,
       name: data.name,
       path,
+      maxTitleLength: data.settings?.max_title_length ?? null,
+      maxPictures: data.settings?.max_pictures_per_item ?? null,
+      maxDescriptionLength: data.settings?.max_description_length ?? null,
+      catalogDomain: data.settings?.catalog_domain ?? null,
     });
   } catch (err) {
     if (err instanceof MlFetchError) {

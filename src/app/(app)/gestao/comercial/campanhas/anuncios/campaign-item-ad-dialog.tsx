@@ -288,6 +288,9 @@ export function CampaignItemAdDialog({
   // Definição dos atributos da categoria atual (vem do ML; carregado on demand).
   const [attrDefs, setAttrDefs] = useState<MlAttribute[]>([]);
   const [attrLoading, setAttrLoading] = useState(false);
+  // Limite de chars do título per categoria (ML retorna em /categories/{id}.settings.max_title_length).
+  // Default 60 (padrão MLB). Shopee no futuro vai ter outro endpoint/limite.
+  const [maxTitleLength, setMaxTitleLength] = useState(60);
   const [packaging, setPackaging] = useState<PackagingData>({
     hasFactoryBox: null,
   });
@@ -691,6 +694,36 @@ export function CampaignItemAdDialog({
     };
   }, [effectiveCategoryId, isMercadoLivre]);
 
+  // Busca settings da categoria (max_title_length, etc.) quando categoryId muda.
+  // Pra Shopee no futuro: trocar pra endpoint Shopee equivalente baseado em
+  // currentScope.marketplace.
+  useEffect(() => {
+    if (!isMercadoLivre || !effectiveCategoryId) {
+      setMaxTitleLength(60);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/integrations/mercadolivre/categories/${encodeURIComponent(effectiveCategoryId)}`,
+        );
+        const json = (await res.json()) as { maxTitleLength?: number | null };
+        if (cancelled) return;
+        if (res.ok && typeof json.maxTitleLength === "number" && json.maxTitleLength > 0) {
+          setMaxTitleLength(json.maxTitleLength);
+        } else {
+          setMaxTitleLength(60);
+        }
+      } catch {
+        if (!cancelled) setMaxTitleLength(60);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveCategoryId, isMercadoLivre]);
+
   // Listing types do ML. Carrega uma vez por sessão de dialog (não muda).
   useEffect(() => {
     if (!isMercadoLivre || listingTypes.length > 0) return;
@@ -840,20 +873,20 @@ export function CampaignItemAdDialog({
                   onChange={(e) => setTitleValue(e.target.value)}
                   disabled={!isAllScope && !titleOverride}
                   placeholder="Ex.: Acabamento C40 preto..."
-                  maxLength={60}
+                  maxLength={maxTitleLength}
                   className="pr-14"
                 />
                 <span
                   className={cn(
                     "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] tabular-nums",
-                    effectiveTitle.length >= 60
+                    effectiveTitle.length >= maxTitleLength
                       ? "text-destructive"
-                      : effectiveTitle.length >= 55
+                      : effectiveTitle.length >= maxTitleLength - 5
                         ? "text-amber-600 dark:text-amber-400"
                         : "text-muted-foreground",
                   )}
                 >
-                  {effectiveTitle.length}/60
+                  {effectiveTitle.length}/{maxTitleLength}
                 </span>
               </div>
             </FieldGroup>
@@ -1644,17 +1677,41 @@ function AttrField({
     v: { value_name?: string; value_id?: string } | null,
   ) => void;
 }) {
+  // "Não se aplica" no ML é representado por value_id "-1" (e value_name null).
+  // Só liberado pra atributos opcionais — required precisa ter valor real.
+  const notApplicable = current?.value_id === "-1";
   return (
     <div className="space-y-1">
-      <Label className="flex items-center gap-1 text-[11px]">
-        <span className="font-medium">{def.name}</span>
-        {def.required && (
-          <span className="text-[9px] uppercase text-destructive">
-            obrigatório
-          </span>
+      <Label className="flex items-center justify-between gap-1 text-[11px]">
+        <span className="flex items-center gap-1">
+          <span className="font-medium">{def.name}</span>
+          {def.required && (
+            <span className="text-[9px] uppercase text-destructive">
+              obrigatório
+            </span>
+          )}
+        </span>
+        {!def.required && !disabled && (
+          <label className="flex cursor-pointer items-center gap-1 text-[10px] font-normal text-muted-foreground hover:text-foreground">
+            <Checkbox
+              checked={notApplicable}
+              onCheckedChange={(checked) =>
+                onChange(
+                  def.id,
+                  checked === true ? { value_id: "-1" } : null,
+                )
+              }
+              className="h-3 w-3"
+            />
+            não se aplica
+          </label>
         )}
       </Label>
-      {def.valueType === "list" ? (
+      {notApplicable ? (
+        <div className="flex h-9 items-center rounded-md border border-dashed bg-muted/30 px-3 text-[11px] italic text-muted-foreground">
+          Não se aplica a este produto
+        </div>
+      ) : def.valueType === "list" ? (
         <select
           value={current?.value_id ?? ""}
           onChange={(e) => {
@@ -1717,7 +1774,7 @@ function AttrField({
           className="h-9"
         />
       )}
-      {def.hint && (
+      {def.hint && !notApplicable && (
         <p className="text-[10px] text-muted-foreground">{def.hint}</p>
       )}
     </div>
