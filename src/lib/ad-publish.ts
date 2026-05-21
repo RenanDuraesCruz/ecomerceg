@@ -397,10 +397,16 @@ export function parseMlError(body: string | undefined): {
       cause?: MlErrorCause[];
     };
     const causes = Array.isArray(parsed.cause) ? parsed.cause : [];
-    return {
-      message: parsed.message ?? parsed.error ?? body.slice(0, 200),
-      causes,
-    };
+    // ML retorna `message` (genérico, ex: "body.invalid_fields") + `error`
+    // (descritivo, ex: "The fields [title] are invalid..."). Combina ambos
+    // se vierem; senão usa o que tiver.
+    const msg = parsed.message ?? "";
+    const detail = parsed.error ?? "";
+    const combined =
+      msg && detail && msg !== detail
+        ? `${msg} — ${detail}`
+        : (msg || detail || body.slice(0, 200));
+    return { message: combined, causes };
   } catch {
     return { message: body.slice(0, 200), causes: [] };
   }
