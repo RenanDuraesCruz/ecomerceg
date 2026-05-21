@@ -34,6 +34,11 @@ export type AdRowInput = {
   promoPriceOverride: boolean;
   taxPercent: number | null;
   taxPercentOverride: boolean;
+  warrantyType: string | null;
+  warrantyTypeOverride: boolean;
+  warrantyTimeValue: number | null;
+  warrantyTimeUnit: string | null;
+  warrantyTimeOverride: boolean;
 };
 
 export type EffectiveAd = {
@@ -50,6 +55,9 @@ export type EffectiveAd = {
   salePrice: number | null;
   promoPrice: number | null;
   taxPercent: number | null;
+  warrantyType: string | null;
+  warrantyTimeValue: number | null;
+  warrantyTimeUnit: string | null;
 };
 
 export type PackagingData = {
@@ -200,6 +208,13 @@ export function resolveEffectiveAd(
     salePrice: pick("salePrice", "salePriceOverride") as number | null,
     promoPrice: pick("promoPrice", "promoPriceOverride") as number | null,
     taxPercent: pick("taxPercent", "taxPercentOverride") as number | null,
+    warrantyType: pick("warrantyType", "warrantyTypeOverride") as string | null,
+    warrantyTimeValue: pick("warrantyTimeValue", "warrantyTimeOverride") as
+      | number
+      | null,
+    warrantyTimeUnit: pick("warrantyTimeUnit", "warrantyTimeOverride") as
+      | string
+      | null,
   };
 }
 
@@ -312,6 +327,13 @@ export type MlItemPayload = {
   // `body.invalid_fields [title]` + cause vazio.
   // (Pra sellers não-UP, voltar a enviar title quando suportarmos esse cenário.)
   family_name: string;
+  // sale_terms armazena info "fora dos atributos" como garantia. ML aceita
+  // WARRANTY_TYPE + WARRANTY_TIME (com value_struct number+unit).
+  sale_terms?: Array<{
+    id: string;
+    value_id?: string;
+    value_name?: string;
+  }>;
   category_id: string;
   price: number;
   currency_id: "BRL";
@@ -368,6 +390,27 @@ export function buildMlItemPayload(
       if (!attributes.some((a) => a.id === p.id)) attributes.push(p);
     }
   }
+  // Sale terms — garantia. Quando warrantyType é "6150835" (sem garantia),
+  // não envia WARRANTY_TIME (não faz sentido).
+  const saleTerms: NonNullable<MlItemPayload["sale_terms"]> = [];
+  if (ad.warrantyType) {
+    saleTerms.push({
+      id: "WARRANTY_TYPE",
+      value_id: ad.warrantyType,
+    });
+    if (
+      ad.warrantyType !== "6150835" &&
+      ad.warrantyTimeValue != null &&
+      ad.warrantyTimeValue > 0 &&
+      ad.warrantyTimeUnit
+    ) {
+      saleTerms.push({
+        id: "WARRANTY_TIME",
+        value_name: `${ad.warrantyTimeValue} ${ad.warrantyTimeUnit}`,
+      });
+    }
+  }
+
   const payload: MlItemPayload = {
     // family_name = o nome descritivo (antigamente o title). No modelo UP, ML
     // usa family_name como identificador da família + título efetivo do anúncio.
@@ -389,6 +432,7 @@ export function buildMlItemPayload(
       tags: ad.shipping.flex ? ["self_service_in"] : [],
       ...(dims ? { dimensions: dims } : {}),
     },
+    ...(saleTerms.length > 0 ? { sale_terms: saleTerms } : {}),
   };
   if (ad.videoId) payload.video_id = ad.videoId;
   return payload;

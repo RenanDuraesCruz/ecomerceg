@@ -476,6 +476,15 @@ model CampaignItemAd {
   // não vai pro payload ML. Override mesmo padrão.
   taxPercent          Float?
   taxPercentOverride  Boolean  @default(false)
+  // Garantia. ML aceita sale_terms WARRANTY_TYPE (lista 3 opções) + WARRANTY_TIME
+  // ("12 meses" formato number_unit). Armazenamos o value_id pra TYPE
+  // (2230279 = fábrica, 2230280 = vendedor, 6150835 = sem) e número + unidade
+  // pra TIME (ex.: 12 + "meses").
+  warrantyType        String?  // value_id do ML
+  warrantyTypeOverride Boolean @default(false)
+  warrantyTimeValue   Int?
+  warrantyTimeUnit    String?  // "meses" | "anos" | "dias"
+  warrantyTimeOverride Boolean @default(false)
   // Custo de frete manual em R$ (ex.: 11.64). Quando setado, sobrescreve o
   // valor que a API ML retorna em /shipping_options. Útil quando o simulador
   // do ML mostra valor diferente do que a API pública retorna (cenário

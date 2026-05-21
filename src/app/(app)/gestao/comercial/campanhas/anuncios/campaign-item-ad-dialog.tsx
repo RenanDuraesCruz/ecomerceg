@@ -67,6 +67,11 @@ type AdRow = {
   promoPriceOverride: boolean;
   taxPercent: number | null;
   taxPercentOverride: boolean;
+  warrantyType: string | null;
+  warrantyTypeOverride: boolean;
+  warrantyTimeValue: number | null;
+  warrantyTimeUnit: string | null;
+  warrantyTimeOverride: boolean;
   mlExternalItemId: string | null;
   mlPermalink: string | null;
   mlPublishedAt: string | null;
@@ -90,6 +95,17 @@ function parsePictures(json: string | null): Picture[] {
 }
 
 const MAX_PICTURES = 10;
+
+// Opções de garantia do ML (sale_terms WARRANTY_TYPE pra MLB). value_ids
+// fixos da plataforma — confirmados em /categories/MLB269775/sale_terms.
+const WARRANTY_TYPE_OPTIONS = [
+  { id: "2230279", name: "Garantia de fábrica" },
+  { id: "2230280", name: "Garantia do vendedor" },
+  { id: "6150835", name: "Sem garantia" },
+] as const;
+const WARRANTY_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  WARRANTY_TYPE_OPTIONS.map((o) => [o.id, o.name]),
+);
 
 // Aceita "12,34" (BR) ou "12.34" (US). Retorna null em vazio/inválido.
 function parseDecimal(raw: string): number | null {
@@ -323,6 +339,11 @@ export function CampaignItemAdDialog({
   const [salePriceOverride, setSalePriceOverride] = useState(false);
   const [taxPercentValue, setTaxPercentValue] = useState<string>("");
   const [taxPercentOverride, setTaxPercentOverride] = useState(false);
+  const [warrantyType, setWarrantyType] = useState<string>("2230279"); // default: Garantia de fábrica
+  const [warrantyTypeOverride, setWarrantyTypeOverride] = useState(false);
+  const [warrantyTimeValueStr, setWarrantyTimeValueStr] = useState<string>("12");
+  const [warrantyTimeUnit, setWarrantyTimeUnit] = useState<string>("meses");
+  const [warrantyTimeOverride, setWarrantyTimeOverride] = useState(false);
 
   const currentScope = scopes[scopeIdx];
   const isAllScope = currentScope?.accountId === null;
@@ -410,6 +431,13 @@ export function CampaignItemAdDialog({
     setSalePriceOverride(row?.salePriceOverride ?? false);
     setTaxPercentValue(row?.taxPercent != null ? String(row.taxPercent) : "");
     setTaxPercentOverride(row?.taxPercentOverride ?? false);
+    setWarrantyType(row?.warrantyType ?? "2230279");
+    setWarrantyTypeOverride(row?.warrantyTypeOverride ?? false);
+    setWarrantyTimeValueStr(
+      row?.warrantyTimeValue != null ? String(row.warrantyTimeValue) : "12",
+    );
+    setWarrantyTimeUnit(row?.warrantyTimeUnit ?? "meses");
+    setWarrantyTimeOverride(row?.warrantyTimeOverride ?? false);
   }, [scopeIdx, currentScope, ads]);
 
   async function publishOnce(accountId: string) {
@@ -548,6 +576,13 @@ export function CampaignItemAdDialog({
             salePriceOverride: isAllScope ? true : salePriceOverride,
             taxPercent: parseDecimal(taxPercentValue),
             taxPercentOverride: isAllScope ? true : taxPercentOverride,
+            warrantyType: warrantyType || null,
+            warrantyTypeOverride: isAllScope ? true : warrantyTypeOverride,
+            warrantyTimeValue: warrantyTimeValueStr
+              ? parseInt(warrantyTimeValueStr, 10) || null
+              : null,
+            warrantyTimeUnit: warrantyTimeUnit || null,
+            warrantyTimeOverride: isAllScope ? true : warrantyTimeOverride,
           }),
         },
       );
@@ -627,6 +662,22 @@ export function CampaignItemAdDialog({
     [isAllScope, shippingOverride, shipping, defaultAd?.shippingJson],
   );
   const shippingFieldEnabled = isAllScope || shippingOverride;
+  const effectiveWarrantyType =
+    isAllScope || warrantyTypeOverride
+      ? warrantyType
+      : (defaultAd?.warrantyType ?? "2230279");
+  const warrantyTypeFieldEnabled = isAllScope || warrantyTypeOverride;
+  const effectiveWarrantyTimeValue =
+    isAllScope || warrantyTimeOverride
+      ? warrantyTimeValueStr
+      : (defaultAd?.warrantyTimeValue != null
+          ? String(defaultAd.warrantyTimeValue)
+          : "12");
+  const effectiveWarrantyTimeUnit =
+    isAllScope || warrantyTimeOverride
+      ? warrantyTimeUnit
+      : (defaultAd?.warrantyTimeUnit ?? "meses");
+  const warrantyTimeFieldEnabled = isAllScope || warrantyTimeOverride;
   const effectiveVideoId =
     isAllScope || videoOverride ? videoIdValue : (defaultAd?.videoId ?? null);
   const videoFieldEnabled = isAllScope || videoOverride;
@@ -1053,6 +1104,69 @@ export function CampaignItemAdDialog({
                   disabled={!shippingFieldEnabled}
                   onChange={setShipping}
                 />
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && (
+              <FieldGroup
+                label="Garantia (tipo)"
+                isAllScope={isAllScope}
+                override={warrantyTypeOverride}
+                onOverrideChange={setWarrantyTypeOverride}
+                defaultValue={
+                  defaultAd?.warrantyType
+                    ? WARRANTY_TYPE_LABELS[defaultAd.warrantyType] ?? defaultAd.warrantyType
+                    : ""
+                }
+              >
+                <select
+                  value={effectiveWarrantyType ?? ""}
+                  onChange={(e) => setWarrantyType(e.target.value)}
+                  disabled={!warrantyTypeFieldEnabled}
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  {WARRANTY_TYPE_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </FieldGroup>
+            )}
+
+            {isMercadoLivre && effectiveWarrantyType !== "6150835" && (
+              <FieldGroup
+                label="Garantia (prazo)"
+                isAllScope={isAllScope}
+                override={warrantyTimeOverride}
+                onOverrideChange={setWarrantyTimeOverride}
+                defaultValue={
+                  defaultAd?.warrantyTimeValue != null
+                    ? `${defaultAd.warrantyTimeValue} ${defaultAd.warrantyTimeUnit ?? "meses"}`
+                    : ""
+                }
+              >
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={effectiveWarrantyTimeValue ?? ""}
+                    onChange={(e) => setWarrantyTimeValueStr(e.target.value)}
+                    disabled={!warrantyTimeFieldEnabled}
+                    placeholder="12"
+                    className="w-24"
+                  />
+                  <select
+                    value={effectiveWarrantyTimeUnit ?? "meses"}
+                    onChange={(e) => setWarrantyTimeUnit(e.target.value)}
+                    disabled={!warrantyTimeFieldEnabled}
+                    className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                  >
+                    <option value="dias">dias</option>
+                    <option value="meses">meses</option>
+                    <option value="anos">anos</option>
+                  </select>
+                </div>
               </FieldGroup>
             )}
 
