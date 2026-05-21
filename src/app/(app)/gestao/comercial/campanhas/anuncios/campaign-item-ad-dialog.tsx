@@ -100,6 +100,12 @@ function parseDecimal(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// Formato BR pra exibição em inputs decimais — preserva 2 casas e usa vírgula.
+function formatDecimalBR(n: number | null | undefined, decimals = 2): string {
+  if (n == null || !Number.isFinite(n)) return "";
+  return n.toFixed(decimals).replace(".", ",");
+}
+
 function formatBRL(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
   return n.toLocaleString("pt-BR", {
@@ -399,9 +405,9 @@ export function CampaignItemAdDialog({
     setVideoOverride(row?.videoOverride ?? false);
     setPictures(parsePictures(row?.picturesJson ?? null));
     setPicturesOverride(row?.picturesOverride ?? false);
-    setSalePriceValue(row?.salePrice != null ? String(row.salePrice) : "");
+    setSalePriceValue(formatDecimalBR(row?.salePrice));
     setSalePriceOverride(row?.salePriceOverride ?? false);
-    setPromoPriceValue(row?.promoPrice != null ? String(row.promoPrice) : "");
+    setPromoPriceValue(formatDecimalBR(row?.promoPrice));
     setPromoPriceOverride(row?.promoPriceOverride ?? false);
     setTaxPercentValue(row?.taxPercent != null ? String(row.taxPercent) : "");
     setTaxPercentOverride(row?.taxPercentOverride ?? false);
@@ -2244,28 +2250,8 @@ function PriceCalculator({
       : null;
   const marginNegative = margin != null && margin < 0;
 
-  // Regras ML por faixa de preço (BR pós-março/2026):
-  //  - < R$ 19: sem subsídio; visibilidade reduzida.
-  //  - R$ 19 a R$ 78,99: ML subsidia 100% do frete grátis (seller paga 0).
-  //  - ≥ R$ 79: frete grátis incentivado; ML subsidia até ~70% via reputação.
-  const priceBand: "low" | "subsidized" | "premium" | null =
-    salePrice == null
-      ? null
-      : salePrice < 19
-        ? "low"
-        : salePrice < 79
-          ? "subsidized"
-          : "premium";
-
   return (
     <div className="space-y-1.5 rounded-md border bg-muted/10 p-3 text-[11px]">
-      {priceBand && (
-        <PriceBandBadge
-          band={priceBand}
-          freeShipping={freeShipping}
-          discountType={shippingInfo?.discountType ?? null}
-        />
-      )}
       <CalcRow
         label={
           costStatus === "missing"
@@ -2336,56 +2322,6 @@ function PriceCalculator({
   );
 }
 
-// Badge da faixa de preço ML (regras Brasil pós-março/2026). Surface a
-// regra de subsídio + warnings contextuais antes da listagem de custos.
-function PriceBandBadge({
-  band,
-  freeShipping,
-  discountType,
-}: {
-  band: "low" | "subsidized" | "premium";
-  freeShipping: boolean;
-  discountType: string | null;
-}) {
-  const config = {
-    low: {
-      label: "Preço < R$ 19",
-      bg: "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200",
-      hint: freeShipping
-        ? "Sem subsídio ML — você paga 100% do frete. Visibilidade reduzida."
-        : "Sem subsídio ML. Considere aumentar preço pra ≥ R$ 19 pra ganhar exposição.",
-    },
-    subsidized: {
-      label: "Preço R$ 19 – R$ 78,99",
-      bg: "border-emerald-500/40 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200",
-      hint: freeShipping
-        ? "ML subsidia 100% do frete grátis nesta faixa (produto novo)."
-        : "ML cobre 100% do frete se você marcar Frete grátis nesta faixa.",
-    },
-    premium: {
-      label: "Preço ≥ R$ 79",
-      bg: "border-sky-500/40 bg-sky-500/10 text-sky-900 dark:text-sky-200",
-      hint: freeShipping
-        ? discountType === "loyal"
-          ? "Frete grátis com desconto Mercado Líder — máximo subsídio aplicado."
-          : "Frete grátis incentivado. Subsídio varia por reputação (até ~70%)."
-        : "ML recomenda Frete grátis acima de R$ 79 pra melhor posicionamento.",
-    },
-  }[band];
-  return (
-    <div
-      className={cn(
-        "mb-1 rounded border px-2 py-1 text-[10px]",
-        config.bg,
-      )}
-    >
-      <span className="font-semibold">{config.label}</span>
-      <span className="mx-1">·</span>
-      <span>{config.hint}</span>
-    </div>
-  );
-}
-
 function CalcRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -2412,7 +2348,7 @@ function ShippingRow({
     sellerCost: number;
   } | null;
 }) {
-  const label = freeShipping ? "Frete grátis (você paga)" : "Frete (ML cobra de você)";
+  const label = freeShipping ? "Frete grátis (você paga)" : "Frete";
   return (
     <div className="flex items-start justify-between gap-2">
       <p className="flex-1 text-muted-foreground">{label}</p>
