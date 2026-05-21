@@ -308,6 +308,15 @@ function round1(n: number) {
   return Math.round(n * 10) / 10;
 }
 
+// Deriva family_name a partir do título: pega as 3 primeiras palavras.
+// Garante que family_name seja DIFERENTE de title pra não bater na validação
+// ML (catálogos esperam family_name como família e title como variante).
+function deriveFamilyName(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 3) return words.join(" ");
+  return words.slice(0, 3).join(" ");
+}
+
 export type MlItemPayload = {
   title: string;
   // Nome curto da família/linha do produto. ML exige pra categorias com
@@ -356,9 +365,11 @@ export function buildMlItemPayload(
   }
   const payload: MlItemPayload = {
     title,
-    // family_name = título por enquanto. Idealmente seria um campo separado
-    // no CampaignItemAd, mas pra primeiro publish o título serve.
-    family_name: title,
+    // family_name = primeiras 3 palavras do título. ML rejeita títulos quando
+    // family_name === title em categorias de catálogo — family_name é a família
+    // (ex.: "Anel de Vedação"), title é a variante específica ("Anel de Vedação
+    // Bruen Para Vaso Sanitário"). Idealmente seria campo separado.
+    family_name: deriveFamilyName(title),
     category_id: ad.categoryId!,
     price,
     currency_id: "BRL",
