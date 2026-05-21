@@ -290,6 +290,25 @@ export async function POST(
     );
   }
 
+  // Descrição precisa ir num POST separado /items/{id}/description — ML
+  // ignora o campo `description` no POST /items inicial. Erros aqui são
+  // não-fatais (anúncio já foi criado, descrição é editável depois).
+  const descText = effective.description?.trim() ?? "";
+  if (descText) {
+    try {
+      await mlFetch(account, `/items/${encodeURIComponent(mlResponse.id)}/description`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plain_text: descText }),
+      });
+    } catch (err) {
+      console.error(
+        "[publish] descrição falhou (anúncio já criado, ok):",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
   // Sucesso: upsert na row da conta com os dados do anúncio publicado.
   await prisma.campaignItemAd.upsert({
     where: rowAccount
