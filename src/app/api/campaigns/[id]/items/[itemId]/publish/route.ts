@@ -162,8 +162,11 @@ export async function POST(
   }
 
   // Pra validar atributos obrigatórios precisamos saber quais a categoria pede.
-  // Usa o endpoint interno (mesmas regras de filtro).
+  // Usa o endpoint interno (mesmas regras de filtro). Também coletamos o set
+  // de atributos válidos pra filtrar do payload aqueles que não pertencem
+  // à categoria (sobras de quando o user trocou de categoria no dialog).
   let requiredAttributeIds: string[] = [];
+  let validAttributeIds: Set<string> | null = null;
   if (effective.categoryId) {
     try {
       type RawAttr = { id: string; tags?: { required?: boolean; catalog_required?: boolean } };
@@ -174,11 +177,24 @@ export async function POST(
       requiredAttributeIds = (all ?? [])
         .filter((a) => a.tags?.required || a.tags?.catalog_required)
         .map((a) => a.id);
+      validAttributeIds = new Set((all ?? []).map((a) => a.id));
     } catch {
       // Se falhar a busca, prossegue sem validar atributos — ML vai recusar
       // se algo faltar; ainda assim o erro inline ajuda.
     }
   }
+  // Sempre permitir esses (não vêm da lista de atributos da categoria mas
+  // ML aceita / são funcionais pra venda):
+  const alwaysInclude = new Set([
+    "SELLER_SKU",
+    "SELLER_PACKAGE_HEIGHT",
+    "SELLER_PACKAGE_WIDTH",
+    "SELLER_PACKAGE_LENGTH",
+    "SELLER_PACKAGE_WEIGHT",
+    "ITEM_CONDITION",
+    "GTIN",
+    "EMPTY_GTIN_REASON",
+  ]);
 
   const issues = validateAdForPublish(
     effective,
@@ -205,6 +221,20 @@ export async function POST(
     promoPrice: item.promoPrice,
     availableQuantity: effectiveStock,
   });
+
+  // Filtra atributos que não pertencem à categoria atual (sobras de categorias
+  // anteriores que o user trocou no dialog). Mantém os "alwaysInclude" + os
+  // que estão no set válido da categoria.
+  if (validAttributeIds) {
+    const before = payload.attributes.length;
+    payload.attributes = payload.attributes.filter(
+      (a) => alwaysInclude.has(a.id) || validAttributeIds!.has(a.id),
+    );
+    const removed = before - payload.attributes.length;
+    if (removed > 0) {
+      console.log(`[publish] filtrados ${removed} atributos fora da categoria ${effective.categoryId}`);
+    }
+  }
 
   let mlResponse: MlItemResponse;
   try {
