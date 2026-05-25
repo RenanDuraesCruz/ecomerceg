@@ -1705,3 +1705,9 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    8dcddaa..fd32917  HEAD -> main
 [2026-05-25T18:52:56Z] pushed fd32917
+[main 94721a7] auto: 2026-05-25T22:02:24Z
+ 4 files changed, 56 insertions(+), 37 deletions(-)
+ create mode 100644 src/app/(app)/onboarding-gate.tsx
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   fd32917..94721a7  HEAD -> main
+[2026-05-25T22:02:27Z] pushed 94721a7
