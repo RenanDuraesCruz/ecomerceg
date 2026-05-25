@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { tinyFetch, TinyFetchError } from "@/lib/tiny-fetch";
 
 // Criação rápida de produto no Tiny. Cobre 3 classes: simples, fabricado, kit.
@@ -61,13 +62,12 @@ type TinyCreateResponse = {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "TINY_ERP",
       status: "CONNECTED",
     },
@@ -105,11 +105,11 @@ export async function POST(request: Request) {
   if (parsed.data.projectId) {
     const proj = await prisma.project.findUnique({
       where: { id: parsed.data.projectId },
-      select: { id: true, userId: true, type: true },
+      select: { id: true, accountId: true, type: true },
     });
     if (
       !proj ||
-      proj.userId !== session.user.id ||
+      proj.accountId !== guard.accountId ||
       proj.type !== PROJECT_TYPE
     ) {
       return Response.json(

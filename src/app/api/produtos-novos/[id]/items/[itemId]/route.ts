@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -8,9 +9,8 @@ export async function DELETE(
   ctx: RouteContext<"/api/produtos-novos/[id]/items/[itemId]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id, itemId } = await ctx.params;
   const item = await prisma.projectItem.findUnique({
@@ -19,13 +19,13 @@ export async function DELETE(
       id: true,
       sku: true,
       projectId: true,
-      project: { select: { userId: true, type: true } },
+      project: { select: { accountId: true, type: true } },
     },
   });
   if (
     !item ||
     item.projectId !== id ||
-    item.project.userId !== session.user.id ||
+    item.project.accountId !== guard.accountId ||
     item.project.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Item não encontrado." }, { status: 404 });

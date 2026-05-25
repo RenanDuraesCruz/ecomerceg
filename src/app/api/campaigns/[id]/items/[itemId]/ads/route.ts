@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import {
   MARKETPLACE_PROVIDERS,
   PROVIDER_LABELS,
@@ -30,7 +31,7 @@ type Scope = {
 };
 
 async function assertOwnership(
-  userId: string,
+  accountIdScope: string,
   campaignId: string,
   itemId: string,
 ) {
@@ -42,13 +43,13 @@ async function assertOwnership(
       sku: true,
       salePrice: true,
       promoPrice: true,
-      campaign: { select: { userId: true } },
+      campaign: { select: { accountId: true } },
     },
   });
   if (
     !item ||
     item.campaignId !== campaignId ||
-    item.campaign.userId !== userId
+    item.campaign.accountId !== accountIdScope
   ) {
     return null;
   }
@@ -60,11 +61,10 @@ export async function GET(
   ctx: RouteContext<"/api/campaigns/[id]/items/[itemId]/ads">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_campanhas");
+  if (!guard.ok) return guard.response;
   const { id: campaignId, itemId } = await ctx.params;
-  const item = await assertOwnership(session.user.id, campaignId, itemId);
+  const item = await assertOwnership(guard.accountId, campaignId, itemId);
   if (!item) {
     return Response.json({ error: "Item não encontrado." }, { status: 404 });
   }
@@ -73,7 +73,7 @@ export async function GET(
   // gera um scope "Todos" + um scope por conta.
   const accounts = await prisma.integrationAccount.findMany({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       status: "CONNECTED",
       provider: { in: [...MARKETPLACE_PROVIDERS] },
     },
@@ -212,11 +212,10 @@ export async function PUT(
   ctx: RouteContext<"/api/campaigns/[id]/items/[itemId]/ads">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_campanha");
+  if (!guard.ok) return guard.response;
   const { id: campaignId, itemId } = await ctx.params;
-  const item = await assertOwnership(session.user.id, campaignId, itemId);
+  const item = await assertOwnership(guard.accountId, campaignId, itemId);
   if (!item) {
     return Response.json({ error: "Item não encontrado." }, { status: 404 });
   }
@@ -233,15 +232,15 @@ export async function PUT(
   }
 
   // Se accountId vem, valida ownership da conta (não pode override conta de
-  // outro usuário).
+  // outra Account).
   if (parsed.data.accountId) {
     const account = await prisma.integrationAccount.findUnique({
       where: { id: parsed.data.accountId },
-      select: { userId: true, provider: true },
+      select: { accountId: true, provider: true },
     });
     if (
       !account ||
-      account.userId !== session.user.id ||
+      account.accountId !== guard.accountId ||
       account.provider !== parsed.data.marketplace
     ) {
       return Response.json({ error: "Conta inválida." }, { status: 400 });

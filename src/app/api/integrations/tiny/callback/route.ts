@@ -20,9 +20,10 @@ function backTo(path: string, params: Record<string, string>) {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
+  if (!session?.user || !session.user.accountId) {
     return backTo("/login", { error: "unauthorized" });
   }
+  const accountId = session.user.accountId;
 
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId,
       provider: "TINY_ERP",
       oauthState: state,
     },
@@ -59,8 +60,8 @@ export async function GET(request: Request) {
 
     const existing = await prisma.integrationAccount.findUnique({
       where: {
-        userId_provider_externalAccountId: {
-          userId: session.user.id,
+        accountId_provider_externalAccountId: {
+          accountId,
           provider: "TINY_ERP",
           externalAccountId: externalId,
         },

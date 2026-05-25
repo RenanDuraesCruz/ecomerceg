@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { PROJECT_STATUSES } from "@/lib/projects";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
@@ -16,9 +17,8 @@ export async function GET(
   ctx: RouteContext<"/api/produtos-novos/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const project = await prisma.project.findUnique({
@@ -31,7 +31,7 @@ export async function GET(
   });
   if (
     !project ||
-    project.userId !== session.user.id ||
+    project.accountId !== guard.accountId ||
     project.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
@@ -39,12 +39,12 @@ export async function GET(
 
   // Campanha vinculada (mais recente). Linkado via Campaign.projectId.
   const linkedCampaign = await prisma.campaign.findFirst({
-    where: { projectId: id, userId: session.user.id },
+    where: { projectId: id, accountId: guard.accountId },
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, status: true },
   });
 
-  // Cruza SKUs com outros projetos Produtos Novos + campanhas do user pra
+  // Cruza SKUs com outros projetos Produtos Novos + campanhas da Account pra
   // montar "Também em". Cada entry vira link clicável pra rota certa.
   const skus = project.items.map((i) => i.sku);
   const alsoInBySku = new Map<
@@ -57,14 +57,14 @@ export async function GET(
         where: {
           sku: { in: skus },
           projectId: { not: id },
-          project: { userId: session.user.id, type: PROJECT_TYPE },
+          project: { accountId: guard.accountId, type: PROJECT_TYPE },
         },
         select: { sku: true, project: { select: { id: true, name: true } } },
       }),
       prisma.campaignItem.findMany({
         where: {
           sku: { in: skus },
-          campaign: { userId: session.user.id },
+          campaign: { accountId: guard.accountId },
         },
         select: { sku: true, campaign: { select: { id: true, name: true } } },
       }),
@@ -118,18 +118,17 @@ export async function PATCH(
   ctx: RouteContext<"/api/produtos-novos/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.project.findUnique({
     where: { id },
-    select: { id: true, userId: true, type: true, status: true },
+    select: { id: true, accountId: true, type: true, status: true },
   });
   if (
     !existing ||
-    existing.userId !== session.user.id ||
+    existing.accountId !== guard.accountId ||
     existing.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
@@ -185,23 +184,22 @@ export async function DELETE(
   ctx: RouteContext<"/api/produtos-novos/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.project.findUnique({
     where: { id },
     select: {
       id: true,
-      userId: true,
+      accountId: true,
       type: true,
       _count: { select: { children: true, campaigns: true } },
     },
   });
   if (
     !existing ||
-    existing.userId !== session.user.id ||
+    existing.accountId !== guard.accountId ||
     existing.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });

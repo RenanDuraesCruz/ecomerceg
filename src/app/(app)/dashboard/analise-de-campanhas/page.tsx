@@ -1,6 +1,10 @@
+import { redirect } from "next/navigation";
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { isSellerRestricted } from "@/lib/account-scope";
+import { sessionHas } from "@/lib/permissions";
 import { CampaignsAnalytics } from "./campaigns-analytics";
 
 export const dynamic = "force-dynamic";
@@ -9,9 +13,31 @@ export default async function AnaliseDeCampanhasPage() {
   const session = await auth();
   const user = session!.user;
 
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_campanhas",
+  )) {
+    redirect("/");
+  }
+
+  const restricted = isSellerRestricted(user);
+  const allowedCampaignIds: string[] | null = restricted
+    ? user.linkedSellerId
+      ? (
+          await prisma.campaignSeller.findMany({
+            where: { sellerId: user.linkedSellerId },
+            select: { campaignId: true },
+          })
+        ).map((r) => r.campaignId)
+      : []
+    : null;
+
   const [campaigns, sellers] = await Promise.all([
     prisma.campaign.findMany({
-      where: { userId: user.id },
+      where: {
+        accountId: user.accountId,
+        ...(allowedCampaignIds ? { id: { in: allowedCampaignIds } } : {}),
+      },
       orderBy: { startDate: "desc" },
       include: {
         items: { select: { id: true } },
@@ -25,7 +51,11 @@ export default async function AnaliseDeCampanhasPage() {
       },
     }),
     prisma.seller.findMany({
-      where: { userId: user.id, active: true },
+      where: {
+        accountId: user.accountId,
+        active: true,
+        ...(restricted && user.linkedSellerId ? { id: user.linkedSellerId } : {}),
+      },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

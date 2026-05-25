@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
 // Tipos de anúncio do ML pra MLB. Endpoint upstream `/sites/MLB/listing_types`
@@ -21,13 +22,12 @@ const LABELS: Record<string, string> = {
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session);
+  if (!guard.ok) return guard.response;
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "MERCADO_LIVRE",
       status: "CONNECTED",
     },

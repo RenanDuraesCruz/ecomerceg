@@ -1,12 +1,12 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { sellerScopeCampaignIds, requireSessionWith } from "@/lib/account-scope";
 import { CAMPAIGN_STATUSES, type CampaignStatus } from "@/lib/campaigns";
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_campanhas");
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const statusParam = url.searchParams.get("status");
@@ -15,10 +15,15 @@ export async function GET(request: Request) {
       ? (statusParam as CampaignStatus)
       : undefined;
 
+  // Aplica restrição de seller — quando ligada, MEMBER só vê campanhas onde
+  // está como seller. Sem linkedSeller, vê nada (fail-safe).
+  const allowedIds = await sellerScopeCampaignIds(guard.user, prisma);
+
   const campaigns = await prisma.campaign.findMany({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       ...(statusFilter ? { status: statusFilter } : {}),
+      ...(allowedIds ? { id: { in: allowedIds } } : {}),
     },
     orderBy: { startDate: "desc" },
     include: {

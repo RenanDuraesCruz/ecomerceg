@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isSellerRestricted, requireSessionWith } from "@/lib/account-scope";
 import { CAMPAIGN_STATUSES } from "@/lib/campaigns";
 
 const itemInputSchema = z.object({
@@ -36,9 +37,8 @@ function parseDateKey(value: string): Date {
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_campanhas");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const c = await prisma.campaign.findUnique({
@@ -69,8 +69,16 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
       },
     },
   });
-  if (!c || c.userId !== session.user.id) {
+  if (!c || c.accountId !== guard.accountId) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+  }
+  // Restrito ao próprio vendedor: usuário só pode ver campanhas onde está
+  // na lista de sellers.
+  if (isSellerRestricted(guard.user)) {
+    const linked = guard.user.linkedSellerId;
+    if (!linked || !c.sellers.some((s) => s.seller.id === linked)) {
+      return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+    }
   }
 
   return Response.json({
@@ -125,16 +133,15 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/campaigns/[
 
 export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_campanha");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.campaign.findUnique({
     where: { id },
     select: {
       id: true,
-      userId: true,
+      accountId: true,
       name: true,
       startDate: true,
       endDate: true,
@@ -142,7 +149,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
       projectId: true,
     },
   });
-  if (!existing || existing.userId !== session.user.id) {
+  if (!existing || existing.accountId !== guard.accountId) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
   }
 
@@ -180,12 +187,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
     return Response.json({ error: "Data fim antes da data início." }, { status: 400 });
   }
 
-  // Valida sellerIds quando fornecido — só ativos do user.
+  // Valida sellerIds quando fornecido — só ativos da Account.
   if (parsed.data.sellerIds !== undefined && parsed.data.sellerIds.length > 0) {
     const found = await prisma.seller.findMany({
       where: {
         id: { in: parsed.data.sellerIds },
-        userId: session.user.id,
+        accountId: guard.accountId,
         active: true,
       },
       select: { id: true },
@@ -349,16 +356,15 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/campaigns/
 
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/campaigns/[id]">) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "deletar_campanha");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.campaign.findUnique({
     where: { id },
-    select: { id: true, userId: true },
+    select: { id: true, accountId: true },
   });
-  if (!existing || existing.userId !== session.user.id) {
+  if (!existing || existing.accountId !== guard.accountId) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
   }
 

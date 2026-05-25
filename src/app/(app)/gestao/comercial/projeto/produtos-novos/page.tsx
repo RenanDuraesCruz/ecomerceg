@@ -1,6 +1,9 @@
+import { redirect } from "next/navigation";
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { sessionHas } from "@/lib/permissions";
 import { ProjectsList } from "./projects-list";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +12,15 @@ export default async function ProdutosNovosPage() {
   const session = await auth();
   const user = session!.user;
 
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_projetos",
+  )) {
+    redirect("/");
+  }
+
   const projects = await prisma.project.findMany({
-    where: { userId: user.id, type: "PRODUTOS_NOVOS" },
+    where: { accountId: user.accountId, type: "PRODUTOS_NOVOS" },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

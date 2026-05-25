@@ -60,13 +60,46 @@ The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
 ### Auth (Auth.js v5)
-- `src/auth.config.ts` — **edge-safe** config (no Prisma import). Used by `middleware.ts` and re-spread into the full config. Owns the `authorized`, `jwt`, and `session` callbacks; sets JWT session strategy.
-- `src/auth.ts` — full config. Imports Prisma + bcryptjs and adds the `Credentials` provider. Exports `handlers`, `auth`, `signIn`, `signOut`.
+- `src/auth.config.ts` — **edge-safe** config (no Prisma import). Used by `middleware.ts`. Owns só o `authorized` callback (redirect rules + paths públicos `/login`, `/signup`, `/convite/*`).
+- `src/auth.ts` — full config. Importa Prisma + bcrypt, adiciona o `Credentials` provider, e define os callbacks `jwt`/`session` (têm acesso a DB). Exporta `handlers`, `auth`, `signIn`, `signOut`.
+- Helpers reusáveis em `src/lib/account-scope.ts` (`requireSessionWith`, `isSellerRestricted`, `sellerScopeCampaignIds`) — todo endpoint REST usa.
 - `src/app/api/auth/[...nextauth]/route.ts` — re-exports `handlers.GET` / `handlers.POST`.
-- `src/app/api/signup/route.ts` — bcrypt-hashes the password and creates a `User`. The Credentials `authorize` callback compares hashes.
-- `src/types/next-auth.d.ts` — module augmentation that adds `id` to `Session.user` and `JWT`.
+- `src/app/api/signup/route.ts` — bcrypt-hashes password, cria Account nova + User OWNER em transação.
+- `src/types/next-auth.d.ts` — augmentation que adiciona `id`, `accountId`, `role`, `permissions`, `linkedSellerId`, `active` ao `Session.user` e ao JWT.
 
-When adding new server-side checks: import `auth` from `@/auth` (NOT `@/auth.config`).
+Quando adicionar novos endpoints/server pages, import `auth` from `@/auth` (NOT `@/auth.config`).
+
+### Multi-tenancy (Account + permissões granulares)
+
+**Arquitetura**:
+- `Account` é o container organizacional. Toda data table tenant-scoped (`IntegrationAccount`, `Seller`, `Campaign`, `Project`) tem `accountId` apontando aqui.
+- `User` pertence a uma Account via `accountId` + tem `role` (`OWNER` ou `MEMBER`) + `permissionsJson` (mapa `{[key]: boolean}`) + `linkedSellerId` opcional + `active`.
+- OWNER tem todas as permissões implicitamente (helper `hasPermission` curto-circuita).
+- MEMBER lê de `permissionsJson` — keys definidas em `src/lib/permissions.ts` (`PERMISSION_KEYS`).
+
+**Fluxo de convite** (sem email — manual via link):
+1. OWNER abre `/configuracoes/equipe`, clica "Convidar funcionário" → preenche nome + permissões + linkedSeller opcional → backend cria `Invitation` com token único + retorna `/convite/[token]` copiável.
+2. Funcionário abre o link, vê nome/permissões/Account, define email+senha → POST `/api/invitations/accept/[token]` cria `User` MEMBER na mesma Account, marca Invitation como aceita.
+3. Funcionário loga normalmente em `/login`.
+
+**Permissões granulares** (boolean flags em `permissionsJson`):
+- Análise: `ver_dashboard_vendas`
+- Campanhas: `ver_campanhas`, `criar_campanha`, `editar_campanha`, `deletar_campanha`, `publicar_anuncio_ml`
+- Projetos: `ver_projetos`, `editar_projetos`
+- Vendedores: `ver_vendedores`, `editar_vendedores`
+- Integrações: `ver_integracoes`, `conectar_integracao`, `desconectar_integracao`, `sincronizar`
+- Equipe: `ver_equipe`, `gerenciar_equipe`
+- Escopo de dados: `restrito_ao_proprio_vendedor` (boolean) — quando ligada, todas as queries filtram pelo `linkedSellerId` (campanhas via `CampaignSeller`, IntegrationAccounts via `responsibleSellerId`).
+
+**Session shape**: `session.user` carrega `accountId`, `role`, `permissions`, `linkedSellerId`, `active`. JWT callback em `auth.ts` re-hidrata do DB em 2 cenários: (a) `trigger === "update"` (via `session.update()` client-side), (b) token legado sem `accountId` (cobre migration in-flight pra usuários já logados).
+
+**Stale permissions**: quando OWNER muda permissões de um MEMBER, o JWT dele ainda tem as antigas até logout/login (decisão de não ler DB toda request por custo). UI mostra hint "funcionário precisa relogar". Pra refresh em tempo real, MEMBER pode chamar `session.update()` no client — dispara re-hidratação.
+
+**Páginas/APIs server-side**: cada endpoint sensível usa `requireSessionWith(session, "permKey")` de `account-scope.ts` (retorna 401/403 padronizado). Server pages checam via `sessionHas(...)` + `redirect("/")`. Sidebar gata items pelo prop `visibility` calculado no `(app)/layout.tsx`.
+
+**Filtro de escopo**: `sellerScopeCampaignIds(user, prisma)` retorna `null` (sem restrição) ou array de campaignIds permitidos (interseccionado com filtros do request). Usado em `/api/metrics`, `/api/metrics/items`, `/api/campaigns`, `/api/campaigns/analytics*`.
+
+**Sprint 1/2 done (2026-05-25)**: schema migrado (2 migrations: `add_accounts_and_invitations` + `require_account_scoping`); ~30 APIs refatoradas pra `accountId`; UI completa (`/configuracoes/equipe` + `/convite/[token]`); enforcement server-side em todas as rotas críticas; sidebar gating funcionando.
 
 ### Database (Prisma 7 + SQLite)
 
@@ -273,6 +306,14 @@ The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, et
 ## Recent changes (concise log)
 
 Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
+
+- **Multi-tenancy / 2026-05-25**:
+  - **Account + permissões granulares** introduzidos. Cada usuário existente virou OWNER da própria Account (migrations `add_accounts_and_invitations` + `require_account_scoping`). Todas as data tables tenant-scoped (`IntegrationAccount`, `Seller`, `Campaign`, `Project`) ganharam `accountId` obrigatório; uniques antigos `[userId, name]` continuam mas novos `[accountId, name]` agora valem.
+  - **Convite via link manual**: OWNER gera em `/configuracoes/equipe`, copia link `/convite/[token]`, manda por WhatsApp. Funcionário aceita, define senha, vira MEMBER da Account.
+  - **Permissões granulares** em `src/lib/permissions.ts` — 17 keys (incluindo `restrito_ao_proprio_vendedor` que filtra todas as queries pelo `linkedSellerId`).
+  - **Endpoint enforcement** via `src/lib/account-scope.ts` (`requireSessionWith(session, perm)`) — 30+ APIs refatoradas.
+  - **Server page gating** via `sessionHas` + `redirect("/")`; sidebar gating via prop `visibility` calculado em `(app)/layout.tsx`.
+  - **Stale permissions**: JWT do MEMBER tem permissões antigas até logout/login. Token legado (sem accountId) auto-re-hidrata do DB no próximo request — usuário não precisa relogar pra migration kick in.
 
 - **v0.1.6 / 2026-05-21**:
   - **Publicação de anúncios ML via API destravada** — modelo User Products (seller Bruen tem tag `user_product_seller`). Causa raiz descoberta com ajuda de devsupport ML: `title` NÃO deve ser enviado no POST /items pra UP sellers; ML deriva título do `family_name`. Sem isso, erro `body.invalid_fields [title]` opaco. Fix em `src/lib/ad-publish.ts` — `MlItemPayload` perdeu campo `title`, `buildMlItemPayload` seta `family_name` com o nome descritivo.

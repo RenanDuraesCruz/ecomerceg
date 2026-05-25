@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -14,9 +15,8 @@ export async function POST(
   ctx: RouteContext<"/api/produtos-novos/[id]/items/[itemId]/move">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id, itemId } = await ctx.params;
 
@@ -46,13 +46,13 @@ export async function POST(
       sku: true,
       name: true,
       projectId: true,
-      project: { select: { userId: true, type: true } },
+      project: { select: { accountId: true, type: true } },
     },
   });
   if (
     !item ||
     item.projectId !== id ||
-    item.project.userId !== session.user.id ||
+    item.project.accountId !== guard.accountId ||
     item.project.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Item não encontrado." }, { status: 404 });
@@ -60,11 +60,11 @@ export async function POST(
 
   const destination = await prisma.project.findUnique({
     where: { id: destinationProjectId },
-    select: { id: true, userId: true, type: true },
+    select: { id: true, accountId: true, type: true },
   });
   if (
     !destination ||
-    destination.userId !== session.user.id ||
+    destination.accountId !== guard.accountId ||
     destination.type !== PROJECT_TYPE
   ) {
     return Response.json(
@@ -91,7 +91,7 @@ export async function POST(
   const linkedCampaign = await prisma.campaign.findFirst({
     where: {
       projectId: destination.id,
-      userId: session.user.id,
+      accountId: guard.accountId,
       status: { notIn: ["finalizada"] },
     },
     select: {

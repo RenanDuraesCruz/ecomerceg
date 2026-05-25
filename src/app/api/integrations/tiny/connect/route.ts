@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import {
   buildAuthorizeUrl,
   generatePkcePair,
@@ -14,9 +15,8 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "conectar_integracao");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   // segunda conexão pra evitar ambiguidade no resto do sistema.
   const existing = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "TINY_ERP",
       status: { in: ["CONNECTED", "AWAITING_CONFIG"] },
     },
@@ -66,7 +66,8 @@ export async function POST(request: Request) {
 
   await prisma.integrationAccount.create({
     data: {
-      userId: session.user.id,
+      userId: guard.userId,
+      accountId: guard.accountId,
       provider: "TINY_ERP",
       status: "AWAITING_CONFIG",
       label: parsed.data.label,

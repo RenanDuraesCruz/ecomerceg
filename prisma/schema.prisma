@@ -9,6 +9,54 @@ datasource db {
 
 // ---------- Auth ----------
 
+// Conta organizacional. Container multi-usuário: o OWNER convida MEMBERS
+// (funcionários) pra trabalhar nos mesmos dados (integrações, campanhas, etc.).
+// Toda data table "tenant-scoped" tem accountId apontando aqui. Permissões
+// granulares por usuário (User.permissionsJson) controlam o que cada MEMBER pode
+// fazer dentro da Account.
+model Account {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users               User[]
+  integrationAccounts IntegrationAccount[]
+  sellers             Seller[]
+  campaigns           Campaign[]
+  projects            Project[]
+  invitations         Invitation[]
+}
+
+// Convite pra funcionário entrar numa Account. OWNER gera, recebe link
+// `/convite/[token]`, manda pro funcionário via WhatsApp/etc. Funcionário abre,
+// define senha, vira User MEMBER. Permissões + linkedSeller já vêm definidos
+// pelo OWNER no momento do convite.
+model Invitation {
+  id              String    @id @default(cuid())
+  accountId       String
+  token           String    @unique
+  // Pré-preenchidos pelo OWNER; servem como sugestão na hora do funcionário
+  // aceitar (ele pode editar o nome; email vira fixed/required no aceite).
+  email           String?
+  name            String?
+  permissionsJson String    @default("{}")
+  linkedSellerId  String?
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  acceptedUserId  String?
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+
+  account      Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  linkedSeller Seller? @relation("InvitationLinkedSeller", fields: [linkedSellerId], references: [id], onDelete: SetNull)
+  createdBy    User    @relation("InvitationsCreated", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  acceptedUser User?   @relation("InvitationAccepted", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([token])
+}
+
 model User {
   id            String               @id @default(cuid())
   email         String               @unique
@@ -16,6 +64,23 @@ model User {
   passwordHash  String
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
+
+  // Multi-tenancy: User pertence a uma Account. role = OWNER (criador, tem tudo)
+  // ou MEMBER (funcionário convidado, permissões granulares via permissionsJson).
+  // permissionsJson é objeto `{ [permKey: string]: boolean }` — OWNER ignora,
+  // MEMBER lê. linkedSellerId é o Seller que esse usuário "é" (usado quando a
+  // permissão restrito_ao_proprio_vendedor está ligada). active=false desativa
+  // login sem perder histórico.
+  accountId       String
+  role            String  @default("OWNER")
+  permissionsJson String  @default("{}")
+  linkedSellerId  String?
+  active          Boolean @default(true)
+
+  account             Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  linkedSeller        Seller?      @relation("UserLinkedSeller", fields: [linkedSellerId], references: [id], onDelete: SetNull)
+  invitationsCreated  Invitation[] @relation("InvitationsCreated")
+  invitationsAccepted Invitation[] @relation("InvitationAccepted")
 
   accounts      IntegrationAccount[]
   sessions      Session[]
@@ -58,6 +123,7 @@ model Session {
 model IntegrationAccount {
   id              String              @id @default(cuid())
   userId          String
+  accountId       String
   provider        String              // "MERCADO_LIVRE" | "SHOPEE" | "TINY_ERP"
   status          String              @default("AWAITING_CONFIG") // "AWAITING_CONFIG" | "CONNECTED" | "ERROR" | "DISCONNECTED"
 
@@ -90,6 +156,7 @@ model IntegrationAccount {
   updatedAt      DateTime  @updatedAt
 
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account        Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   orders         Order[]
   metrics        DailyMetric[]
   mlItems        MlItem[]
@@ -111,7 +178,9 @@ model IntegrationAccount {
   webhookCount      Int       @default(0)
 
   @@unique([userId, provider, externalAccountId])
+  @@unique([accountId, provider, externalAccountId])
   @@index([userId, provider])
+  @@index([accountId, provider])
   @@index([responsibleSellerId])
   @@index([webhookToken])
 }
@@ -291,17 +360,23 @@ model DailyMetric {
 model Seller {
   id        String   @id @default(cuid())
   userId    String
+  accountId String
   name      String
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  campaigns      CampaignSeller[]
-  responsibleFor IntegrationAccount[] @relation("AccountResponsibleSeller")
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account           Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  campaigns         CampaignSeller[]
+  responsibleFor    IntegrationAccount[] @relation("AccountResponsibleSeller")
+  linkedUsers       User[]               @relation("UserLinkedSeller")
+  linkedInvitations Invitation[]         @relation("InvitationLinkedSeller")
 
   @@unique([userId, name])
+  @@unique([accountId, name])
   @@index([userId])
+  @@index([accountId])
 }
 
 // Campanha = bloco de planejamento pra um produto/família. Items são
@@ -310,6 +385,7 @@ model Seller {
 model Campaign {
   id              String   @id @default(cuid())
   userId          String
+  accountId       String
   type            String   @default("ANUNCIOS") // "ANUNCIOS" hoje; novos tipos em src/lib/campaign-types.ts
   name            String
   productFamily   String?  // ex.: "Acabamento C40" — livre
@@ -334,12 +410,15 @@ model Campaign {
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account    Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
   sellers    CampaignSeller[]
   items      CampaignItem[]
   statusLogs CampaignStatusLog[]
 
   @@index([userId, type, status])
   @@index([userId, startDate, endDate])
+  @@index([accountId, type, status])
+  @@index([accountId, startDate, endDate])
   @@index([projectId])
 }
 
@@ -523,6 +602,7 @@ model CampaignItemAd {
 model Project {
   id              String             @id @default(cuid())
   userId          String
+  accountId       String
   type            String             // "PRODUTOS_NOVOS" hoje; novos tipos no array em src/lib/projects.ts
   name            String
   status          String             @default("em_aberto")
@@ -537,12 +617,15 @@ model Project {
   updatedAt       DateTime           @updatedAt
 
   user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account    Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
   items      ProjectItem[]
   statusLogs ProjectStatusLog[]
   campaigns  Campaign[]
 
   @@unique([userId, type, name])
+  @@unique([accountId, type, name])
   @@index([userId, type, status])
+  @@index([accountId, type, status])
   @@index([parentProjectId])
 }
 

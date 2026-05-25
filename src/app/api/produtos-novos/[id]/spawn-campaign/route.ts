@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -36,16 +37,15 @@ export async function POST(
   ctx: RouteContext<"/api/produtos-novos/[id]/spawn-campaign">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "criar_campanha");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const parent = await prisma.project.findUnique({
     where: { id },
     select: {
       id: true,
-      userId: true,
+      accountId: true,
       type: true,
       name: true,
       status: true,
@@ -54,7 +54,7 @@ export async function POST(
   });
   if (
     !parent ||
-    parent.userId !== session.user.id ||
+    parent.accountId !== guard.accountId ||
     parent.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
@@ -126,7 +126,7 @@ export async function POST(
     const found = await prisma.seller.findMany({
       where: {
         id: { in: parsed.data.campaign.sellerIds },
-        userId: session.user.id,
+        accountId: guard.accountId,
         active: true,
       },
       select: { id: true },
@@ -164,7 +164,8 @@ export async function POST(
         const childName = `${parent.name} #${seq}`;
         const child = await tx.project.create({
           data: {
-            userId: session.user.id,
+            userId: guard.userId,
+            accountId: guard.accountId,
             type: PROJECT_TYPE,
             name: childName,
             status: "em_andamento",
@@ -201,7 +202,8 @@ export async function POST(
 
       const campaign = await tx.campaign.create({
         data: {
-          userId: session.user.id,
+          userId: guard.userId,
+          accountId: guard.accountId,
           name: campaignName,
           productFamily: parsed.data.campaign.productFamily?.trim() || null,
           status: "em_andamento",

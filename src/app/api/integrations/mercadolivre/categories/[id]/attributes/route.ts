@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
 // Atributos/características da categoria ML.
@@ -44,9 +45,8 @@ export async function GET(
   ctx: RouteContext<"/api/integrations/mercadolivre/categories/[id]/attributes">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session);
+  if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
   if (!id.trim()) {
     return Response.json({ error: "id vazio" }, { status: 400 });
@@ -54,7 +54,7 @@ export async function GET(
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "MERCADO_LIVRE",
       status: "CONNECTED",
     },

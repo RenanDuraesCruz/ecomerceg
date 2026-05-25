@@ -13,9 +13,10 @@ function backTo(path: string, params: Record<string, string>) {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
+  if (!session?.user || !session.user.accountId) {
     return backTo("/login", { error: "unauthorized" });
   }
+  const accountId = session.user.accountId;
 
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId,
       provider: "MERCADO_LIVRE",
       oauthState: state,
     },
@@ -47,12 +48,12 @@ export async function GET(request: Request) {
     });
     const externalId = String(token.user_id);
 
-    // If this user already linked the same ML account before, merge into it
+    // If this account already linked the same ML store before, merge into it
     // and remove the placeholder row created by /connect.
     const existing = await prisma.integrationAccount.findUnique({
       where: {
-        userId_provider_externalAccountId: {
-          userId: session.user.id,
+        accountId_provider_externalAccountId: {
+          accountId,
           provider: "MERCADO_LIVRE",
           externalAccountId: externalId,
         },

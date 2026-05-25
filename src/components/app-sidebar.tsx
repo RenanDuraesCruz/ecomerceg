@@ -17,17 +17,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
-  { href: "/gestao", label: "Gestão", icon: ClipboardList },
-  { href: "/integracoes", label: "Integrações", icon: Plug },
-  { href: "/configuracoes", label: "Configurações", icon: Settings },
-] as const;
+type NavKey = "home" | "dashboard" | "gestao" | "integracoes" | "configuracoes";
+
+const NAV_ITEMS: { key: NavKey; href: string; label: string; icon: typeof Home }[] = [
+  { key: "home", href: "/", label: "Home", icon: Home },
+  { key: "dashboard", href: "/dashboard", label: "Dashboard", icon: BarChart3 },
+  { key: "gestao", href: "/gestao", label: "Gestão", icon: ClipboardList },
+  { key: "integracoes", href: "/integracoes", label: "Integrações", icon: Plug },
+  { key: "configuracoes", href: "/configuracoes", label: "Configurações", icon: Settings },
+];
 
 const COLLAPSE_KEY = "ecomerceg.sidebar.collapsed";
 
-export function AppSidebar() {
+export type SidebarVisibility = Record<NavKey, boolean>;
+
+export function AppSidebar({ visibility }: { visibility?: SidebarVisibility }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -68,7 +72,7 @@ export function AppSidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 p-2">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => visibility?.[item.key] !== false).map((item) => {
           const Icon = item.icon;
           const active =
             item.href === "/"

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import {
   syncAccount,
   type SyncOptions,
@@ -22,9 +23,8 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "sincronizar");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -40,9 +40,9 @@ export async function POST(request: Request) {
 
   const account = await prisma.integrationAccount.findUnique({
     where: { id: parsed.data.accountId },
-    select: { id: true, userId: true, status: true, provider: true, lastSyncAt: true },
+    select: { id: true, accountId: true, status: true, provider: true, lastSyncAt: true },
   });
-  if (!account || account.userId !== session.user.id) {
+  if (!account || account.accountId !== guard.accountId) {
     return Response.json({ error: "Conta não encontrada." }, { status: 404 });
   }
   if (account.provider !== "MERCADO_LIVRE") {

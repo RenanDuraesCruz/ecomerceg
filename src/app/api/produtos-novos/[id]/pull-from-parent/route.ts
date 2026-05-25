@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -26,9 +27,8 @@ export async function POST(
   ctx: RouteContext<"/api/produtos-novos/[id]/pull-from-parent">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
 
@@ -47,7 +47,7 @@ export async function POST(
     where: { id },
     select: {
       id: true,
-      userId: true,
+      accountId: true,
       type: true,
       status: true,
       parentProjectId: true,
@@ -55,7 +55,7 @@ export async function POST(
   });
   if (
     !child ||
-    child.userId !== session.user.id ||
+    child.accountId !== guard.accountId ||
     child.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
@@ -108,7 +108,7 @@ export async function POST(
   const linkedCampaign = await prisma.campaign.findFirst({
     where: {
       projectId: child.id,
-      userId: session.user.id,
+      accountId: guard.accountId,
       status: { notIn: ["finalizada"] },
     },
     select: {
@@ -135,7 +135,7 @@ export async function POST(
         const liveOnParent = await tx.campaign.findFirst({
           where: {
             projectId: parentProjectId,
-            userId: session.user.id,
+            accountId: guard.accountId,
             status: { notIn: ["finalizada"] },
           },
           select: { id: true, name: true, status: true },

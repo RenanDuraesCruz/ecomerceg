@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith, isSellerRestricted, sellerScopeCampaignIds } from "@/lib/account-scope";
 import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   pointWithDerived,
@@ -64,17 +65,17 @@ function parseCsv(value: string | undefined): string[] | undefined {
 }
 
 async function resolveAccountIds(opts: {
-  userId: string;
+  accountId: string;
   accountIds?: string[];
   sellerIds?: string[];
 }): Promise<string[]> {
   const where: {
-    userId: string;
+    accountId: string;
     provider: { in: string[] };
     id?: { in: string[] };
     responsibleSellerId?: { in: string[] };
   } = {
-    userId: opts.userId,
+    accountId: opts.accountId,
     // Métricas só fazem sentido pra marketplaces (geram pedidos). ERPs (Tiny)
     // são fonte de catálogo, não de vendas — excluídos das queries.
     provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
@@ -222,9 +223,8 @@ function synthesizeEmptySeries(from: Date, to: Date): DailyPoint[] {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_dashboard_vendas");
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -241,24 +241,49 @@ export async function GET(request: Request) {
     return Response.json({ error: "Datas inválidas" }, { status: 400 });
   }
 
+  // Aplica restrição "restrito_ao_proprio_vendedor": força sellerIds pra
+  // [linkedSellerId] e ignora qualquer sellerId que o cliente tenha mandado.
+  let sellerIds = parseCsv(parsed.data.sellerId);
+  if (isSellerRestricted(guard.user)) {
+    if (!guard.user.linkedSellerId) {
+      // Fail-safe: sem seller vinculado, não retorna nada.
+      return Response.json({ series: [], totals: null, compareSeries: null, compareTotals: null });
+    }
+    sellerIds = [guard.user.linkedSellerId];
+  }
+
   const accountIds = await resolveAccountIds({
-    userId: session.user.id,
+    accountId: guard.accountId,
     accountIds: parseCsv(parsed.data.accountId),
-    sellerIds: parseCsv(parsed.data.sellerId),
+    sellerIds,
   });
 
   const sku = parsed.data.sku?.trim() || undefined;
   const campaignIds = parseCsv(parsed.data.campaignId);
 
   // Resolve lista de SKUs efetiva. Multi-select de campanhas → união de SKUs
-  // de todas as campanhas selecionadas. Se sku= também vem, interseção.
+  // de todas as campanhas selecionadas. Se sku= também vem, interseção. Aplica
+  // restrição de seller também: se restrito, só campanhas do linkedSeller.
   let skuFilter: string[] | null = null;
-  if (campaignIds && campaignIds.length > 0) {
+  const allowedCampaignIds = await sellerScopeCampaignIds(guard.user, prisma);
+  let effectiveCampaignIds = campaignIds;
+  if (allowedCampaignIds !== null) {
+    if (effectiveCampaignIds) {
+      effectiveCampaignIds = effectiveCampaignIds.filter((id) => allowedCampaignIds.includes(id));
+      if (effectiveCampaignIds.length === 0) {
+        return Response.json({ series: [], totals: null, compareSeries: null, compareTotals: null });
+      }
+    } else {
+      effectiveCampaignIds = allowedCampaignIds;
+    }
+  }
+  if (effectiveCampaignIds && effectiveCampaignIds.length > 0) {
     const campaigns = await prisma.campaign.findMany({
-      where: { id: { in: campaignIds }, userId: session.user.id },
+      where: { id: { in: effectiveCampaignIds }, accountId: guard.accountId },
       select: { id: true, items: { select: { sku: true } } },
     });
-    if (campaigns.length !== campaignIds.length) {
+    // Se restrito, allowedCampaignIds já garante o subset — não 404 nesse caso.
+    if (!allowedCampaignIds && campaigns.length !== effectiveCampaignIds.length) {
       return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
     }
     const campaignSkus = new Set<string>();

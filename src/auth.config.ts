@@ -1,6 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 
 // Edge-safe config used by middleware. Do NOT import Prisma here.
+// jwt/session callbacks live em src/auth.ts (full config) onde temos DB.
 export const authConfig = {
   pages: {
     signIn: "/login",
@@ -10,44 +11,21 @@ export const authConfig = {
     authorized({ auth, request }) {
       const { nextUrl } = request;
       const isLoggedIn = Boolean(auth?.user);
-      const isAuthPage =
-        nextUrl.pathname.startsWith("/login") ||
-        nextUrl.pathname.startsWith("/signup");
+      const path = nextUrl.pathname;
 
+      // Páginas públicas — sempre acessíveis. /convite/* fica aqui pra que
+      // funcionário sem login consiga aceitar o convite.
+      const isPublicPage =
+        path === "/convite" || path.startsWith("/convite/");
+      if (isPublicPage) return true;
+
+      const isAuthPage = path.startsWith("/login") || path.startsWith("/signup");
       if (isAuthPage) {
-        if (isLoggedIn) {
-          return Response.redirect(new URL("/", nextUrl));
-        }
+        if (isLoggedIn) return Response.redirect(new URL("/", nextUrl));
         return true;
       }
 
       return isLoggedIn;
-    },
-    jwt({ token, user, trigger, session }) {
-      if (user) {
-        token.id = user.id;
-        token.name = user.name;
-        token.email = user.email;
-      }
-      // session.update() do client dispara trigger="update"; sincroniza
-      // name/email no JWT pra UI refletir sem novo login.
-      if (trigger === "update" && session?.user) {
-        if (session.user.name !== undefined) token.name = session.user.name;
-        if (session.user.email !== undefined) token.email = session.user.email;
-      }
-      return token;
-    },
-    session({ session, token }) {
-      if (token?.id && session.user) {
-        session.user.id = token.id as string;
-      }
-      if (token?.name !== undefined && session.user) {
-        session.user.name = token.name as string | null;
-      }
-      if (token?.email !== undefined && session.user) {
-        session.user.email = token.email as string;
-      }
-      return session;
     },
   },
   session: { strategy: "jwt" },

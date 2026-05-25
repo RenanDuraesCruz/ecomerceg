@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { syncAllTinyProducts } from "@/lib/tiny-sync";
 
 // Lock em memória pra deduplicar cliques múltiplos no mesmo processo Node.
@@ -14,9 +15,8 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "sincronizar");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -33,6 +33,7 @@ export async function POST(request: Request) {
     where: { id: parsed.data.accountId },
     select: {
       id: true,
+      accountId: true,
       userId: true,
       provider: true,
       status: true,
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   });
   if (
     !account ||
-    account.userId !== session.user.id ||
+    account.accountId !== guard.accountId ||
     account.provider !== "TINY_ERP"
   ) {
     return Response.json({ error: "Conta não encontrada." }, { status: 404 });

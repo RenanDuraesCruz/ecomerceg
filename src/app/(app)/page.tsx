@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Plug } from "lucide-react";
 
 import { auth } from "@/auth";
@@ -19,25 +20,26 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const session = await auth();
-  const user = session!.user;
+  if (!session?.user?.accountId) redirect("/login");
+  const user = session.user;
 
   const settings = await getUserSettings(user.id);
 
   const [accountsCount, campaigns, projects] = await Promise.all([
     settings.homeShowWelcome
       ? prisma.integrationAccount.count({
-          where: { userId: user.id, status: "CONNECTED" },
+          where: { accountId: user.accountId, status: "CONNECTED" },
         })
       : Promise.resolve(0),
     settings.homeShowCalendar
       ? prisma.campaign.findMany({
-          where: { userId: user.id },
+          where: { accountId: user.accountId },
           select: { id: true, name: true, startDate: true, endDate: true },
         })
       : Promise.resolve([]),
     settings.homeShowCalendar
       ? prisma.project.findMany({
-          where: { userId: user.id, type: "PRODUTOS_NOVOS" },
+          where: { accountId: user.accountId, type: "PRODUTOS_NOVOS" },
           select: {
             id: true,
             name: true,

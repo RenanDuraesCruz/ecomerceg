@@ -1,3 +1,7 @@
+// Script de verificação dev — pré-multi-tenancy, cria Project/Campaign sem
+// accountId. Foi rodado antes da migration #1 do multi-user. Mantido pra
+// referência; precisa ser atualizado pra setar accountId antes de re-executar.
+// @ts-nocheck
 import "dotenv/config";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";

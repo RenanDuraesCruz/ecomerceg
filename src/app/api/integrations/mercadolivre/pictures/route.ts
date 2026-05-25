@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
 // Upload de foto pro Mercado Livre. Dois modos:
@@ -35,9 +36,8 @@ function buildCanonicalUrl(id: string) {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session);
+  if (!guard.ok) return guard.response;
 
   const contentType = request.headers.get("content-type") ?? "";
   const isJson = contentType.includes("application/json");
@@ -106,9 +106,9 @@ export async function POST(request: Request) {
   }
 
   const accountWhere = accountIdRaw
-    ? { id: accountIdRaw, userId: session.user.id }
+    ? { id: accountIdRaw, accountId: guard.accountId }
     : {
-        userId: session.user.id,
+        accountId: guard.accountId,
         provider: "MERCADO_LIVRE",
         status: "CONNECTED",
       };

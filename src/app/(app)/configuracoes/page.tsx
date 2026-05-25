@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Home as HomeIcon, Sparkles } from "lucide-react";
+import { ArrowRight, Home as HomeIcon, Sparkles, Users } from "lucide-react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { sessionHas } from "@/lib/permissions";
 
 type SettingsCard = {
   title: string;
@@ -19,18 +20,33 @@ type SettingsCard = {
   icon: typeof HomeIcon;
 };
 
-const SETTINGS_CARDS: SettingsCard[] = [
-  {
-    title: "Home",
-    description: "Configurações da página inicial.",
-    href: "/configuracoes/home",
-    icon: HomeIcon,
-  },
-].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
-
 export default async function ConfiguracoesPage() {
   const session = await auth();
   const user = session!.user;
+
+  const canSeeTeam = sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_equipe",
+  );
+
+  const SETTINGS_CARDS: SettingsCard[] = [
+    {
+      title: "Home",
+      description: "Configurações da página inicial.",
+      href: "/configuracoes/home",
+      icon: HomeIcon,
+    },
+    ...(canSeeTeam
+      ? [
+          {
+            title: "Equipe",
+            description: "Convide funcionários e defina o que cada um pode fazer.",
+            href: "/configuracoes/equipe",
+            icon: Users,
+          },
+        ]
+      : []),
+  ].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
 
   return (
     <>

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith, sellerScopeCampaignIds } from "@/lib/account-scope";
 import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import { endOfLocalDayFromKey, startOfLocalDayFromKey } from "@/lib/tz";
 
@@ -47,9 +48,8 @@ function computePlannedMargin(
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_campanhas");
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -59,9 +59,14 @@ export async function GET(request: Request) {
   const from = startOfLocalDayFromKey(parsed.data.from);
   const to = endOfLocalDayFromKey(parsed.data.to);
 
+  const allowedCampaignIds = await sellerScopeCampaignIds(guard.user, prisma);
+
   const [campaigns, accounts] = await Promise.all([
     prisma.campaign.findMany({
-      where: { userId: session.user.id },
+      where: {
+        accountId: guard.accountId,
+        ...(allowedCampaignIds ? { id: { in: allowedCampaignIds } } : {}),
+      },
       select: {
         id: true,
         items: { select: { sku: true, cost: true, salePrice: true } },
@@ -69,7 +74,7 @@ export async function GET(request: Request) {
     }),
     prisma.integrationAccount.findMany({
       where: {
-        userId: session.user.id,
+        accountId: guard.accountId,
         status: "CONNECTED",
         provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
       },

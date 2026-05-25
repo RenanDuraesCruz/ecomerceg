@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 
 // Busca categorias do Mercado Livre via /sites/MLB/domain_discovery/search.
@@ -20,9 +21,8 @@ type DiscoveryResult = {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session);
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim();
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "MERCADO_LIVRE",
       status: "CONNECTED",
     },

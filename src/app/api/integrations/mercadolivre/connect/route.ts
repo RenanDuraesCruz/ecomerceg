@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import {
   buildAuthorizeUrl,
   generatePkcePair,
@@ -14,9 +15,8 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "conectar_integracao");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -46,10 +46,11 @@ export async function POST(request: Request) {
 
   // Pre-create an account row so the callback can find it by `oauthState`.
   // externalAccountId is set after token exchange; use a placeholder that
-  // can't collide with the (userId, provider, externalAccountId) unique index.
+  // can't collide com o unique index.
   await prisma.integrationAccount.create({
     data: {
-      userId: session.user.id,
+      userId: guard.userId,
+      accountId: guard.accountId,
       provider: "MERCADO_LIVRE",
       status: "AWAITING_CONFIG",
       label: parsed.data.label,

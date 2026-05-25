@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { syncAllTinyProductStocks } from "@/lib/tiny-sync";
 
 // POST — dispara backfill completo de estoque. Itera todos TinyProducts ativos
@@ -7,12 +8,11 @@ import { syncAllTinyProductStocks } from "@/lib/tiny-sync";
 // só precisa rodar uma vez; depois disso o webhook mantém em dia.
 export async function POST() {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "sincronizar");
+  if (!guard.ok) return guard.response;
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "TINY_ERP",
       status: "CONNECTED",
     },

@@ -1,8 +1,10 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { isSellerRestricted } from "@/lib/account-scope";
+import { sessionHas } from "@/lib/permissions";
 import { type CampaignStatus, isCampaignStatus } from "@/lib/campaigns";
 import { CampaignDetail } from "./campaign-detail";
 
@@ -14,6 +16,13 @@ export default async function CampanhaDetailPage(
   const session = await auth();
   const user = session!.user;
   const { id } = await props.params;
+
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_campanhas",
+  )) {
+    redirect("/");
+  }
 
   const [campaign, sellers] = await Promise.all([
     prisma.campaign.findUnique({
@@ -42,14 +51,20 @@ export default async function CampanhaDetailPage(
       },
     }),
     prisma.seller.findMany({
-      where: { userId: user.id, active: true },
+      where: { accountId: user.accountId, active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
   ]);
 
-  if (!campaign || campaign.userId !== user.id) {
+  if (!campaign || campaign.accountId !== user.accountId) {
     notFound();
+  }
+  if (isSellerRestricted(user)) {
+    const linked = user.linkedSellerId;
+    if (!linked || !campaign.sellers.some((s) => s.seller.id === linked)) {
+      notFound();
+    }
   }
 
   const status: CampaignStatus = isCampaignStatus(campaign.status)

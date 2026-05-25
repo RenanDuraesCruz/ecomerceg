@@ -2,15 +2,15 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_vendedores");
+  if (!guard.ok) return guard.response;
 
   const sellers = await prisma.seller.findMany({
-    where: { userId: session.user.id, active: true },
+    where: { accountId: guard.accountId, active: true },
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -28,9 +28,8 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_vendedores");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -48,9 +47,9 @@ export async function POST(request: Request) {
   }
 
   // Reativa se um seller inativo com mesmo nome já existir (evita
-  // colidir com a unique [userId, name] sem perder histórico).
+  // colidir com a unique [accountId, name] sem perder histórico).
   const existing = await prisma.seller.findUnique({
-    where: { userId_name: { userId: session.user.id, name } },
+    where: { accountId_name: { accountId: guard.accountId, name } },
     select: { id: true, active: true },
   });
   if (existing) {
@@ -66,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   const seller = await prisma.seller.create({
-    data: { userId: session.user.id, name },
+    data: { accountId: guard.accountId, userId: guard.userId, name },
     select: { id: true, name: true, active: true },
   });
   return Response.json({ seller });

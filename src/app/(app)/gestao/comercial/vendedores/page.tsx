@@ -1,6 +1,9 @@
+import { redirect } from "next/navigation";
+
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { sessionHas } from "@/lib/permissions";
 import { SellersTable } from "./sellers-table";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +12,15 @@ export default async function VendedoresPage() {
   const session = await auth();
   const user = session!.user;
 
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_vendedores",
+  )) {
+    redirect("/");
+  }
+
   const sellers = await prisma.seller.findMany({
-    where: { userId: user.id, active: true },
+    where: { accountId: user.accountId, active: true },
     orderBy: { name: "asc" },
     select: {
       id: true,

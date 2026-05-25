@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isSellerRestricted, requireSessionWith, sellerScopeCampaignIds } from "@/lib/account-scope";
 import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   endOfLocalDayFromKey,
@@ -175,9 +176,8 @@ async function aggregateItems(opts: {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_dashboard_vendas");
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -211,16 +211,29 @@ export async function GET(request: Request) {
     return parts.length > 0 ? parts : undefined;
   };
   const accountIdsCsv = parseCsv(parsed.data.accountId);
-  const sellerIdsCsv = parseCsv(parsed.data.sellerId);
+  let sellerIdsCsv = parseCsv(parsed.data.sellerId);
   const campaignIdsCsv = parseCsv(parsed.data.campaignId);
 
+  // Restrição "restrito_ao_proprio_vendedor": força filtro pelo linkedSeller.
+  if (isSellerRestricted(guard.user)) {
+    if (!guard.user.linkedSellerId) {
+      return Response.json({
+        items: [],
+        totals: emptyTotals(),
+        compareItems: null,
+        compareTotals: null,
+      });
+    }
+    sellerIdsCsv = [guard.user.linkedSellerId];
+  }
+
   const accountFilter: {
-    userId: string;
+    accountId: string;
     provider: { in: string[] };
     id?: { in: string[] };
     responsibleSellerId?: { in: string[] };
   } = {
-    userId: session.user.id,
+    accountId: guard.accountId,
     // ERPs (Tiny) não geram pedidos — fora da agregação de métricas.
     provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
   };
@@ -245,14 +258,33 @@ export async function GET(request: Request) {
 
   // Lista de SKUs efetiva: união dos SKUs de TODAS as campanhas selecionadas.
   // Interseção com sku= quando ambos vêm. allowedItemIds é derivado de
-  // OrderItem dentro da janela principal.
+  // OrderItem dentro da janela principal. Aplica restrição de seller também.
   let skuFilter: string[] | null = null;
-  if (campaignIdsCsv && campaignIdsCsv.length > 0) {
+  const allowedCampaignIds = await sellerScopeCampaignIds(guard.user, prisma);
+  let effectiveCampaignIds = campaignIdsCsv;
+  if (allowedCampaignIds !== null) {
+    if (effectiveCampaignIds) {
+      effectiveCampaignIds = effectiveCampaignIds.filter((id) =>
+        allowedCampaignIds.includes(id),
+      );
+      if (effectiveCampaignIds.length === 0) {
+        return Response.json({
+          items: [],
+          totals: emptyTotals(),
+          compareItems: null,
+          compareTotals: null,
+        });
+      }
+    } else {
+      effectiveCampaignIds = allowedCampaignIds;
+    }
+  }
+  if (effectiveCampaignIds && effectiveCampaignIds.length > 0) {
     const campaigns = await prisma.campaign.findMany({
-      where: { id: { in: campaignIdsCsv }, userId: session.user.id },
+      where: { id: { in: effectiveCampaignIds }, accountId: guard.accountId },
       select: { id: true, items: { select: { sku: true } } },
     });
-    if (campaigns.length !== campaignIdsCsv.length) {
+    if (!allowedCampaignIds && campaigns.length !== effectiveCampaignIds.length) {
       return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
     }
     const campaignSkus = new Set<string>();

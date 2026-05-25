@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -14,18 +15,17 @@ export async function POST(
   ctx: RouteContext<"/api/produtos-novos/[id]/items/reorder">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.project.findUnique({
     where: { id },
-    select: { id: true, userId: true, type: true },
+    select: { id: true, accountId: true, type: true },
   });
   if (
     !existing ||
-    existing.userId !== session.user.id ||
+    existing.accountId !== guard.accountId ||
     existing.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });

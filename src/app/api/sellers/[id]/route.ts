@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const patchSchema = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -13,17 +14,16 @@ export async function PATCH(
   ctx: RouteContext<"/api/sellers/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_vendedores");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
 
   const seller = await prisma.seller.findUnique({
     where: { id },
-    select: { id: true, userId: true },
+    select: { id: true, accountId: true },
   });
-  if (!seller || seller.userId !== session.user.id) {
+  if (!seller || seller.accountId !== guard.accountId) {
     return Response.json({ error: "Vendedor não encontrado." }, { status: 404 });
   }
 
@@ -53,7 +53,6 @@ export async function PATCH(
     });
     return Response.json({ seller: updated });
   } catch (err) {
-    // Unique violation no [userId, name]
     const message = err instanceof Error ? err.message : "Erro inesperado";
     if (message.includes("Unique") || message.includes("UNIQUE")) {
       return Response.json({ error: "Já existe um vendedor com esse nome." }, { status: 409 });
@@ -67,16 +66,15 @@ export async function DELETE(
   ctx: RouteContext<"/api/sellers/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_vendedores");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const seller = await prisma.seller.findUnique({
     where: { id },
-    select: { id: true, userId: true },
+    select: { id: true, accountId: true },
   });
-  if (!seller || seller.userId !== session.user.id) {
+  if (!seller || seller.accountId !== guard.accountId) {
     return Response.json({ error: "Vendedor não encontrado." }, { status: 404 });
   }
 

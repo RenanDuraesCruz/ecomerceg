@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 // Busca de produtos do Tiny consultando o ESPELHO LOCAL (`TinyProduct`).
 // O espelho é mantido em sincronia via:
@@ -52,13 +53,12 @@ function extractCost(raw: string | null): number | null {
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session);
+  if (!guard.ok) return guard.response;
 
   const account = await prisma.integrationAccount.findFirst({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       provider: "TINY_ERP",
       status: "CONNECTED",
     },

@@ -31,9 +31,23 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-  const user = await prisma.user.create({
-    data: { email, name: parsed.data.name, passwordHash },
-    select: { id: true, email: true, name: true },
+  // Signup direto cria sempre uma Account nova (signups via convite usam
+  // /api/invitations/[token]/accept, que reusa a Account do invitador).
+  const accountName = parsed.data.name ?? email;
+  const user = await prisma.$transaction(async (tx) => {
+    const account = await tx.account.create({ data: { name: accountName } });
+    return tx.user.create({
+      data: {
+        email,
+        name: parsed.data.name,
+        passwordHash,
+        accountId: account.id,
+        role: "OWNER",
+        permissionsJson: "{}",
+        active: true,
+      },
+      select: { id: true, email: true, name: true },
+    });
   });
 
   return Response.json({ user }, { status: 201 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isSellerRestricted, requireSessionWith } from "@/lib/account-scope";
 import { MARKETPLACE_PROVIDERS } from "@/lib/integrations";
 import {
   eachDayKeyInRange,
@@ -22,9 +23,8 @@ export async function GET(
   ctx: RouteContext<"/api/campaigns/analytics/[id]">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_campanhas");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const url = new URL(request.url);
@@ -38,18 +38,25 @@ export async function GET(
   const campaign = await prisma.campaign.findUnique({
     where: { id },
     select: {
-      userId: true,
+      accountId: true,
       items: { select: { sku: true } },
+      sellers: { select: { sellerId: true } },
     },
   });
-  if (!campaign || campaign.userId !== session.user.id) {
+  if (!campaign || campaign.accountId !== guard.accountId) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+  }
+  if (isSellerRestricted(guard.user)) {
+    const linked = guard.user.linkedSellerId;
+    if (!linked || !campaign.sellers.some((s) => s.sellerId === linked)) {
+      return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
+    }
   }
 
   const skus = Array.from(new Set(campaign.items.map((i) => i.sku)));
   const accounts = await prisma.integrationAccount.findMany({
     where: {
-      userId: session.user.id,
+      accountId: guard.accountId,
       status: "CONNECTED",
       provider: { in: Array.from(MARKETPLACE_PROVIDERS) },
     },

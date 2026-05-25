@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -9,6 +10,7 @@ import {
   INTEGRATION_PROVIDERS,
   type IntegrationProvider,
 } from "@/lib/integrations";
+import { sessionHas } from "@/lib/permissions";
 
 // Providers ainda em desenvolvimento: linha aparece desabilitada com badge "Em breve".
 const COMING_SOON: ReadonlySet<IntegrationProvider> = new Set(["SHOPEE"]);
@@ -19,13 +21,20 @@ export default async function IntegracoesPage() {
   const session = await auth();
   const user = session!.user;
 
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_integracoes",
+  )) {
+    redirect("/");
+  }
+
   const [accounts, sellers] = await Promise.all([
     prisma.integrationAccount.findMany({
-      where: { userId: user.id },
+      where: { accountId: user.accountId },
       orderBy: [{ provider: "asc" }, { createdAt: "asc" }],
     }),
     prisma.seller.findMany({
-      where: { userId: user.id, active: true },
+      where: { accountId: user.accountId, active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
 import { prisma } from "@/lib/prisma";
+import { sessionHas } from "@/lib/permissions";
 import type { ProjectWithItems } from "@/types/projects";
 import { ProjectDetail } from "./project-detail";
 
@@ -15,6 +16,13 @@ export default async function ProjectPage({
   const session = await auth();
   const user = session!.user;
 
+  if (!sessionHas(
+    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
+    "ver_projetos",
+  )) {
+    redirect("/");
+  }
+
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
@@ -25,7 +33,7 @@ export default async function ProjectPage({
   });
   if (
     !project ||
-    project.userId !== user.id ||
+    project.accountId !== user.accountId ||
     project.type !== "PRODUTOS_NOVOS"
   ) {
     notFound();
@@ -33,26 +41,26 @@ export default async function ProjectPage({
 
   // Campanha linkada (mais recente). null se nunca houve spawn.
   const linkedCampaign = await prisma.campaign.findFirst({
-    where: { projectId: id, userId: user.id },
+    where: { projectId: id, accountId: user.accountId },
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, status: true },
   });
 
-  // Outros projetos do user pra dropdown de "Mover SKU".
+  // Outros projetos da Account pra dropdown de "Mover SKU".
   const otherProjects = await prisma.project.findMany({
-    where: { userId: user.id, type: "PRODUTOS_NOVOS", id: { not: id } },
+    where: { accountId: user.accountId, type: "PRODUTOS_NOVOS", id: { not: id } },
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, status: true },
   });
 
   // Sellers ativos pra dialog de "Criar campanha".
   const sellers = await prisma.seller.findMany({
-    where: { userId: user.id, active: true },
+    where: { accountId: user.accountId, active: true },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
 
-  // Mapa de SKUs em outros projetos + campanhas do user — coluna "Também em".
+  // Mapa de SKUs em outros projetos + campanhas da Account — coluna "Também em".
   const skus = project.items.map((i) => i.sku);
   const alsoInBySku = new Map<
     string,
@@ -64,14 +72,14 @@ export default async function ProjectPage({
         where: {
           sku: { in: skus },
           projectId: { not: id },
-          project: { userId: user.id, type: "PRODUTOS_NOVOS" },
+          project: { accountId: user.accountId, type: "PRODUTOS_NOVOS" },
         },
         select: { sku: true, project: { select: { id: true, name: true } } },
       }),
       prisma.campaignItem.findMany({
         where: {
           sku: { in: skus },
-          campaign: { userId: user.id },
+          campaign: { accountId: user.accountId },
         },
         select: { sku: true, campaign: { select: { id: true, name: true } } },
       }),

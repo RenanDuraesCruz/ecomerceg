@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const itemSchema = z.object({
   sku: z.string().min(1).max(120),
@@ -14,16 +15,15 @@ const itemSchema = z.object({
 
 export async function POST(request: Request, ctx: RouteContext<"/api/campaigns/[id]/items">) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_campanha");
+  if (!guard.ok) return guard.response;
 
   const { id: campaignId } = await ctx.params;
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
-    select: { id: true, userId: true },
+    select: { id: true, accountId: true },
   });
-  if (!campaign || campaign.userId !== session.user.id) {
+  if (!campaign || campaign.accountId !== guard.accountId) {
     return Response.json({ error: "Campanha não encontrada." }, { status: 404 });
   }
 

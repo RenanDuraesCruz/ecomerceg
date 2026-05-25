@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import type { ItemWarning } from "@/types/projects";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
@@ -21,18 +22,17 @@ export async function POST(
   ctx: RouteContext<"/api/produtos-novos/[id]/items">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   const { id } = await ctx.params;
   const existing = await prisma.project.findUnique({
     where: { id },
-    select: { id: true, userId: true, type: true },
+    select: { id: true, accountId: true, type: true },
   });
   if (
     !existing ||
-    existing.userId !== session.user.id ||
+    existing.accountId !== guard.accountId ||
     existing.type !== PROJECT_TYPE
   ) {
     return Response.json({ error: "Projeto não encontrado." }, { status: 404 });
@@ -62,21 +62,21 @@ export async function POST(
     return Response.json({ error: "Nenhum SKU informado." }, { status: 400 });
   }
 
-  // Procura duplicatas em outros projetos + campanhas do user ANTES do insert.
+  // Procura duplicatas em outros projetos + campanhas da Account ANTES do insert.
   const skus = items.map((i) => i.sku);
   const [projectCollisions, campaignCollisions] = await Promise.all([
     prisma.projectItem.findMany({
       where: {
         sku: { in: skus },
         projectId: { not: id },
-        project: { userId: session.user.id, type: PROJECT_TYPE },
+        project: { accountId: guard.accountId, type: PROJECT_TYPE },
       },
       select: { sku: true, project: { select: { id: true, name: true } } },
     }),
     prisma.campaignItem.findMany({
       where: {
         sku: { in: skus },
-        campaign: { userId: session.user.id },
+        campaign: { accountId: guard.accountId },
       },
       select: { sku: true, campaign: { select: { id: true, name: true } } },
     }),

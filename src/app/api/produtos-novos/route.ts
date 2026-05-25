@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 
 const PROJECT_TYPE = "PRODUTOS_NOVOS";
 
@@ -11,12 +12,11 @@ const createSchema = z.object({
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "ver_projetos");
+  if (!guard.ok) return guard.response;
 
   const projects = await prisma.project.findMany({
-    where: { userId: session.user.id, type: PROJECT_TYPE },
+    where: { accountId: guard.accountId, type: PROJECT_TYPE },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -44,9 +44,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "editar_projetos");
+  if (!guard.ok) return guard.response;
 
   let body: unknown;
   try {
@@ -66,7 +65,8 @@ export async function POST(request: Request) {
   try {
     const project = await prisma.project.create({
       data: {
-        userId: session.user.id,
+        userId: guard.userId,
+        accountId: guard.accountId,
         type: PROJECT_TYPE,
         name,
         status: "em_aberto",

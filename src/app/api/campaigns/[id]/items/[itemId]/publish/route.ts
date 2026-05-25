@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireSessionWith } from "@/lib/account-scope";
 import { mlFetch, MlFetchError } from "@/lib/ml-fetch";
 import {
   buildMlItemPayload,
@@ -33,7 +34,7 @@ const postSchema = z.object({
 });
 
 async function assertOwnership(
-  userId: string,
+  accountIdScope: string,
   campaignId: string,
   itemId: string,
 ) {
@@ -47,13 +48,13 @@ async function assertOwnership(
       salePrice: true,
       promoPrice: true,
       availableQuantity: true,
-      campaign: { select: { userId: true } },
+      campaign: { select: { accountId: true } },
     },
   });
   if (
     !item ||
     item.campaignId !== campaignId ||
-    item.campaign.userId !== userId
+    item.campaign.accountId !== accountIdScope
   ) {
     return null;
   }
@@ -65,11 +66,10 @@ export async function POST(
   ctx: RouteContext<"/api/campaigns/[id]/items/[itemId]/publish">,
 ) {
   const session = await auth();
-  if (!session?.user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireSessionWith(session, "publicar_anuncio_ml");
+  if (!guard.ok) return guard.response;
   const { id: campaignId, itemId } = await ctx.params;
-  const item = await assertOwnership(session.user.id, campaignId, itemId);
+  const item = await assertOwnership(guard.accountId, campaignId, itemId);
   if (!item) {
     return Response.json({ error: "Item não encontrado." }, { status: 404 });
   }
@@ -90,6 +90,7 @@ export async function POST(
     where: { id: accountId },
     select: {
       id: true,
+      accountId: true,
       userId: true,
       provider: true,
       status: true,
@@ -100,7 +101,7 @@ export async function POST(
   });
   if (
     !account ||
-    account.userId !== session.user.id ||
+    account.accountId !== guard.accountId ||
     account.provider !== "MERCADO_LIVRE"
   ) {
     return Response.json({ error: "Conta inválida." }, { status: 400 });
@@ -152,7 +153,7 @@ export async function POST(
       where: {
         sku: item.sku,
         active: true,
-        account: { userId: session.user.id, provider: "TINY_ERP" },
+        account: { accountId: guard.accountId, provider: "TINY_ERP" },
       },
       select: { stock: true },
     });

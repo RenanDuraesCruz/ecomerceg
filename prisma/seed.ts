@@ -13,15 +13,20 @@ const DEMO_PASSWORD = "demo1234";
 async function main() {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
-  await prisma.user.upsert({
-    where: { email: DEMO_EMAIL },
-    update: {},
-    create: {
-      email: DEMO_EMAIL,
-      name: "Demo Bruen",
-      passwordHash,
-    },
-  });
+  // Demo user é OWNER da própria Account (mesmo padrão do signup).
+  const existing = await prisma.user.findUnique({ where: { email: DEMO_EMAIL } });
+  if (!existing) {
+    const account = await prisma.account.create({ data: { name: "Demo Bruen" } });
+    await prisma.user.create({
+      data: {
+        email: DEMO_EMAIL,
+        name: "Demo Bruen",
+        passwordHash,
+        accountId: account.id,
+        role: "OWNER",
+      },
+    });
+  }
 
   console.log("✔ Seed pronto.");
   console.log(`  Usuário demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
