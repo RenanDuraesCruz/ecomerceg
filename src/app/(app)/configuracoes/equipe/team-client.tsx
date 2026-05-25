@@ -428,10 +428,7 @@ export function TeamClient({
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b p-4">
-            <DialogTitle>Convidar funcionário</DialogTitle>
-            <DialogDescription>
-              Marca o que ele pode fazer. No final, gera um link pra ele criar a senha.
-            </DialogDescription>
+            <DialogTitle className="text-primary">Convidar funcionário</DialogTitle>
           </DialogHeader>
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="grid gap-4 md:grid-cols-2">
