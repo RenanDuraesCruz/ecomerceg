@@ -1636,3 +1636,23 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    64326a1..27cd14e  HEAD -> main
 [2026-05-21T21:56:21Z] pushed 27cd14e
+[main c70c0ad] auto: 2026-05-25T18:14:39Z
+ 75 files changed, 3027 insertions(+), 369 deletions(-)
+ create mode 100644 prisma/migrations/20260525173458_add_accounts_and_invitations/migration.sql
+ create mode 100644 prisma/migrations/20260525173643_require_account_scoping/migration.sql
+ create mode 100644 scripts/backfill-accounts.ts
+ create mode 100644 scripts/inspect-multi-user.ts
+ create mode 100644 src/app/(app)/configuracoes/equipe/page.tsx
+ create mode 100644 src/app/(app)/configuracoes/equipe/team-client.tsx
+ create mode 100644 src/app/api/invitations/[id]/route.ts
+ create mode 100644 src/app/api/invitations/accept/[token]/route.ts
+ create mode 100644 src/app/api/invitations/route.ts
+ create mode 100644 src/app/api/team/[userId]/route.ts
+ create mode 100644 src/app/api/team/route.ts
+ create mode 100644 src/app/convite/[token]/accept-form.tsx
+ create mode 100644 src/app/convite/[token]/page.tsx
+ create mode 100644 src/lib/account-scope.ts
+ create mode 100644 src/lib/permissions.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   5a771a9..c70c0ad  HEAD -> main
+[2026-05-25T18:14:41Z] pushed c70c0ad
