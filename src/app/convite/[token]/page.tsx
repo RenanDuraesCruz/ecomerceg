@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { accountDisplayName } from "@/lib/account-display";
 import { prisma } from "@/lib/prisma";
 import { parsePermissions, PERMISSION_GROUPS } from "@/lib/permissions";
 
@@ -31,10 +32,14 @@ export default async function ConvitePage({
       permissionsJson: true,
       expiresAt: true,
       acceptedAt: true,
-      account: { select: { name: true } },
+      account: { select: { name: true, tradeName: true } },
       linkedSeller: { select: { name: true } },
     },
   });
+
+  const accountDisplay = invitation
+    ? accountDisplayName(invitation.account)
+    : "";
 
   return (
     <div className="grid min-h-screen place-items-center bg-muted/30 p-4">
@@ -92,7 +97,7 @@ export default async function ConvitePage({
                 <CardTitle className="text-2xl">Bem-vindo!</CardTitle>
                 <CardDescription>
                   Você foi convidado{invitation.name ? `, ${invitation.name},` : ""} pra
-                  trabalhar em <strong>{invitation.account.name}</strong>. Crie sua
+                  trabalhar em <strong>{accountDisplay}</strong>. Crie sua
                   senha pra entrar.
                 </CardDescription>
               </CardHeader>

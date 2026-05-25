@@ -1,0 +1,20 @@
+-- AlterTable
+ALTER TABLE "Account" ADD COLUMN "addressCity" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressComplement" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressNeighborhood" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressNumber" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressState" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressStreet" TEXT;
+ALTER TABLE "Account" ADD COLUMN "addressZip" TEXT;
+ALTER TABLE "Account" ADD COLUMN "billingEmail" TEXT;
+ALTER TABLE "Account" ADD COLUMN "cnpj" TEXT;
+ALTER TABLE "Account" ADD COLUMN "companyEmail" TEXT;
+ALTER TABLE "Account" ADD COLUMN "companyPhone" TEXT;
+ALTER TABLE "Account" ADD COLUMN "legalName" TEXT;
+ALTER TABLE "Account" ADD COLUMN "responsibleCpf" TEXT;
+ALTER TABLE "Account" ADD COLUMN "responsibleEmail" TEXT;
+ALTER TABLE "Account" ADD COLUMN "responsibleName" TEXT;
+ALTER TABLE "Account" ADD COLUMN "responsiblePhone" TEXT;
+ALTER TABLE "Account" ADD COLUMN "stateRegistration" TEXT;
+ALTER TABLE "Account" ADD COLUMN "tradeName" TEXT;
+ALTER TABLE "Account" ADD COLUMN "website" TEXT;

@@ -15,8 +15,39 @@ datasource db {
 // granulares por usuário (User.permissionsJson) controlam o que cada MEMBER pode
 // fazer dentro da Account.
 model Account {
-  id        String   @id @default(cuid())
-  name      String
+  id   String @id @default(cuid())
+  // Identificador curto/legado. `tradeName` (nome fantasia) é o display oficial
+  // quando preenchido — helper `accountDisplayName` em src/lib/account-display.ts.
+  name String
+
+  // Empresa (PJ) — dados pra emitir nota / cobrar o cliente.
+  legalName         String?
+  tradeName         String?
+  cnpj              String?
+  stateRegistration String?
+  companyEmail      String?
+  companyPhone      String?
+  website           String?
+
+  // Endereço da empresa.
+  addressZip          String?
+  addressStreet       String?
+  addressNumber       String?
+  addressComplement   String?
+  addressNeighborhood String?
+  addressCity         String?
+  addressState        String?
+
+  // Responsável legal (PF) — quem assinou contrato pelo cliente. Pode ser
+  // diferente do User OWNER (que é o login operacional).
+  responsibleName  String?
+  responsibleCpf   String?
+  responsibleEmail String?
+  responsiblePhone String?
+
+  // Email exclusivo pra cobranças (fallback: responsibleEmail → companyEmail).
+  billingEmail String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

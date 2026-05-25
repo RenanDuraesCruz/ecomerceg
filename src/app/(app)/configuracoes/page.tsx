@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Home as HomeIcon, Sparkles, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  Home as HomeIcon,
+  Sparkles,
+  Users,
+} from "lucide-react";
 
 import { auth } from "@/auth";
 import { AppTopbar } from "@/components/app-topbar";
@@ -11,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { sessionHas } from "@/lib/permissions";
+import { isOwner, sessionHas } from "@/lib/permissions";
 
 type SettingsCard = {
   title: string;
@@ -28,6 +34,7 @@ export default async function ConfiguracoesPage() {
     { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
     "ver_equipe",
   );
+  const canSeeAccount = isOwner(user.role);
 
   const SETTINGS_CARDS: SettingsCard[] = [
     {
@@ -36,6 +43,17 @@ export default async function ConfiguracoesPage() {
       href: "/configuracoes/home",
       icon: HomeIcon,
     },
+    ...(canSeeAccount
+      ? [
+          {
+            title: "Conta",
+            description:
+              "Dados da empresa (PJ, endereço, responsável, faturamento) usados em cobranças e exibição.",
+            href: "/configuracoes/conta",
+            icon: Building2,
+          },
+        ]
+      : []),
     ...(canSeeTeam
       ? [
           {
