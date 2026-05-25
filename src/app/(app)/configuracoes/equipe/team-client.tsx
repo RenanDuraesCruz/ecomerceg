@@ -461,7 +461,11 @@ export function TeamClient({
                   onValueChange={(v) => setInvSeller(v as string)}
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Nenhum" />
+                    <SelectValue placeholder="Nenhum">
+                      {invSeller === "none"
+                        ? "Nenhum"
+                        : sellerById.get(invSeller) ?? "Nenhum"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Nenhum</SelectItem>
@@ -542,7 +546,11 @@ export function TeamClient({
                 <Label>Vendedor vinculado</Label>
                 <Select value={editSeller} onValueChange={(v) => setEditSeller(v as string)}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Nenhum" />
+                    <SelectValue placeholder="Nenhum">
+                      {editSeller === "none"
+                        ? "Nenhum"
+                        : sellerById.get(editSeller) ?? "Nenhum"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Nenhum</SelectItem>
