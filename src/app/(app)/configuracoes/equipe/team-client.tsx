@@ -426,64 +426,66 @@ export function TeamClient({
       )}
 
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b p-4">
             <DialogTitle>Convidar funcionário</DialogTitle>
             <DialogDescription>
               Marca o que ele pode fazer. No final, gera um link pra ele criar a senha.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-name">Nome</Label>
-              <Input
-                id="inv-name"
-                value={invName}
-                onChange={(e) => setInvName(e.target.value)}
-                placeholder="Ex.: Maria"
-              />
+          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-name">Nome</Label>
+                <Input
+                  id="inv-name"
+                  value={invName}
+                  onChange={(e) => setInvName(e.target.value)}
+                  placeholder="Ex.: Maria"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-email">Email (opcional)</Label>
+                <Input
+                  id="inv-email"
+                  type="email"
+                  value={invEmail}
+                  onChange={(e) => setInvEmail(e.target.value)}
+                  placeholder="maria@exemplo.com"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se preencher, o funcionário precisa usar esse email no aceite.
+                </p>
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label>Vendedor vinculado (opcional)</Label>
+                <Select
+                  value={invSeller}
+                  onValueChange={(v) => setInvSeller(v as string)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Nenhum" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Nenhum</SelectItem>
+                    {sellers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Necessário quando a permissão &quot;restrito ao próprio vendedor&quot; estiver ligada.
+                </p>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-email">Email (opcional)</Label>
-              <Input
-                id="inv-email"
-                type="email"
-                value={invEmail}
-                onChange={(e) => setInvEmail(e.target.value)}
-                placeholder="maria@exemplo.com"
-              />
-              <p className="text-xs text-muted-foreground">
-                Se preencher, o funcionário precisa usar esse email no aceite.
-              </p>
-            </div>
-            <div className="space-y-1.5 md:col-span-2">
-              <Label>Vendedor vinculado (opcional)</Label>
-              <Select
-                value={invSeller}
-                onValueChange={(v) => setInvSeller(v as string)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Nenhum" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum</SelectItem>
-                  {sellers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Necessário quando a permissão &quot;restrito ao próprio vendedor&quot; estiver ligada.
-              </p>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Permissões</p>
+              <PermissionGrid value={invPerms} onChange={setInvPerms} />
             </div>
           </div>
-          <div className="mt-2">
-            <p className="mb-2 text-sm font-semibold">Permissões</p>
-            <PermissionGrid value={invPerms} onChange={setInvPerms} />
-          </div>
-          <DialogFooter>
+          <DialogFooter className="m-0 rounded-none">
             <DialogClose render={<Button variant="outline" />}>Cancelar</DialogClose>
             <Button onClick={submitInvite} disabled={pending || !invName.trim()}>
               Gerar link
@@ -522,53 +524,55 @@ export function TeamClient({
         open={editTarget !== null}
         onOpenChange={(o) => !o && setEditTarget(null)}
       >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b p-4">
             <DialogTitle>Editar funcionário</DialogTitle>
             <DialogDescription>
               {editTarget?.email}. Mudanças se aplicam quando ele relogar.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-name">Nome</Label>
-              <Input
-                id="edit-name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Vendedor vinculado</Label>
-              <Select value={editSeller} onValueChange={(v) => setEditSeller(v as string)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Nenhum" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum</SelectItem>
-                  {sellers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5 md:col-span-2">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={editActive}
-                  onCheckedChange={(c) => setEditActive(c === true)}
+          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-name">Nome</Label>
+                <Input
+                  id="edit-name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
                 />
-                <span>Funcionário ativo (pode fazer login)</span>
-              </label>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Vendedor vinculado</Label>
+                <Select value={editSeller} onValueChange={(v) => setEditSeller(v as string)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Nenhum" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Nenhum</SelectItem>
+                    {sellers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={editActive}
+                    onCheckedChange={(c) => setEditActive(c === true)}
+                  />
+                  <span>Funcionário ativo (pode fazer login)</span>
+                </label>
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Permissões</p>
+              <PermissionGrid value={editPerms} onChange={setEditPerms} />
             </div>
           </div>
-          <div>
-            <p className="mb-2 text-sm font-semibold">Permissões</p>
-            <PermissionGrid value={editPerms} onChange={setEditPerms} />
-          </div>
-          <DialogFooter>
+          <DialogFooter className="m-0 rounded-none">
             <DialogClose render={<Button variant="outline" />}>Cancelar</DialogClose>
             <Button
               variant="ghost"
