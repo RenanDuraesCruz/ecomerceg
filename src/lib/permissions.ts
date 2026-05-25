@@ -62,11 +62,7 @@ export const PERMISSION_GROUPS: Array<{
       { key: "criar_campanha", label: "Criar campanha" },
       { key: "editar_campanha", label: "Editar campanha" },
       { key: "deletar_campanha", label: "Excluir campanha" },
-      {
-        key: "publicar_anuncio_ml",
-        label: "Publicar anúncio no Mercado Livre",
-        description: "Ação irreversível — manda anúncio pro ML.",
-      },
+      { key: "publicar_anuncio_ml", label: "Publicar anúncio no Mercado Livre" },
     ],
   },
   {
