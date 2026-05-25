@@ -40,10 +40,13 @@ export default async function ContaPage() {
       responsibleEmail: true,
       responsiblePhone: true,
       billingEmail: true,
+      onboardingCompletedAt: true,
     },
   });
 
   if (!account) redirect("/configuracoes");
+
+  const { onboardingCompletedAt, ...accountFields } = account;
 
   return (
     <>
@@ -55,7 +58,10 @@ export default async function ContaPage() {
         parents={[{ label: "Configurações", href: "/configuracoes" }]}
       />
       <main className="flex-1 p-6">
-        <AccountForm initial={account} />
+        <AccountForm
+          initial={accountFields}
+          onboardingComplete={Boolean(onboardingCompletedAt)}
+        />
       </main>
     </>
   );

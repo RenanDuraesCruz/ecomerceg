@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  REQUIRED_ACCOUNT_FIELDS,
+  type RequiredAccountField,
+} from "@/lib/account-onboarding";
 
 type AccountFields = {
   name: string;
@@ -49,6 +53,8 @@ function toFormState(a: AccountFields): FormState {
   return out;
 }
 
+const REQUIRED_SET = new Set<string>(REQUIRED_ACCOUNT_FIELDS);
+
 function Field({
   id,
   label,
@@ -58,6 +64,9 @@ function Field({
   type = "text",
   className,
   maxLength,
+  required,
+  readOnly,
+  hint,
 }: {
   id: string;
   label: string;
@@ -67,10 +76,19 @@ function Field({
   type?: string;
   className?: string;
   maxLength?: number;
+  required?: boolean;
+  readOnly?: boolean;
+  hint?: React.ReactNode;
 }) {
   return (
     <div className={`space-y-1.5 ${className ?? ""}`}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className="flex items-center gap-1.5">
+        <span>
+          {label}
+          {required && <span className="ml-1 text-destructive">*</span>}
+        </span>
+        {readOnly && <Lock className="h-3 w-3 text-muted-foreground" />}
+      </Label>
       <Input
         id={id}
         type={type}
@@ -78,15 +96,33 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         maxLength={maxLength}
+        readOnly={readOnly}
+        className={readOnly ? "bg-muted text-muted-foreground cursor-not-allowed" : undefined}
       />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
-export function AccountForm({ initial }: { initial: AccountFields }) {
+export function AccountForm({
+  initial,
+  onboardingComplete,
+}: {
+  initial: AccountFields;
+  onboardingComplete: boolean;
+}) {
   const router = useRouter();
   const [state, setState] = useState<FormState>(toFormState(initial));
   const [pending, setPending] = useState(false);
+
+  // CNPJ é write-once. Quando o initial já vem com valor, o campo fica
+  // readonly e qualquer edição precisa passar pelo suporte (futuro).
+  const cnpjLocked = Boolean(initial.cnpj?.trim());
+
+  // Lista de obrigatórios que ainda faltam pra mostrar o banner / desabilitar.
+  const missing = REQUIRED_ACCOUNT_FIELDS.filter(
+    (key) => !state[key as keyof FormState]?.trim(),
+  );
 
   function update<K extends keyof FormState>(key: K, value: string) {
     setState((s) => ({ ...s, [key]: value }));
@@ -95,7 +131,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!state.name.trim()) {
-      toast.error("Nome curto da conta é obrigatório.");
+      toast.error("Identificador curto é obrigatório.");
       return;
     }
     setPending(true);
@@ -107,7 +143,11 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Falha ao salvar");
-      toast.success("Dados da conta atualizados");
+      toast.success(
+        missing.length === 0
+          ? "Conta liberada — todos os campos obrigatórios preenchidos."
+          : "Dados da conta atualizados",
+      );
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado");
@@ -116,8 +156,25 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
     }
   }
 
+  function isRequired(key: keyof FormState): boolean {
+    return REQUIRED_SET.has(key as string);
+  }
+
   return (
     <form className="mx-auto max-w-4xl space-y-6" onSubmit={onSubmit}>
+      {!onboardingComplete && (
+        <Card className="border-destructive/50 bg-destructive/5">
+          <CardHeader>
+            <CardTitle className="text-destructive">Conta ainda não liberada</CardTitle>
+            <CardDescription>
+              Preencha os campos marcados com <span className="text-destructive">*</span>{" "}
+              pra liberar o uso do sistema. {missing.length}{" "}
+              {missing.length === 1 ? "campo pendente" : "campos pendentes"}.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-primary">Empresa</CardTitle>
@@ -132,6 +189,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.tradeName}
             onChange={(v) => update("tradeName", v)}
             placeholder="Ex.: Bruen Acabamentos"
+            required={isRequired("tradeName")}
           />
           <Field
             id="legalName"
@@ -139,6 +197,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.legalName}
             onChange={(v) => update("legalName", v)}
             placeholder="Ex.: Bruen Acabamentos LTDA"
+            required={isRequired("legalName")}
           />
           <Field
             id="cnpj"
@@ -147,6 +206,13 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("cnpj", v)}
             placeholder="00.000.000/0000-00"
             maxLength={20}
+            required={isRequired("cnpj")}
+            readOnly={cnpjLocked}
+            hint={
+              cnpjLocked
+                ? "CNPJ não pode ser alterado. Entre em contato com o suporte."
+                : "Atenção: depois de salvo, não dá pra alterar sem suporte."
+            }
           />
           <Field
             id="stateRegistration"
@@ -155,6 +221,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("stateRegistration", v)}
             placeholder="Isento, se for o caso"
             maxLength={40}
+            required={isRequired("stateRegistration")}
           />
           <Field
             id="companyEmail"
@@ -163,6 +230,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("companyEmail", v)}
             placeholder="contato@empresa.com"
             type="email"
+            required={isRequired("companyEmail")}
           />
           <Field
             id="companyPhone"
@@ -170,6 +238,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.companyPhone}
             onChange={(v) => update("companyPhone", v)}
             placeholder="(11) 0000-0000"
+            required={isRequired("companyPhone")}
           />
           <Field
             id="website"
@@ -204,6 +273,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             placeholder="00000-000"
             maxLength={10}
             className="md:col-span-2"
+            required={isRequired("addressZip")}
           />
           <Field
             id="addressStreet"
@@ -212,6 +282,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("addressStreet", v)}
             placeholder="Rua, avenida..."
             className="md:col-span-3"
+            required={isRequired("addressStreet")}
           />
           <Field
             id="addressNumber"
@@ -220,6 +291,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("addressNumber", v)}
             maxLength={20}
             className="md:col-span-1"
+            required={isRequired("addressNumber")}
           />
           <Field
             id="addressComplement"
@@ -235,6 +307,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.addressNeighborhood}
             onChange={(v) => update("addressNeighborhood", v)}
             className="md:col-span-3"
+            required={isRequired("addressNeighborhood")}
           />
           <Field
             id="addressCity"
@@ -242,6 +315,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.addressCity}
             onChange={(v) => update("addressCity", v)}
             className="md:col-span-4"
+            required={isRequired("addressCity")}
           />
           <Field
             id="addressState"
@@ -251,6 +325,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             maxLength={2}
             placeholder="SP"
             className="md:col-span-2"
+            required={isRequired("addressState")}
           />
         </CardContent>
       </Card>
@@ -268,6 +343,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             label="Nome completo"
             value={state.responsibleName}
             onChange={(v) => update("responsibleName", v)}
+            required={isRequired("responsibleName")}
           />
           <Field
             id="responsibleCpf"
@@ -276,6 +352,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             onChange={(v) => update("responsibleCpf", v)}
             placeholder="000.000.000-00"
             maxLength={20}
+            required={isRequired("responsibleCpf")}
           />
           <Field
             id="responsibleEmail"
@@ -283,6 +360,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.responsibleEmail}
             onChange={(v) => update("responsibleEmail", v)}
             type="email"
+            required={isRequired("responsibleEmail")}
           />
           <Field
             id="responsiblePhone"
@@ -290,6 +368,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
             value={state.responsiblePhone}
             onChange={(v) => update("responsiblePhone", v)}
             placeholder="(11) 00000-0000"
+            required={isRequired("responsiblePhone")}
           />
         </CardContent>
       </Card>

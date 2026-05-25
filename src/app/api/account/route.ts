@@ -4,6 +4,11 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireSessionWith } from "@/lib/account-scope";
 import { isOwner } from "@/lib/permissions";
+import {
+  isAccountOnboardingComplete,
+  REQUIRED_ACCOUNT_FIELDS,
+  type AccountRequiredShape,
+} from "@/lib/account-onboarding";
 
 // Conta organizacional: dados PJ + endereço + responsável + faturamento.
 // Só OWNER edita (decisão: MEMBER nem ver pra evitar exposição de CPF/CNPJ).
@@ -30,6 +35,7 @@ const PROFILE_SELECT = {
   responsibleEmail: true,
   responsiblePhone: true,
   billingEmail: true,
+  onboardingCompletedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -52,6 +58,7 @@ export async function GET() {
   return Response.json({
     account: {
       ...account,
+      onboardingCompletedAt: account.onboardingCompletedAt?.toISOString() ?? null,
       createdAt: account.createdAt.toISOString(),
       updatedAt: account.updatedAt.toISOString(),
     },
@@ -103,10 +110,36 @@ export async function PATCH(request: Request) {
     );
   }
 
-  // Normaliza strings vazias pra null (mantém DB limpo).
+  const existing = await prisma.account.findUnique({
+    where: { id: guard.accountId },
+    select: PROFILE_SELECT,
+  });
+  if (!existing) {
+    return Response.json({ error: "Conta não encontrada." }, { status: 404 });
+  }
+
+  // CNPJ é write-once. Uma vez gravado, só o suporte (não implementado ainda)
+  // pode alterar — UI deixa readonly mas validamos aqui também por defesa.
+  const existingCnpj = existing.cnpj?.trim();
+  if (parsed.data.cnpj !== undefined && existingCnpj) {
+    const incoming = (parsed.data.cnpj ?? "").trim();
+    if (incoming !== existingCnpj) {
+      return Response.json(
+        {
+          error: "CNPJ não pode ser alterado. Entre em contato com o suporte.",
+          field: "cnpj",
+        },
+        { status: 400 },
+      );
+    }
+  }
+
+  // Normaliza strings vazias pra null (mantém DB limpo). Pula CNPJ se já
+  // tinha valor (write-once).
   const data: Record<string, string | null> = {};
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value === undefined) continue;
+    if (key === "cnpj" && existingCnpj) continue; // ignora tentativa de alterar
     if (key === "name") {
       data[key] = (value as string).trim();
       continue;
@@ -119,15 +152,32 @@ export async function PATCH(request: Request) {
     }
   }
 
+  // Computa onboardingCompletedAt baseado em (existing + diff). Se ficar
+  // completo agora pela 1ª vez, marca; se ficar incompleto, desmarca.
+  const merged: AccountRequiredShape = {} as AccountRequiredShape;
+  for (const key of REQUIRED_ACCOUNT_FIELDS) {
+    const newValue =
+      key in data ? data[key] : (existing[key] as string | null);
+    merged[key] = newValue ?? null;
+  }
+  const complete = isAccountOnboardingComplete(merged);
+  const onboardingPatch: { onboardingCompletedAt?: Date | null } = {};
+  if (complete && !existing.onboardingCompletedAt) {
+    onboardingPatch.onboardingCompletedAt = new Date();
+  } else if (!complete && existing.onboardingCompletedAt) {
+    onboardingPatch.onboardingCompletedAt = null;
+  }
+
   const updated = await prisma.account.update({
     where: { id: guard.accountId },
-    data,
+    data: { ...data, ...onboardingPatch },
     select: PROFILE_SELECT,
   });
 
   return Response.json({
     account: {
       ...updated,
+      onboardingCompletedAt: updated.onboardingCompletedAt?.toISOString() ?? null,
       createdAt: updated.createdAt.toISOString(),
       updatedAt: updated.updatedAt.toISOString(),
     },

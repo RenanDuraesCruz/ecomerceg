@@ -48,6 +48,12 @@ model Account {
   // Email exclusivo pra cobranças (fallback: responsibleEmail → companyEmail).
   billingEmail String?
 
+  // Marca onboarding finalizado (todos os campos obrigatórios preenchidos).
+  // Setado/desetado automaticamente pelo PATCH /api/account em função da
+  // presença dos campos. Quando null, layout (app) força OWNER pra
+  // /configuracoes/conta e bloqueia MEMBERs.
+  onboardingCompletedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
