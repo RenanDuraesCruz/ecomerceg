@@ -1696,3 +1696,12 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    10122fd..8dcddaa  HEAD -> main
 [2026-05-25T18:42:24Z] pushed 8dcddaa
+[main fd32917] auto: 2026-05-25T18:52:54Z
+ 11 files changed, 319 insertions(+), 11 deletions(-)
+ create mode 100644 prisma/migrations/20260525184742_add_account_onboarding/migration.sql
+ create mode 100644 src/app/(app)/account-incomplete-block.tsx
+ create mode 100644 src/components/sign-out-button.tsx
+ create mode 100644 src/lib/account-onboarding.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   8dcddaa..fd32917  HEAD -> main
+[2026-05-25T18:52:56Z] pushed fd32917

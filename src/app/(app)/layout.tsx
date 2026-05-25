@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
@@ -8,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { isOwner, sessionHas } from "@/lib/permissions";
 
 import { AccountIncompleteBlock } from "./account-incomplete-block";
+import { OwnerOnboardingGate } from "./onboarding-gate";
 
 export default async function AppLayout({
   children,
@@ -37,38 +37,30 @@ export default async function AppLayout({
     configuracoes: true,
   };
 
-  // Gate de onboarding: se a Account ainda não tem dados obrigatórios
-  // preenchidos, OWNER é forçado pra /configuracoes/conta; MEMBER vê block
-  // screen. Sempre permitimos /configuracoes/conta e /api/auth pra não criar
-  // loop. Layout (app) já cobre todas as rotas autenticadas.
   const account = await prisma.account.findUnique({
     where: { id: user.accountId },
     select: { onboardingCompletedAt: true, tradeName: true, name: true },
   });
+  const onboardingIncomplete = Boolean(account && !account.onboardingCompletedAt);
 
-  const headerList = await headers();
-  const pathname = headerList.get("x-next-pathname") ?? headerList.get("x-pathname") ?? "";
-
-  if (account && !account.onboardingCompletedAt) {
-    const onContaPage =
-      pathname === "/configuracoes/conta" ||
-      pathname.startsWith("/configuracoes/conta");
-    if (isOwner(user.role)) {
-      if (!onContaPage) {
-        redirect("/configuracoes/conta");
-      }
-    } else {
-      // MEMBER: bloqueia tudo, mostra mensagem.
-      return (
-        <AuthSessionProvider>
-          <AccountIncompleteBlock accountName={account.tradeName ?? account.name} />
-        </AuthSessionProvider>
-      );
-    }
+  // MEMBER em conta incompleta vê block screen — não há nada que ele possa
+  // fazer (só o OWNER preenche). OWNER tem gate client-side que redireciona
+  // pra /configuracoes/conta de qualquer outra rota.
+  if (onboardingIncomplete && !isOwner(user.role)) {
+    return (
+      <AuthSessionProvider>
+        <AccountIncompleteBlock
+          accountName={account?.tradeName ?? account?.name ?? ""}
+        />
+      </AuthSessionProvider>
+    );
   }
 
   return (
     <AuthSessionProvider>
+      <OwnerOnboardingGate
+        active={onboardingIncomplete && isOwner(user.role)}
+      />
       <div className="flex min-h-screen">
         <AppSidebar visibility={visibility} />
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
