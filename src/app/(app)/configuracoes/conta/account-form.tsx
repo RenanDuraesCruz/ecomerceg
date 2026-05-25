@@ -122,8 +122,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
         <CardHeader>
           <CardTitle className="text-primary">Empresa</CardTitle>
           <CardDescription>
-            Dados PJ — usados em cobranças e exibição (nome fantasia aparece no
-            convite de funcionários, subdomínio e topbar).
+            Dados PJ — usados em cobranças e exibição.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -260,8 +259,7 @@ export function AccountForm({ initial }: { initial: AccountFields }) {
         <CardHeader>
           <CardTitle className="text-primary">Responsável</CardTitle>
           <CardDescription>
-            Pessoa física que respondeu pelo contrato. Pode ser diferente do
-            usuário operacional.
+            Pessoa física que respondeu pelo contrato.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">

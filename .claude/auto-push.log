@@ -1681,3 +1681,13 @@ To https://github.com/RenanDuraesCruz/ecomerceg.git
 To https://github.com/RenanDuraesCruz/ecomerceg.git
    cc2a07f..9002214  HEAD -> main
 [2026-05-25T18:26:07Z] pushed 9002214
+[main 10122fd] auto: 2026-05-25T18:35:01Z
+ 9 files changed, 623 insertions(+), 6 deletions(-)
+ create mode 100644 prisma/migrations/20260525183244_add_account_profile/migration.sql
+ create mode 100644 src/app/(app)/configuracoes/conta/account-form.tsx
+ create mode 100644 src/app/(app)/configuracoes/conta/page.tsx
+ create mode 100644 src/app/api/account/route.ts
+ create mode 100644 src/lib/account-display.ts
+To https://github.com/RenanDuraesCruz/ecomerceg.git
+   9002214..10122fd  HEAD -> main
+[2026-05-25T18:35:04Z] pushed 10122fd
