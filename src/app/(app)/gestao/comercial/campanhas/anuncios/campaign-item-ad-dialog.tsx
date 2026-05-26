@@ -808,7 +808,8 @@ export function CampaignItemAdDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <fieldset disabled={!canEdit} className="-mx-4 flex-1 overflow-y-auto px-4 disabled:opacity-90">
+        <div className="-mx-4 flex-1 overflow-y-auto px-4">
+        <fieldset disabled={!canEdit} className="disabled:opacity-90">
         {loading ? (
           <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Carregando…
@@ -1207,6 +1208,7 @@ export function CampaignItemAdDialog({
           </div>
         )}
         </fieldset>
+        </div>
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Fechar</DialogClose>
