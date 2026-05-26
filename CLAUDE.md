@@ -282,14 +282,14 @@ npx tsx scripts/wipe-fake-data.ts
 
 That script only deletes accounts where `externalAccountId = "demo-ml-001"` — it never touches a real account (whose externalAccountId is the numeric ML user_id).
 
-## Auto-push policy
+## Git push policy
 
-Every change to this repo is mirrored to GitHub automatically. Owner: `RenanDuraesCruz/ecomerceg` (private).
+Auto-push foi removido em 2026-05-26 — não há mais hook automático. Commits e pushes são feitos manualmente.
 
-- A `Stop` hook in `.claude/settings.json` runs `scripts/auto-push.sh` after each Claude turn. The script no-ops when there are no changes; otherwise it stages everything, commits with `auto: <utc-iso-timestamp>`, and pushes to `origin/main`.
-- The user explicitly authorized auto-push, so don't ask before pushing — but DO refuse if you'd be pushing something that contains secrets (`.env*`, `*.pem`, real OAuth tokens, etc.). `.env*` and `*.db` are already gitignored.
-- If a push fails (network, auth, conflict), surface the error in the next turn instead of silently retrying.
-- For commits with substantive changes you'd like to label clearly, prefer making a manual `git commit -m "<descriptive message>"` *before* the turn ends — the auto-push will then just push it as-is. Don't squash or amend prior commits.
+- Owner: `RenanDuraesCruz/ecomerceg` (privado).
+- Nunca commite arquivos com segredos (`.env*`, `*.pem`, OAuth tokens reais). `.env*` e `*.db` estão gitignored.
+- Não rode `git push` sem o usuário ter pedido — push é ação destrutiva (visível pra outros, hard to revert). Confirme antes.
+- Pra commits sem mensagem útil, prefira não criar o commit.
 
 ## Conventions
 
@@ -315,6 +315,12 @@ The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, et
 ## Recent changes (concise log)
 
 Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
+
+- **v0.1.7 / 2026-05-26 — Inclusão de Perfis Secundários**:
+  - **UI gating de permissões** completo. Server pages calculam booleans (`canCreate`, `canEdit`, `canDelete`, `canPublish`, etc.) via `sessionHas(...)` e passam como props pros client components. Padrão aplicado em: `/gestao/comercial/vendedores` (`editar_vendedores`), `/integracoes` (`conectar_integracao`/`desconectar_integracao`/`sincronizar`), `/gestao/comercial/projeto/produtos-novos` lista + detalhe (`editar_projetos`, `criar_campanha`), `/gestao/comercial/campanhas/anuncios` lista + detalhe (`editar_campanha`, `deletar_campanha`, `publicar_anuncio_ml`). Botões/dropdowns/drag-handles **somem** quando sem permissão. Forms inteiros viram readonly via `<fieldset disabled={!canEdit}>` no `CampaignForm` + `CampaignItemAdDialog` (com `<div overflow-y-auto>` por fora pra preservar a rolagem — fieldset em flex container quebra `flex: 1`).
+  - **Onboarding banner inteligente**: `account-form.tsx` distingue 3 estados — "preencha X campos pendentes" vs "todos preenchidos, clique em Salvar pra liberar" vs liberado. Antes mostrava "0 campos pendentes" quando user terminava de digitar mas ainda não tinha salvado (bug visual). Toast de erro agora extrai `issues.fieldErrors` do Zod e mostra qual campo falhou (em vez do genérico "Dados inválidos").
+  - **Signout cross-origin (ngrok)**: `signOut({ callbackUrl: "/login" })` voltava `http://localhost:3000` em algumas combinações Next 16 + Auth.js v5 beta + reverse proxy. Trocado pra `await signOut({ redirect: false }); window.location.href = "/login";` em `sign-out-button.tsx` e `user-menu.tsx` — caminho relativo respeita o origin atual.
+  - **Auto-push removido**: hook Stop em `.claude/settings.json` deletado; `scripts/auto-push.sh` e `.claude/auto-push.log` removidos. Commits/pushes agora são manuais.
 
 - **Multi-tenancy / 2026-05-25**:
   - **Account + permissões granulares** introduzidos. Cada usuário existente virou OWNER da própria Account (migrations `add_accounts_and_invitations` + `require_account_scoping`). Todas as data tables tenant-scoped (`IntegrationAccount`, `Seller`, `Campaign`, `Project`) ganharam `accountId` obrigatório; uniques antigos `[userId, name]` continuam mas novos `[accountId, name]` agora valem.
