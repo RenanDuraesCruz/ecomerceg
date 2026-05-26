@@ -52,7 +52,10 @@ export function UserMenu({ name, email }: { name?: string | null; email?: string
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          onClick={async () => {
+            await signOut({ redirect: false });
+            window.location.href = "/login";
+          }}
         >
           <LogOut className="mr-2 h-4 w-4" />
           Sair
