@@ -20,7 +20,7 @@ npm run dev          # dev server (Turbopack) at http://localhost:3000
 npm run site         # dev + ngrok bundled via concurrently (ML OAuth needs HTTPS)
 npm run build        # production build
 npm run start        # serve production build
-npx eslint .         # lint (next lint is removed in v16)
+npm run lint         # ESLint (next lint is removed in v16; this script just runs `eslint`)
 
 npx prisma migrate dev --name <name>   # create+apply a new migration in dev
 npx prisma migrate reset               # nuke local SQLite DB and re-apply + seed (dangerous)
@@ -43,7 +43,7 @@ There is no test runner configured.
 
 1. `npm run site` — sobe dev (3000) + ngrok (`https://tacky-entity-zombie.ngrok-free.dev`) juntos. `Ctrl+C` derruba os dois.
 2. Login `bruen@ecomerceg.app` / `demo1234`.
-3. Conta ML `Bruen` (user_id `161150555`) já conectada e populada. Dashboard em `/dashboard/anuncios`; hub em `/dashboard`.
+3. Conta ML `Bruen` (user_id `161150555`) já conectada e populada. Hub em `/dashboard`; análise de vendas em `/dashboard/analise-geral-de-anuncios`; análise por campanha em `/dashboard/analise-de-campanhas`.
 4. Pra debug: scripts em `scripts/` (ver Commands acima).
 
 ## Architecture
@@ -55,7 +55,15 @@ Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Recharts ·
 The App Router uses **two route groups** that share `app/layout.tsx` (HTML shell + Toaster):
 
 - `src/app/(auth)/…` — `/login`, `/signup`. Centered card layout, no sidebar, no session required.
-- `src/app/(app)/…` — `/`, `/dashboard` (hub de relatórios), `/dashboard/anuncios` (análise de vendas), `/gestao` (hub de gestão), `/gestao/comercial` (hub Comercial), `/gestao/comercial/campanhas` (lista + nova + detalhe), `/gestao/comercial/vendedores` (CRUD de equipe), `/integracoes`. The group's `layout.tsx` calls `auth()` and `redirect("/login")` if no session, then renders `<AppSidebar/>` + page content. Wraps children in `<AuthSessionProvider/>` so `signOut()` works in client components.
+- `src/app/(app)/…` — todas as páginas autenticadas. Layout do grupo chama `auth()` e `redirect("/login")` se não houver sessão, depois renderiza `<AppSidebar/>` + conteúdo. Envolve children em `<AuthSessionProvider/>` pra que `signOut()` funcione em client components. Mapa de rotas (válido em 2026-05-26):
+  - `/` — home / dispatcher de onboarding.
+  - `/dashboard` — hub de relatórios (2 cards: Análise Geral, Análise de Campanhas).
+  - `/dashboard/analise-geral-de-anuncios` — dashboard analítico de vendas (era `/dashboard/anuncios`).
+  - `/dashboard/analise-de-campanhas` — vendas reais × planejadas por campanha.
+  - `/gestao` → `/gestao/comercial` → `/gestao/comercial/campanhas` (lista + nova + detalhe), `/gestao/comercial/campanhas/anuncios/[id]` (publicação ML), `/gestao/comercial/vendedores` (CRUD), `/gestao/comercial/projeto` + `/gestao/comercial/projeto/produtos-novos[/id]` (planejamento de SKUs novos).
+  - `/integracoes` — accordion de providers (ML / Tiny / Shopee).
+  - `/configuracoes` → `/configuracoes/conta`, `/configuracoes/equipe` (convites + permissões), `/configuracoes/home`.
+  - `/perfil`, `/convite/[token]` (público, aceitar convite).
 
 `middleware.ts` enforces the same auth gate at the edge using `authConfig` from `src/auth.config.ts`. The matcher excludes `api/auth`, static assets, and files with extensions.
 
@@ -120,7 +128,7 @@ The dashboard `/api/metrics` route reads `DailyMetric` and aggregates across all
 4 itens: Home / Dashboard / Gestão / Integrações. Active state via `pathname.startsWith(item.href)` cobre sub-rotas. Sidebar usa tokens `--sidebar-*` (azul navy em ambos modos) — não os de `--card`.
 
 ### Dashboard (`/dashboard`)
-Hub de relatórios. Hoje só "Análise de Vendas" (`/dashboard/anuncios`). Campanhas/Vendedores moveram pra `/gestao/comercial`.
+Hub de relatórios com 2 cards: **Análise Geral de Anúncios** (`/dashboard/analise-geral-de-anuncios`, antes `/dashboard/anuncios`) e **Análise de Campanhas** (`/dashboard/analise-de-campanhas`, real vs planejado por campanha). Campanhas/Vendedores moveram pra `/gestao/comercial`.
 
 ### Campaigns (`/gestao/comercial/campanhas` + `/gestao/comercial/vendedores`)
 Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40") com data início/fim, status (`em_aberto`/`em_andamento`/`finalizada`), vendedores (M:N via `CampaignSeller`) e items (SKU + título + preço venda + preço promo + custo). Status manual, datas obrigatórias. Items são **planejados** (não anúncios existentes no ML); ganham `externalItemId` futuramente quando publicação ML for implementada.
@@ -129,13 +137,14 @@ Campanha = planejamento comercial pra um produto/família (ex.: "Acabamento C40"
 - API: `/api/sellers`, `/api/sellers/[id]`, `/api/campaigns`, `/api/campaigns/[id]` (PATCH aceita `items` array → replace-all dentro de transação), `/api/campaigns/[id]/items[/itemId]` (per-item).
 - Soft-delete em `Seller.active`: vendedor desativado some da lista mas campanhas mantêm referência (UI mostra "(inativo)").
 - UI: lista com filtros status/vendedor; form de criação reusa `CampaignForm` (também usado pelo detalhe via `CampaignDetail`). Items table inline editável; "Colar SKUs" abre dialog com textarea pra paste em massa.
-- **Filtro em `/dashboard/anuncios`** via dropdown "Campanha" (carregado server-side em `dashboard/anuncios/page.tsx`). `/api/metrics` e `/api/metrics/items` aceitam `campaignId=X`; resolvem pros SKUs distinct de `CampaignItem` e usam o mesmo branch SKU. Interseção com `sku=` quando ambos vêm. Período do dashboard continua independente das datas da campanha (decisão de UX).
+- **Filtro em `/dashboard/analise-geral-de-anuncios`** via dropdown "Campanha" (carregado server-side na page). `/api/metrics` e `/api/metrics/items` aceitam `campaignId=X`; resolvem pros SKUs distinct de `CampaignItem` e usam o mesmo branch SKU. Interseção com `sku=` quando ambos vêm. Período do dashboard continua independente das datas da campanha (decisão de UX).
+- **Publicação no ML**: `/gestao/comercial/campanhas/anuncios/[id]` é a tela de criação/edição de anúncio por item. Subrotas REST: `/api/campaigns/[id]/items/[itemId]/ads` (CRUD do payload), `/publish` (POST → cria item no ML, usa estoque do Tiny com fallback pra `availableQuantity`), `/clip` (upload de clip — experimental, vide memory `project_ml_publish_blocker`).
 
 ### Vendedor responsável por integração
-`IntegrationAccount.responsibleSellerId` (nullable FK pra `Seller`) atribui um vendedor responsável por cada conta conectada. UI em `/integracoes` mostra `<ResponsibleSellerSelect/>` por card (cliente → PATCH `/api/integrations/accounts/[id]`). Filtro VENDEDOR em `/dashboard/anuncios` traduz pra `accountIds` via `resolveAccountIds({ sellerId })` e intersecciona com filtro de Loja quando ambos setados.
+`IntegrationAccount.responsibleSellerId` (nullable FK pra `Seller`) atribui um vendedor responsável por cada conta conectada. UI em `/integracoes` mostra `<ResponsibleSellerSelect/>` por card (cliente → PATCH `/api/integrations/accounts/[id]`). Filtro VENDEDOR em `/dashboard/analise-geral-de-anuncios` traduz pra `accountIds` via `resolveAccountIds({ sellerId })` e intersecciona com filtro de Loja quando ambos setados.
 
-### Análise de Anúncios (`/dashboard/anuncios`)
-A tela analítica vive em `src/app/(app)/dashboard/anuncios/`:
+### Análise Geral de Anúncios (`/dashboard/analise-geral-de-anuncios`)
+A tela analítica vive em `src/app/(app)/dashboard/analise-geral-de-anuncios/`:
 - `dashboard.tsx` is the client-side state owner: period preset + custom range + compare option + SKU + selected metric keys (max 2). Debounces SKU input by 300ms, then refetches `/api/metrics`.
 - Period math (presets, custom range, "previous period"/"year ago" comparisons) lives in `src/lib/period.ts`. The API receives plain `from`/`to`/`compareFrom`/`compareTo` ISO date strings — no business logic in the route.
 - Metric definitions (label, unit format, chart color) are centralized in `src/lib/metrics.ts`. Adding a new metric = adding to `METRIC_KEYS`/`METRICS` + extending `DailyMetric`/aggregation if it's a fresh data point.
@@ -197,7 +206,7 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 
 **Drift residual vs painel ML (~4% em cancelados)**: o painel mostra um valor menor de "canceladas/devolvidas" do que somar `Order.totalAmount` dos status=cancelled. Validamos várias hipóteses (refund amount, exclusão por cancel_detail.group=fraud, exclusão por tag) — nenhuma bate exato. ML aplica filtros internos não documentados (provavelmente exclusão de mediations específicas + cálculo de refund efetivo). Decisão: aceitar drift, documentar.
 
-**SKU-level `DailyMetric`**: ainda não — search SKU em `/dashboard/anuncios` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
+**SKU-level `DailyMetric`**: ainda não — search SKU em `/dashboard/analise-geral-de-anuncios` filtra a tabela de items via OrderItem.sku → distinct externalItemId, mas DailyMetric continua só account-level.
 
 **Visits denominator:** the visits set is the union of (a) items that had at least one order in the window and (b) **all** items of the seller regardless of status (`/users/{user_id}/items/search`, sem filtro de status, paginated 100 at a time via `fetchSellerItemIds`). Items paused/closed/under_review também recebem visitas no painel ML; filtrar `status=active` (como fazíamos até 13/05/2026) deixava 0.5–2% das visitas de fora. O drift residual hoje (~0.6%) vem de items deletados antes do sync, que somem completamente de `/items/search` — só seriam recuperáveis via `/users/{id}/items_visits/time_window` (user-level visits, sem granularidade per-item). Concurrency 5 via `p-limit` (`VISITS_CONCURRENCY` em `mercadolivre.ts`).
 
@@ -252,7 +261,7 @@ Every endpoint that touches user data **must** filter by `session.user.id` befor
 | Surface | Where it scopes |
 |---|---|
 | `/integracoes` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id } })` |
-| `/dashboard/anuncios` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id, status: "CONNECTED" } })` |
+| `/dashboard/analise-geral-de-anuncios` (page) | `prisma.integrationAccount.findMany({ where: { userId: user.id, status: "CONNECTED" } })` |
 | `GET /api/metrics` | `accountFilter: { userId: opts.userId }` (`src/app/api/metrics/route.ts`) |
 | `POST /api/integrations/mercadolivre/connect` | creates with `userId: session.user.id` |
 | `GET  /api/integrations/mercadolivre/callback` | `findFirst({ where: { userId, oauthState } })` |
@@ -369,7 +378,7 @@ Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
 - **Edge case incremental hit-cap** (>1000 orders updated em 1h): hoje flagga `hitOrdersCap` mas perde delta. Fix: time-split do incremental.
 - **Vercel Cron / Inngest / BullMQ** quando sair de Windows local.
 - **Bulk visits endpoint ML** (se `/items_visits?ids=` existir, reduz N calls/sync pra 1).
-- **Multi-select** no filtro de loja em `/dashboard/anuncios`.
+- **Multi-select** no filtro de loja em `/dashboard/analise-geral-de-anuncios`.
 - **Encriptação at-rest** dos tokens ML no SQLite.
 - **Conexões Shopee + Tiny ERP** (cards em `/integracoes`, falta integração).
 - **Bug Turbopack + Prisma**: após `prisma migrate dev` é preciso reiniciar `npm run dev` (cliente stale quebra `createMany`). Mitigação: `npx tsx scripts/force-sync.ts` bypassa dev server.
