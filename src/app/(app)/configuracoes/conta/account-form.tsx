@@ -141,8 +141,20 @@ export function AccountForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(state),
       });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Falha ao salvar");
+      const json = (await res.json()) as {
+        error?: string;
+        issues?: { fieldErrors?: Record<string, string[]> };
+      };
+      if (!res.ok) {
+        const fieldErrors = json.issues?.fieldErrors;
+        if (fieldErrors && Object.keys(fieldErrors).length > 0) {
+          const details = Object.entries(fieldErrors)
+            .map(([field, msgs]) => `${field}: ${msgs?.join(", ")}`)
+            .join(" · ");
+          throw new Error(`${json.error ?? "Falha ao salvar"} — ${details}`);
+        }
+        throw new Error(json.error ?? "Falha ao salvar");
+      }
       toast.success(
         missing.length === 0
           ? "Conta liberada — todos os campos obrigatórios preenchidos."
@@ -167,9 +179,19 @@ export function AccountForm({
           <CardHeader>
             <CardTitle className="text-destructive">Conta ainda não liberada</CardTitle>
             <CardDescription>
-              Preencha os campos marcados com <span className="text-destructive">*</span>{" "}
-              pra liberar o uso do sistema. {missing.length}{" "}
-              {missing.length === 1 ? "campo pendente" : "campos pendentes"}.
+              {missing.length === 0 ? (
+                <>
+                  Todos os campos obrigatórios estão preenchidos. Clique em{" "}
+                  <strong>Salvar</strong> no final da página pra liberar o uso do sistema.
+                </>
+              ) : (
+                <>
+                  Preencha os campos marcados com{" "}
+                  <span className="text-destructive">*</span> pra liberar o uso do sistema.{" "}
+                  {missing.length}{" "}
+                  {missing.length === 1 ? "campo pendente" : "campos pendentes"}.
+                </>
+              )}
             </CardDescription>
           </CardHeader>
         </Card>
