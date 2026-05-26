@@ -113,10 +113,14 @@ export function CampaignForm({
   sellers,
   mode,
   initial,
+  canEdit = true,
+  canPublish = false,
 }: {
   sellers: SellerOption[];
   mode: "create" | "edit";
   initial?: CampaignFormInitial;
+  canEdit?: boolean;
+  canPublish?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
@@ -298,6 +302,7 @@ export function CampaignForm({
 
   return (
     <div className="space-y-6">
+      <fieldset disabled={!canEdit} className="space-y-6 disabled:opacity-90">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Informações</CardTitle>
@@ -517,14 +522,23 @@ export function CampaignForm({
         </CardContent>
       </Card>
 
+      </fieldset>
+
       <div className="flex items-center justify-end gap-2">
-        <Button variant="outline" onClick={() => router.back()} disabled={pending}>
-          Cancelar
+        <Button
+          variant="outline"
+          onClick={() => router.back()}
+          disabled={pending}
+          type="button"
+        >
+          {canEdit ? "Cancelar" : "Voltar"}
         </Button>
-        <Button onClick={onSubmit} disabled={pending}>
-          {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {mode === "create" ? "Criar campanha" : "Salvar"}
-        </Button>
+        {canEdit && (
+          <Button onClick={onSubmit} disabled={pending} type="button">
+            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {mode === "create" ? "Criar campanha" : "Salvar"}
+          </Button>
+        )}
       </div>
 
       <CampaignItemAdDialog
@@ -534,6 +548,8 @@ export function CampaignForm({
         onOpenChange={(open) => {
           if (!open) setAdDialogItem(null);
         }}
+        canEdit={canEdit}
+        canPublish={canPublish}
       />
     </div>
   );

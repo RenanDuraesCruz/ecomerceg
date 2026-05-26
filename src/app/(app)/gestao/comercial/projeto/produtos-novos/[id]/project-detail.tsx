@@ -181,10 +181,14 @@ export function ProjectDetail({
   initial,
   otherProjects,
   sellers,
+  canEdit,
+  canCreateCampaign,
 }: {
   initial: ProjectWithItems;
   otherProjects: OtherProject[];
   sellers: SellerOption[];
+  canEdit: boolean;
+  canCreateCampaign: boolean;
 }) {
   const router = useRouter();
   const [project, setProject] = useState(initial);
@@ -764,17 +768,19 @@ export function ProjectDetail({
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <CardTitle className="text-xl">{project.name}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setRenameValue(project.name);
-                    setRenameOpen(true);
-                  }}
-                  aria-label="Renomear"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRenameValue(project.name);
+                      setRenameOpen(true);
+                    }}
+                    aria-label="Renomear"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
               <CardDescription className="text-xs">
                 Criado em{" "}
@@ -806,39 +812,52 @@ export function ProjectDetail({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="outline" size="sm" />}
-                >
-                  <span
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                      statusBadge,
-                    )}
+              {canEdit ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<Button variant="outline" size="sm" />}
                   >
-                    {statusLabel}
-                  </span>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {PROJECT_STATUSES.map((s) => (
-                    <DropdownMenuItem
-                      key={s}
-                      onClick={() => onStatusChange(s)}
-                      disabled={s === project.status}
+                    <span
+                      className={cn(
+                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                        statusBadge,
+                      )}
                     >
-                      {PROJECT_STATUS_LABELS[s]}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDeleteOpen(true)}
-                aria-label="Deletar projeto"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                      {statusLabel}
+                    </span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    {PROJECT_STATUSES.map((s) => (
+                      <DropdownMenuItem
+                        key={s}
+                        onClick={() => onStatusChange(s)}
+                        disabled={s === project.status}
+                      >
+                        {PROJECT_STATUS_LABELS[s]}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                    statusBadge,
+                  )}
+                >
+                  {statusLabel}
+                </span>
+              )}
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDeleteOpen(true)}
+                  aria-label="Deletar projeto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -855,7 +874,7 @@ export function ProjectDetail({
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
-              {canPullFromParent && (
+              {canEdit && canPullFromParent && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -866,35 +885,41 @@ export function ProjectDetail({
                   Trazer do pai
                 </Button>
               )}
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={openSpawn}
-                disabled={project.items.length === 0}
-              >
-                <Megaphone className="mr-1 h-4 w-4" />
-                Criar campanha
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setBulkText("");
-                  setBulkOpen(true);
-                }}
-              >
-                Colar SKUs
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setCreateType(null);
-                  setAddOpen(true);
-                }}
-              >
-                <Plus className="mr-1 h-4 w-4" />
-                Adicionar SKU
-              </Button>
+              {canCreateCampaign && (
+                <Button
+                  variant="accent"
+                  size="sm"
+                  onClick={openSpawn}
+                  disabled={project.items.length === 0}
+                >
+                  <Megaphone className="mr-1 h-4 w-4" />
+                  Criar campanha
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setBulkText("");
+                    setBulkOpen(true);
+                  }}
+                >
+                  Colar SKUs
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setCreateType(null);
+                    setAddOpen(true);
+                  }}
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  Adicionar SKU
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -907,50 +932,74 @@ export function ProjectDetail({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[32px]"></TableHead>
+                  {canEdit && <TableHead className="w-[32px]"></TableHead>}
                   <TableHead className="w-[180px]">SKU</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Também em</TableHead>
-                  <TableHead className="w-[120px] text-right">Ações</TableHead>
+                  {canEdit && (
+                    <TableHead className="w-[120px] text-right">Ações</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {project.items.map((item) => (
                   <TableRow
                     key={item.id}
-                    draggable
-                    onDragStart={(e) => {
-                      setDragId(item.id);
-                      e.dataTransfer.effectAllowed = "move";
-                      // Firefox exige setData() pra disparar o drag.
-                      e.dataTransfer.setData("text/plain", item.id);
-                    }}
-                    onDragOver={(e) => {
-                      if (!dragId || dragId === item.id) return;
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      if (dragOverId !== item.id) setDragOverId(item.id);
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverId === item.id) setDragOverId(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      onRowDrop(item.id);
-                    }}
-                    onDragEnd={() => {
-                      setDragId(null);
-                      setDragOverId(null);
-                    }}
+                    draggable={canEdit}
+                    onDragStart={
+                      canEdit
+                        ? (e) => {
+                            setDragId(item.id);
+                            e.dataTransfer.effectAllowed = "move";
+                            // Firefox exige setData() pra disparar o drag.
+                            e.dataTransfer.setData("text/plain", item.id);
+                          }
+                        : undefined
+                    }
+                    onDragOver={
+                      canEdit
+                        ? (e) => {
+                            if (!dragId || dragId === item.id) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                            if (dragOverId !== item.id) setDragOverId(item.id);
+                          }
+                        : undefined
+                    }
+                    onDragLeave={
+                      canEdit
+                        ? () => {
+                            if (dragOverId === item.id) setDragOverId(null);
+                          }
+                        : undefined
+                    }
+                    onDrop={
+                      canEdit
+                        ? (e) => {
+                            e.preventDefault();
+                            onRowDrop(item.id);
+                          }
+                        : undefined
+                    }
+                    onDragEnd={
+                      canEdit
+                        ? () => {
+                            setDragId(null);
+                            setDragOverId(null);
+                          }
+                        : undefined
+                    }
                     className={cn(
                       dragId === item.id && "opacity-40",
                       dragOverId === item.id &&
                         "outline outline-2 outline-accent",
                     )}
                   >
-                    <TableCell className="cursor-grab text-muted-foreground active:cursor-grabbing">
-                      <GripVertical className="h-4 w-4" aria-label="Arrastar" />
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="cursor-grab text-muted-foreground active:cursor-grabbing">
+                        <GripVertical className="h-4 w-4" aria-label="Arrastar" />
+                      </TableCell>
+                    )}
                     <TableCell className="font-mono text-xs">
                       {item.sku}
                     </TableCell>
@@ -988,35 +1037,37 @@ export function ProjectDetail({
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setMoveTarget({
-                            id: item.id,
-                            sku: item.sku,
-                            name: item.name,
-                          });
-                          setMoveDestination("");
-                        }}
-                        disabled={sortedOtherProjects.length === 0}
-                        aria-label="Mover pra outro projeto"
-                        title="Mover pra outro projeto"
-                      >
-                        <ArrowRightLeft className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setDeleteItemTarget({ id: item.id, sku: item.sku })
-                        }
-                        aria-label="Remover"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setMoveTarget({
+                              id: item.id,
+                              sku: item.sku,
+                              name: item.name,
+                            });
+                            setMoveDestination("");
+                          }}
+                          disabled={sortedOtherProjects.length === 0}
+                          aria-label="Mover pra outro projeto"
+                          title="Mover pra outro projeto"
+                        >
+                          <ArrowRightLeft className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setDeleteItemTarget({ id: item.id, sku: item.sku })
+                          }
+                          aria-label="Remover"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

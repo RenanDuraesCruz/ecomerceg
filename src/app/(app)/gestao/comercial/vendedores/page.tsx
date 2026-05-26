@@ -12,12 +12,15 @@ export default async function VendedoresPage() {
   const session = await auth();
   const user = session!.user;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_vendedores",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_vendedores")) {
     redirect("/");
   }
+  const canEdit = sessionHas(sessionAuth, "editar_vendedores");
 
   const sellers = await prisma.seller.findMany({
     where: { accountId: user.accountId, active: true },
@@ -43,6 +46,7 @@ export default async function VendedoresPage() {
       />
       <main className="flex-1 space-y-6 p-6">
         <SellersTable
+          canEdit={canEdit}
           initial={sellers.map((s) => ({
             id: s.id,
             name: s.name,

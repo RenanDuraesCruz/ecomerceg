@@ -136,11 +136,17 @@ export function CampaignDetail({
   initial,
   statusLogs,
   origin,
+  canEdit,
+  canDelete,
+  canPublish,
 }: {
   sellers: SellerOption[];
   initial: CampaignFormInitial;
   statusLogs: StatusLog[];
   origin: CampaignOrigin | null;
+  canEdit: boolean;
+  canDelete: boolean;
+  canPublish: boolean;
 }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -218,7 +224,13 @@ export function CampaignDetail({
         </Card>
       )}
 
-      <CampaignForm sellers={sellers} mode="edit" initial={initial} />
+      <CampaignForm
+        sellers={sellers}
+        mode="edit"
+        initial={initial}
+        canEdit={canEdit}
+        canPublish={canPublish}
+      />
 
       <Card>
         <CardHeader>
@@ -232,12 +244,14 @@ export function CampaignDetail({
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-          <Trash2 className="mr-1 h-4 w-4" />
-          Excluir campanha
-        </Button>
-      </div>
+      {canDelete && (
+        <div className="flex justify-end">
+          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+            <Trash2 className="mr-1 h-4 w-4" />
+            Excluir campanha
+          </Button>
+        </div>
+      )}
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>

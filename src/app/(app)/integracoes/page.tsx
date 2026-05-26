@@ -21,12 +21,17 @@ export default async function IntegracoesPage() {
   const session = await auth();
   const user = session!.user;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_integracoes",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_integracoes")) {
     redirect("/");
   }
+  const canConnect = sessionHas(sessionAuth, "conectar_integracao");
+  const canDisconnect = sessionHas(sessionAuth, "desconectar_integracao");
+  const canSync = sessionHas(sessionAuth, "sincronizar");
 
   const [accounts, sellers] = await Promise.all([
     prisma.integrationAccount.findMany({
@@ -67,6 +72,9 @@ export default async function IntegracoesPage() {
                 provider={provider}
                 accounts={accountsByProvider.get(provider) ?? []}
                 sellers={sellers}
+                canConnect={canConnect}
+                canDisconnect={canDisconnect}
+                canSync={canSync}
               />
             ),
           )}

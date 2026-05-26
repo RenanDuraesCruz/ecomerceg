@@ -16,12 +16,16 @@ export default async function ProjectPage({
   const session = await auth();
   const user = session!.user;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_projetos",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_projetos")) {
     redirect("/");
   }
+  const canEdit = sessionHas(sessionAuth, "editar_projetos");
+  const canCreateCampaign = sessionHas(sessionAuth, "criar_campanha");
 
   const project = await prisma.project.findUnique({
     where: { id },
@@ -140,6 +144,8 @@ export default async function ProjectPage({
           initial={initial}
           otherProjects={otherProjects}
           sellers={sellers}
+          canEdit={canEdit}
+          canCreateCampaign={canCreateCampaign}
         />
       </main>
     </>

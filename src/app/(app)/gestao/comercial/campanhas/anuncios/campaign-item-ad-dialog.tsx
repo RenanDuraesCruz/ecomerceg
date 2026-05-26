@@ -258,6 +258,8 @@ type Props = {
   item: { id: string; sku: string; name: string } | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  canEdit?: boolean;
+  canPublish?: boolean;
 };
 
 export function CampaignItemAdDialog({
@@ -265,6 +267,8 @@ export function CampaignItemAdDialog({
   item,
   open,
   onOpenChange,
+  canEdit = true,
+  canPublish = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -804,7 +808,7 @@ export function CampaignItemAdDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-4 flex-1 overflow-y-auto px-4">
+        <fieldset disabled={!canEdit} className="-mx-4 flex-1 overflow-y-auto px-4 disabled:opacity-90">
         {loading ? (
           <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Carregando…
@@ -1202,26 +1206,30 @@ export function CampaignItemAdDialog({
             </FieldGroup>
           </div>
         )}
-        </div>
+        </fieldset>
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Fechar</DialogClose>
-          <Button
-            variant="outline"
-            onClick={() => setTargetsDialogOpen(true)}
-            disabled={loading || saving || publishing || scopes.length === 0}
-            title="Escolher contas/marketplaces pra publicar"
-          >
-            {publishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {publishing ? "Publicando…" : "Publicar"}
-          </Button>
-          <Button
-            onClick={onSave}
-            disabled={loading || saving || publishing || scopes.length === 0}
-          >
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Salvar
-          </Button>
+          {canPublish && (
+            <Button
+              variant="outline"
+              onClick={() => setTargetsDialogOpen(true)}
+              disabled={loading || saving || publishing || scopes.length === 0}
+              title="Escolher contas/marketplaces pra publicar"
+            >
+              {publishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {publishing ? "Publicando…" : "Publicar"}
+            </Button>
+          )}
+          {canEdit && (
+            <Button
+              onClick={onSave}
+              disabled={loading || saving || publishing || scopes.length === 0}
+            >
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Salvar
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
 

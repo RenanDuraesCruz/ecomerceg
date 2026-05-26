@@ -78,11 +78,17 @@ export function ProviderRow({
   accounts,
   sellers,
   comingSoon = false,
+  canConnect = false,
+  canDisconnect = false,
+  canSync = false,
 }: {
   provider: IntegrationProvider;
   accounts: Account[];
   sellers: SellerOption[];
   comingSoon?: boolean;
+  canConnect?: boolean;
+  canDisconnect?: boolean;
+  canSync?: boolean;
 }) {
   const Icon = ICONS[provider];
   const supportsMulti = MULTI_ACCOUNT_PROVIDERS.has(provider);
@@ -100,8 +106,10 @@ export function ProviderRow({
   const overall = STATUS_VARIANT[overallStatus];
 
   // Tiny é single-account: esconde botão conectar se já tem conta.
+  // E gateia por permissão: sem `conectar_integracao` o botão não aparece.
   const showConnectAction =
     !comingSoon &&
+    canConnect &&
     (provider === "MERCADO_LIVRE" ||
       (provider === "TINY_ERP" && !hasAccounts));
 
@@ -159,6 +167,8 @@ export function ProviderRow({
                   account={account}
                   provider={provider}
                   sellers={sellers}
+                  canDisconnect={canDisconnect}
+                  canSync={canSync}
                 />
               ))}
             </ul>
@@ -190,10 +200,14 @@ function AccountRow({
   account,
   provider,
   sellers,
+  canDisconnect,
+  canSync,
 }: {
   account: Account;
   provider: IntegrationProvider;
   sellers: SellerOption[];
+  canDisconnect: boolean;
+  canSync: boolean;
 }) {
   const status = STATUS_VARIANT[account.status as IntegrationStatus];
   const isConnected = account.status === "CONNECTED";
@@ -236,20 +250,24 @@ function AccountRow({
             )}
           </div>
         </div>
-        <DisconnectButton
-          accountId={account.id}
-          label={account.label}
-          providerLabel={PROVIDER_LABELS[provider]}
-        />
+        {canDisconnect && (
+          <DisconnectButton
+            accountId={account.id}
+            label={account.label}
+            providerLabel={PROVIDER_LABELS[provider]}
+          />
+        )}
       </div>
 
       {provider === "MERCADO_LIVRE" && isConnected && (
         <div className="mt-3 ml-6 space-y-2">
-          <SyncButton
-            accountId={account.id}
-            lastSyncAt={account.lastSyncAt}
-            lastSyncError={account.lastSyncError}
-          />
+          {canSync && (
+            <SyncButton
+              accountId={account.id}
+              lastSyncAt={account.lastSyncAt}
+              lastSyncError={account.lastSyncError}
+            />
+          )}
           <ResponsibleSellerSelect
             accountId={account.id}
             sellers={sellers}
@@ -260,14 +278,16 @@ function AccountRow({
 
       {provider === "TINY_ERP" && isConnected && (
         <div className="mt-3 ml-6 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <TinySyncButton
-              accountId={account.id}
-              lastSyncAt={account.lastSyncAt}
-              lastSyncError={account.lastSyncError}
-            />
-            <TinyStockSyncButton />
-          </div>
+          {canSync && (
+            <div className="flex flex-wrap items-center gap-2">
+              <TinySyncButton
+                accountId={account.id}
+                lastSyncAt={account.lastSyncAt}
+                lastSyncError={account.lastSyncError}
+              />
+              <TinyStockSyncButton />
+            </div>
+          )}
           {account.webhookToken && (
             <>
               <WebhookUrlField

@@ -45,7 +45,13 @@ type SellerApiRow = {
   _count?: { campaigns?: number; responsibleFor?: number };
 };
 
-export function SellersTable({ initial }: { initial: Seller[] }) {
+export function SellersTable({
+  initial,
+  canEdit,
+}: {
+  initial: Seller[];
+  canEdit: boolean;
+}) {
   const [sellers, setSellers] = useState(initial);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Seller | null>(null);
@@ -145,16 +151,18 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
               {sellers.length} {sellers.length === 1 ? "vendedor ativo" : "vendedores ativos"}
             </CardDescription>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setName("");
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            Novo
-          </Button>
+          {canEdit && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setName("");
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Novo
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -169,7 +177,9 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
                 <TableHead>Nome</TableHead>
                 <TableHead className="w-[120px] text-right">Lojas</TableHead>
                 <TableHead className="w-[120px] text-right">Campanhas</TableHead>
-                <TableHead className="w-[140px] text-right">Ações</TableHead>
+                {canEdit && (
+                  <TableHead className="w-[140px] text-right">Ações</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -182,24 +192,26 @@ export function SellersTable({ initial }: { initial: Seller[] }) {
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {s.campaignsCount}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openEdit(s)}
-                      aria-label="Renomear"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDeleteTarget(s)}
-                      aria-label="Desativar"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
+                  {canEdit && (
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEdit(s)}
+                        aria-label="Renomear"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteTarget(s)}
+                        aria-label="Desativar"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

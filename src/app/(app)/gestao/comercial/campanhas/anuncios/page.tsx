@@ -13,12 +13,17 @@ export default async function CampanhasAnunciosPage() {
   const session = await auth();
   const user = session!.user;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_campanhas",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_campanhas")) {
     redirect("/");
   }
+  const canCreate = sessionHas(sessionAuth, "criar_campanha");
+  const canEdit = sessionHas(sessionAuth, "editar_campanha");
+  const canDelete = sessionHas(sessionAuth, "deletar_campanha");
 
   const restricted = isSellerRestricted(user);
   const allowedCampaignIds: string[] | null = restricted
@@ -70,6 +75,9 @@ export default async function CampanhasAnunciosPage() {
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignsList
+          canCreate={canCreate}
+          canEdit={canEdit}
+          canDelete={canDelete}
           initial={campaigns.map((c) => ({
             id: c.id,
             name: c.name,

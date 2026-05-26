@@ -17,12 +17,17 @@ export default async function CampanhaDetailPage(
   const user = session!.user;
   const { id } = await props.params;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_campanhas",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_campanhas")) {
     redirect("/");
   }
+  const canEdit = sessionHas(sessionAuth, "editar_campanha");
+  const canDelete = sessionHas(sessionAuth, "deletar_campanha");
+  const canPublish = sessionHas(sessionAuth, "publicar_anuncio_ml");
 
   const [campaign, sellers] = await Promise.all([
     prisma.campaign.findUnique({
@@ -90,6 +95,9 @@ export default async function CampanhaDetailPage(
       />
       <main className="flex-1 space-y-6 p-6">
         <CampaignDetail
+          canEdit={canEdit}
+          canDelete={canDelete}
+          canPublish={canPublish}
           sellers={sellers}
           initial={{
             id: campaign.id,

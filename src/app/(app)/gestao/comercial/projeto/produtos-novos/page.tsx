@@ -12,12 +12,15 @@ export default async function ProdutosNovosPage() {
   const session = await auth();
   const user = session!.user;
 
-  if (!sessionHas(
-    { role: user.role, permissions: user.permissions, linkedSellerId: user.linkedSellerId },
-    "ver_projetos",
-  )) {
+  const sessionAuth = {
+    role: user.role,
+    permissions: user.permissions,
+    linkedSellerId: user.linkedSellerId,
+  };
+  if (!sessionHas(sessionAuth, "ver_projetos")) {
     redirect("/");
   }
+  const canEdit = sessionHas(sessionAuth, "editar_projetos");
 
   const projects = await prisma.project.findMany({
     where: { accountId: user.accountId, type: "PRODUTOS_NOVOS" },
@@ -63,6 +66,7 @@ export default async function ProdutosNovosPage() {
       />
       <main className="flex-1 space-y-6 p-6">
         <ProjectsList
+          canEdit={canEdit}
           initial={projects.map((p) => ({
             id: p.id,
             name: p.name,

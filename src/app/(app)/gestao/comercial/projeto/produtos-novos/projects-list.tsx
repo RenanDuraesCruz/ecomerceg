@@ -54,9 +54,11 @@ function daysInStatusLabel(n: number, statusLabel: string): string {
 function ProjectCard({
   p,
   onDeleteClick,
+  canEdit,
 }: {
   p: ProjectListRow;
   onDeleteClick: (p: ProjectListRow) => void;
+  canEdit: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({ id: p.id });
@@ -87,49 +89,53 @@ function ProjectCard({
     : null;
 
   return (
-    <div ref={setNodeRef} style={style} className="touch-none">
+    <div ref={canEdit ? setNodeRef : undefined} style={style} className="touch-none">
       <Card className="group/project-card relative overflow-hidden">
-        <div
-          {...listeners}
-          {...attributes}
-          aria-label={`Arrastar projeto ${p.name}`}
-          className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
-        />
-        <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/project-card:opacity-100">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (blocked) {
-                toast.error(
-                  `Não dá pra excluir: projeto tem ${blockedReason}. Remova ou re-vincule antes.`,
-                );
-                return;
+        {canEdit && (
+          <div
+            {...listeners}
+            {...attributes}
+            aria-label={`Arrastar projeto ${p.name}`}
+            className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
+          />
+        )}
+        {canEdit && (
+          <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/project-card:opacity-100">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (blocked) {
+                  toast.error(
+                    `Não dá pra excluir: projeto tem ${blockedReason}. Remova ou re-vincule antes.`,
+                  );
+                  return;
+                }
+                onDeleteClick(p);
+              }}
+              aria-label={`Excluir projeto ${p.name}`}
+              title={
+                blocked
+                  ? `Bloqueado: ${blockedReason}`
+                  : `Excluir ${p.name}`
               }
-              onDeleteClick(p);
-            }}
-            aria-label={`Excluir projeto ${p.name}`}
-            title={
-              blocked
-                ? `Bloqueado: ${blockedReason}`
-                : `Excluir ${p.name}`
-            }
-            className={cn(
-              "rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
-              blocked && "opacity-50 hover:bg-muted hover:text-muted-foreground",
-            )}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
-          </button>
-          <Link
-            href={`/gestao/comercial/projeto/produtos-novos/${p.id}`}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Abrir projeto ${p.name}`}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </div>
+              className={cn(
+                "rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+                blocked && "opacity-50 hover:bg-muted hover:text-muted-foreground",
+              )}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <Link
+              href={`/gestao/comercial/projeto/produtos-novos/${p.id}`}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Abrir projeto ${p.name}`}
+              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+        )}
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{p.name}</CardTitle>
           {p.parentName && (
@@ -179,10 +185,12 @@ function KanbanColumn({
   status,
   projects,
   onDeleteClick,
+  canEdit,
 }: {
   status: ProjectStatus;
   projects: ProjectListRow[];
   onDeleteClick: (p: ProjectListRow) => void;
+  canEdit: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -215,7 +223,12 @@ function KanbanColumn({
           </div>
         ) : (
           projects.map((p) => (
-            <ProjectCard key={p.id} p={p} onDeleteClick={onDeleteClick} />
+            <ProjectCard
+              key={p.id}
+              p={p}
+              onDeleteClick={onDeleteClick}
+              canEdit={canEdit}
+            />
           ))
         )}
       </div>
@@ -223,7 +236,13 @@ function KanbanColumn({
   );
 }
 
-export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
+export function ProjectsList({
+  initial,
+  canEdit,
+}: {
+  initial: ProjectListRow[];
+  canEdit: boolean;
+}) {
   const router = useRouter();
   const [projects, setProjects] = useState(initial);
   const [createOpen, setCreateOpen] = useState(false);
@@ -412,17 +431,19 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
                 {projects.length === 1 ? "projeto" : "projetos"}
               </div>
             </div>
-            <Button
-              variant="accent"
-              size="sm"
-              onClick={() => {
-                setCreateName("");
-                setCreateOpen(true);
-              }}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              Novo projeto
-            </Button>
+            {canEdit && (
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={() => {
+                  setCreateName("");
+                  setCreateOpen(true);
+                }}
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                Novo projeto
+              </Button>
+            )}
           </div>
         </CardHeader>
       </Card>
@@ -441,6 +462,7 @@ export function ProjectsList({ initial }: { initial: ProjectListRow[] }) {
                 status={status}
                 projects={byStatus.get(status) ?? []}
                 onDeleteClick={setDeleteTarget}
+                canEdit={canEdit}
               />
             ))}
           </div>

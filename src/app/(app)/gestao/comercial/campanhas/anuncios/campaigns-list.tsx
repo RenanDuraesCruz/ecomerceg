@@ -67,9 +67,13 @@ function daysInStatusLabel(n: number, statusLabel: string): string {
 function CampaignCard({
   c,
   onDeleteClick,
+  canEdit,
+  canDelete,
 }: {
   c: CampaignRow;
   onDeleteClick: (c: CampaignRow) => void;
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({ id: c.id });
@@ -87,38 +91,46 @@ function CampaignCard({
     : c.status;
 
   return (
-    <div ref={setNodeRef} style={style} className="touch-none">
+    <div ref={canEdit ? setNodeRef : undefined} style={style} className="touch-none">
       <Card className="group/campaign-card relative overflow-hidden">
-        {/* "Handle" de arrasto cobrindo o card todo */}
-        <div
-          {...listeners}
-          {...attributes}
-          aria-label={`Arrastar campanha ${c.name}`}
-          className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
-        />
+        {/* "Handle" de arrasto cobrindo o card todo. Só aparece pra quem pode editar. */}
+        {canEdit && (
+          <div
+            {...listeners}
+            {...attributes}
+            aria-label={`Arrastar campanha ${c.name}`}
+            className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
+          />
+        )}
         {/* z-20 fica acima do handle de arrasto pra cliques virarem ações.
             Drag tem activation distance, então não conflita. */}
-        <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/campaign-card:opacity-100">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDeleteClick(c);
-            }}
-            aria-label={`Excluir campanha ${c.name}`}
-            className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
-          </button>
-          <Link
-            href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Abrir campanha ${c.name}`}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </div>
+        {(canEdit || canDelete) && (
+          <div className="absolute right-2 top-2 z-20 flex gap-1 opacity-0 transition-opacity group-hover/campaign-card:opacity-100">
+            {canDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteClick(c);
+                }}
+                aria-label={`Excluir campanha ${c.name}`}
+                className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
+            {canEdit && (
+              <Link
+                href={`/gestao/comercial/campanhas/anuncios/${c.id}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Abrir campanha ${c.name}`}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+            )}
+          </div>
+        )}
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{c.name}</CardTitle>
           {c.productFamily && (
@@ -162,10 +174,14 @@ function KanbanColumn({
   status,
   campaigns,
   onDeleteClick,
+  canEdit,
+  canDelete,
 }: {
   status: CampaignStatus;
   campaigns: CampaignRow[];
   onDeleteClick: (c: CampaignRow) => void;
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -198,7 +214,13 @@ function KanbanColumn({
           </div>
         ) : (
           campaigns.map((c) => (
-            <CampaignCard key={c.id} c={c} onDeleteClick={onDeleteClick} />
+            <CampaignCard
+              key={c.id}
+              c={c}
+              onDeleteClick={onDeleteClick}
+              canEdit={canEdit}
+              canDelete={canDelete}
+            />
           ))
         )}
       </div>
@@ -209,9 +231,15 @@ function KanbanColumn({
 export function CampaignsList({
   initial,
   sellers,
+  canCreate: _canCreate,
+  canEdit,
+  canDelete,
 }: {
   initial: CampaignRow[];
   sellers: SellerOption[];
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [campaigns, setCampaigns] = useState(initial);
@@ -267,6 +295,7 @@ export function CampaignsList({
   }, [filtered]);
 
   function onDragEnd(event: DragEndEvent) {
+    if (!canEdit) return;
     const id = event.active.id as string;
     const newStatus = event.over?.id as string | undefined;
     if (!newStatus || !isCampaignStatus(newStatus)) return;
@@ -425,6 +454,8 @@ export function CampaignsList({
                 status={status}
                 campaigns={byStatus.get(status) ?? []}
                 onDeleteClick={setDeleteTarget}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             ))}
           </div>
