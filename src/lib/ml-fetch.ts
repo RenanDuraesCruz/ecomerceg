@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ML, refreshAccessToken, type MlTokenResponse } from "@/lib/mercadolivre";
+import { MAX_NET_RETRIES, isTransientNetworkError } from "@/lib/net-retry";
 
 const REFRESH_BUFFER_MS = 60_000; // refresh if token expires in < 60s
 
@@ -54,19 +55,40 @@ export async function mlFetch<T = unknown>(
 ): Promise<T> {
   let token = await ensureFreshToken(account);
   let attempt = 0;
+  let netRetries = 0;
 
   while (true) {
-    const res = await fetch(`${ML.API_BASE}${path}`, {
-      ...init,
-      headers: {
-        Accept: "application/json",
-        ...(init.headers ?? {}),
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${ML.API_BASE}${path}`, {
+        ...init,
+        headers: {
+          Accept: "application/json",
+          ...(init.headers ?? {}),
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch (err) {
+      if (netRetries < MAX_NET_RETRIES && isTransientNetworkError(err)) {
+        netRetries += 1;
+        await new Promise((r) => setTimeout(r, 500 * netRetries));
+        continue;
+      }
+      throw err;
+    }
 
     if (res.ok) {
-      return (await res.json()) as T;
+      try {
+        return (await res.json()) as T;
+      } catch (err) {
+        // Body stream can be cut mid-read even after headers arrived.
+        if (netRetries < MAX_NET_RETRIES && isTransientNetworkError(err)) {
+          netRetries += 1;
+          await new Promise((r) => setTimeout(r, 500 * netRetries));
+          continue;
+        }
+        throw err;
+      }
     }
 
     // Token revogado / inválido — força refresh e tenta de novo uma vez.
