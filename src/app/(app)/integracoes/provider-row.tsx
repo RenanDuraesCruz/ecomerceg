@@ -105,13 +105,16 @@ export function ProviderRow({
       : "AWAITING_CONFIG";
   const overall = STATUS_VARIANT[overallStatus];
 
-  // Tiny é single-account: esconde botão conectar se já tem conta.
-  // E gateia por permissão: sem `conectar_integracao` o botão não aparece.
+  // Tiny é single-account: esconde botão conectar se já tem conta CONECTADA.
+  // Exceção: se a conta está em ERRO (ex.: refresh token revogado), o botão
+  // reaparece pra permitir reautorizar in-place — o callback mescla pela conta
+  // existente (mesmo externalAccountId), preservando o espelho de produtos.
+  // Gateia por permissão: sem `conectar_integracao` o botão não aparece.
   const showConnectAction =
     !comingSoon &&
     canConnect &&
     (provider === "MERCADO_LIVRE" ||
-      (provider === "TINY_ERP" && !hasAccounts));
+      (provider === "TINY_ERP" && (!hasAccounts || hasError)));
 
   return (
     <Card className="overflow-hidden">
