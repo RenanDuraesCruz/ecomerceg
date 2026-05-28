@@ -225,7 +225,17 @@ export function ItemsPerformance({
 
     fetch(`/api/metrics/items?${params.toString()}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error("Erro ao carregar anúncios");
+        if (!res.ok) {
+          const detail = await res
+            .json()
+            .then((j: { error?: string }) => j.error)
+            .catch(() => null);
+          throw new Error(
+            detail
+              ? `Erro ao carregar anúncios: ${detail}`
+              : `Erro ao carregar anúncios (HTTP ${res.status})`,
+          );
+        }
         return (await res.json()) as ItemsResponse;
       })
       .then((json) => {

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Pencil, Plus, Trash2, UserX } from "lucide-react";
+import { Copy, Pencil, Plus, Trash2, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -245,6 +245,25 @@ export function TeamClient({
     }
   }
 
+  async function reactivateMember(member: Member) {
+    setPending(true);
+    try {
+      const res = await fetch(`/api/team/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: true }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Falha ao reativar");
+      toast.success(`${member.name ?? member.email} reativado.`);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function cancelInvitation(id: string) {
     setPending(true);
     try {
@@ -339,14 +358,27 @@ export function TeamClient({
                   {canManage && (
                     <TableCell className="text-right">
                       {m.role !== "OWNER" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEdit(m)}
-                          aria-label="Editar"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <>
+                          {!m.active && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => reactivateMember(m)}
+                              aria-label="Reativar"
+                              disabled={pending}
+                            >
+                              <UserCheck className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEdit(m)}
+                            aria-label="Editar"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </>
                       )}
                     </TableCell>
                   )}
@@ -579,17 +611,27 @@ export function TeamClient({
           </div>
           <DialogFooter className="m-0 rounded-none">
             <DialogClose render={<Button variant="outline" />}>Cancelar</DialogClose>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setEditActive(false);
-              }}
-              disabled={pending}
-              className="mr-auto text-destructive hover:bg-destructive/10"
-            >
-              <UserX className="mr-1 h-4 w-4" />
-              Desativar
-            </Button>
+            {editActive ? (
+              <Button
+                variant="ghost"
+                onClick={() => setEditActive(false)}
+                disabled={pending}
+                className="mr-auto text-destructive hover:bg-destructive/10"
+              >
+                <UserX className="mr-1 h-4 w-4" />
+                Desativar
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => setEditActive(true)}
+                disabled={pending}
+                className="mr-auto"
+              >
+                <UserCheck className="mr-1 h-4 w-4" />
+                Reativar
+              </Button>
+            )}
             <Button onClick={submitEdit} disabled={pending}>
               Salvar
             </Button>

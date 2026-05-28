@@ -13,6 +13,8 @@ This is **Next.js 16 + React 19.2** (see `package.json`). It is *not* the Next.j
 - `next lint` is removed — run ESLint directly (`npx eslint .`).
 - Turbopack is the default dev/build engine.
 
+`AGENTS.md` na raiz carrega o mesmo aviso pra agentes não-Claude (Codex CLI, Copilot CLI, etc.). Se atualizar uma das duas notas de Next 16, considere atualizar a outra.
+
 ## Commands
 
 ```bash
@@ -117,6 +119,8 @@ The Prisma client uses the **new generator** (`provider = "prisma-client"`) and 
 
 **SQLite does not support `enum`.** Provider and status are stored as strings; the allowed values + labels live in `src/lib/integrations.ts` (`IntegrationProvider`, `IntegrationStatus`, `PROVIDER_LABELS`, `MULTI_ACCOUNT_PROVIDERS`). When adding a new provider, update that file, not the Prisma schema.
 
+**`prisma db seed` trigger.** Prisma 7 moveu o config de seed pra `prisma.config.ts` (`migrations.seed: "tsx prisma/seed.ts"`) — não está mais em `package.json#prisma.seed`. Se um futuro upgrade reclamar de seed "missing", é ali que se mexe.
+
 Schema overview:
 - `User` ↔ `IntegrationAccount` (1:N) — a user can have **multiple accounts per provider** (uniqueness is `(userId, provider, externalAccountId)`). This is intentional — Mercado Livre and Shopee support multi-account; Tiny ERP doesn't (enforced in TS via `MULTI_ACCOUNT_PROVIDERS`).
 - `IntegrationAccount` ↔ `Order` ↔ `OrderItem` — raw sync data. `Order.rawJson` keeps the original payload for debugging.
@@ -218,11 +222,16 @@ ngrok http --domain=<your-domain>.ngrok-free.app 3000
 
 The `<SyncButton/>` on `/integracoes` calls this endpoint, toasts the result, and `router.refresh()` so `lastSyncAt` updates immediately.
 
-#### Cron diário (`src/lib/sync/scheduler.ts` + `src/instrumentation.ts`)
+#### Cron diário + backfill semanal (`src/lib/sync/scheduler.ts` + `src/instrumentation.ts`)
 
-`node-cron` registra `0 6 * * *` (06:00 BRT) no boot do servidor Next via `instrumentation.register`. `runAllSyncs` itera `IntegrationAccount` `CONNECTED MERCADO_LIVRE` **sequencialmente** (evita estouro cross-account de rate limit do app ML) e escolhe `mode` adaptativo via `lastSyncAt`. Erros são logados (`console.error`), loop não interrompe. Flag módulo-level `started` evita duplo registro em hot-reload do dev.
+Dois crons ML registrados no boot do servidor Next via `instrumentation.register`:
 
-Limitação: se o servidor estiver desligado às 06:00 BRT, perde o slot do dia. Migração pra Vercel Cron / Inngest fica V2 quando subir em prod serverless. Teste: trocar `DAILY_CRON` em `scheduler.ts` pra `"*/2 * * * *"`, rodar `npm run dev` por 5 min, ver 2 execuções no log.
+- **`runAllSyncs`** — `0 6 * * *` (06:00 BRT, todo dia). Itera `IntegrationAccount` `CONNECTED MERCADO_LIVRE` **sequencialmente** (evita estouro cross-account de rate limit do app ML) e escolhe `mode` adaptativo via `lastSyncAt` (incremental se já sincronizou, backfill se primeira vez).
+- **`runAllBackfills`** — `0 5 * * 0` (05:00 BRT, todo domingo). Força `mode: "backfill"` em todas as contas ML. **Rede de segurança contra orders perdidas pelo incremental** — se o servidor pular o slot do daily algum dia (e perde orders que não recebem update depois pra serem pegas pelo `date_last_updated.from > lastSyncAt-1h`), o backfill semanal recupera. Backfill é idempotente — zero risco. Custo: ~10-20min de chamadas API ML por semana. Lock `backfillRunning` evita overlap caso estoure pra dentro de outra task.
+
+Em ambos: erros logados (`console.error`), loop não interrompe. Flag módulo-level `started` evita duplo registro em hot-reload do dev. Em Next 16, `src/instrumentation.ts` é **convenção default** — não precisa de `experimental.instrumentationHook` em `next.config.ts` (flag foi removida).
+
+Limitação: se o servidor estiver desligado às 06:00 BRT (daily) OU domingo 05:00 (weekly), perde-se o slot. Migração pra Vercel Cron / Inngest fica V2 quando subir em prod serverless. Mitigação manual: `npx tsx scripts/backfill-all-ml.ts` força backfill em todas contas (aceita `--skip=id1,id2` pra excluir contas). Teste do cron: trocar `DAILY_CRON` em `scheduler.ts` pra `"*/2 * * * *"`, rodar `npm run dev` por 5 min, ver 2 execuções no log.
 
 ### Tiny ERP — OAuth v3 + busca de produtos
 
@@ -237,6 +246,18 @@ API v3 (OAuth 2.0 via Keycloak da Olist). Espelha o esqueleto do Mercado Livre.
 
 Scope OAuth: `openid offline_access` — `openid` retorna `id_token` (pra extrair `sub`), `offline_access` garante `refresh_token` (Keycloak não retorna sem). PKCE S256 ativo. Redirect URI cadastrada no painel Tiny precisa bater EXATO com `TINY_REDIRECT_URI` (HTTPS via ngrok em dev).
 
+### Shopee — OAuth (HMAC-SHA256, sem PKCE)
+
+Open Platform da Shopee usa um modelo OAuth próprio: **sem PKCE, sem `state` propagado pelo provider**. Toda chamada (authorize, token exchange, refresh, futuras APIs) leva assinatura HMAC-SHA256 com `partner_key` na query string. Estado atual: **somente conexão OAuth funcional** — sync de pedidos/produtos/webhooks é Entrega 2+.
+
+- `src/lib/shopee.ts` — `signRequest({ path, timestamp, accessToken?, shopId? })` é o single source of truth da assinatura (`HMAC-SHA256(partner_key, partner_id + path + ts [+ access_token] [+ shop_id])` em hex lowercase). `buildAuthorizeUrl`, `exchangeCodeForToken`, `refreshAccessToken` chamam ele. `generateState` é re-exportado de `mercadolivre.ts`.
+- `POST /api/integrations/shopee/connect` — multi-account (sem rejeição como Tiny). Pre-cria `IntegrationAccount` `AWAITING_CONFIG` com `externalAccountId = "pending:<state>"`, `oauthState = state`, e seta cookie httpOnly `shopee_oauth_state` (Path=callback, SameSite=Lax, Max-Age=10min). `oauthCodeVerifier` fica `null` (Shopee não usa PKCE).
+- `GET /api/integrations/shopee/callback` — lê `state` do **cookie** (Shopee não propaga state na URL), recebe `code` + `shop_id` da query. `externalAccountId = String(shop_id)`. Merge igual ML quando reconectar mesma loja. Limpa cookie no fim. Erros: `shopee_state_missing`, `shopee_invalid_state`, `shopee_missing_code_or_shop`, `shopee_token_exchange_failed`, `shopee_main_account_unsupported` (cenário ISV — Vendedor only por enquanto).
+- `SHOPEE_BASE_URL` toggla sandbox (`https://partner.test-stable.shopeemobile.com`) vs prod (`https://partner.shopeemobile.com`). Cadastro do app: sandbox em https://open.test-stable.shopee.com/, prod em https://open.shopee.com/.
+- Quirks: timestamps em **segundos** (drift >5min é rejeitado), Shopee retorna HTTP 200 mesmo em erro de negócio (campo `error` no body é a fonte de verdade — `ensureOk` em `shopee.ts` trata), `expire_in` ausente vira fallback de 4h (14400s).
+
+Por que cookie em vez de query param state: Shopee compara o `redirect_uri` byte-a-byte com o registrado no painel. Adicionar `?st=` ao redirect quebra em algumas configurações. Cookie httpOnly elimina essa dependência.
+
 ### Environment
 
 ```env
@@ -249,6 +270,10 @@ ML_REDIRECT_URI="http://localhost:3000/api/integrations/mercadolivre/callback"
 TINY_CLIENT_ID=""
 TINY_CLIENT_SECRET=""
 TINY_REDIRECT_URI="http://localhost:3000/api/integrations/tiny/callback"
+SHOPEE_PARTNER_ID=""
+SHOPEE_PARTNER_KEY=""
+SHOPEE_REDIRECT_URI="http://localhost:3000/api/integrations/shopee/callback"
+SHOPEE_BASE_URL="https://partner.test-stable.shopeemobile.com"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
@@ -314,7 +339,7 @@ The same applies to `DialogTrigger`, `PopoverTrigger`, `DropdownMenuTrigger`, et
 
 ## Recent changes (concise log)
 
-Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
+Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`. Entradas anteriores a v0.1.6 ficam em `docs/changelog-archive.md`.
 
 - **v0.1.7 / 2026-05-26 — Inclusão de Perfis Secundários**:
   - **UI gating de permissões** completo. Server pages calculam booleans (`canCreate`, `canEdit`, `canDelete`, `canPublish`, etc.) via `sessionHas(...)` e passam como props pros client components. Padrão aplicado em: `/gestao/comercial/vendedores` (`editar_vendedores`), `/integracoes` (`conectar_integracao`/`desconectar_integracao`/`sincronizar`), `/gestao/comercial/projeto/produtos-novos` lista + detalhe (`editar_projetos`, `criar_campanha`), `/gestao/comercial/campanhas/anuncios` lista + detalhe (`editar_campanha`, `deletar_campanha`, `publicar_anuncio_ml`). Botões/dropdowns/drag-handles **somem** quando sem permissão. Forms inteiros viram readonly via `<fieldset disabled={!canEdit}>` no `CampaignForm` + `CampaignItemAdDialog` (com `<div overflow-y-auto>` por fora pra preservar a rolagem — fieldset em flex container quebra `flex: 1`).
@@ -350,33 +375,7 @@ Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
   - **Endpoint privado simulador-de-custos ML** confirmado inacessível via OAuth (exige cookies de sessão navegador + csrf-token). Documentado em memória.
   - **Reverse engineering BaseLinker** revelou: app deles tem Silver Cert, mas user_product_seller tag aplicada na seller faz a API funcionar; o gargalo era app-level + payload com title. Sem necessidade de cert no nosso caso.
 
-- **v4.0 / 2026-05-18**:
-  - **Tiny ERP integrado (API v3, OAuth Keycloak)**: `src/lib/tiny.ts` + `src/lib/tiny-fetch.ts` espelham padrão ML. Single-account enforced em `/api/integrations/tiny/connect`. Token JWT `sub` vira `externalAccountId`.
-  - **Espelho local de produtos** (`TinyProduct`, migration `add_tiny_products`): backfill paginado via `offset`+`limit` (Tiny ignora `pagina`/`limite` PT-BR — descoberta crítica), throttle 500ms entre páginas, retry 429 com backoff até 5x. Hard-delete de produtos sumidos. Campo bruto da API é `descricao` (mapeado pra `name` com fallback `nome`). Cron `*/15 * * * *` BRT mantém em dia.
-  - **Busca em `/api/integrations/tiny/products`** passa a consultar `TinyProduct` local (substitui chamada upstream): latência <50ms vs ~500ms. Match parcial em `name` e `sku` apenas (GTIN guardado mas fora da busca).
-  - **`<SkuSearchInput>`** (`src/components/sku-search-input.tsx`): autocomplete debounced 300ms, race-safe via requestId, dropdown clicável 1-clique → snapshot SKU+nome pro `ProjectItem`. Substitui input manual no dialog "Adicionar SKU".
-  - **Webhook receiver** preparado em `/api/integrations/tiny/webhook` (token via query). Tiny v3 só oferece eventos de vendas/pedidos enviados/estoque/NF — nenhum de produto — então UI do webhook ficou comentada por enquanto; código pronto pra reabilitar.
-  - **`MARKETPLACE_PROVIDERS`** em `src/lib/integrations.ts` separa ERP (Tiny) de marketplace (ML/Shopee). Filtros de Loja em `/dashboard/analise-geral-de-anuncios`, `/api/metrics`, `/api/metrics/items`, `/api/campaigns/analytics*` excluem ERPs.
-  - **Hierarquia Project↔Campaign rigorosa**: campanha standalone removida (UI + API). Spawn obrigatório via projeto. Chips na listagem (`linkedCampaignName`, `childrenCount`). Card "Origem" no detalhe da campanha. Status logs ganham `note` opcional (migration `add_status_log_notes`).
-  - **Consumo de pai vazio + renumeração**: ao puxar último item de um sub via `pull-from-parent`, o pai é hard-deletado, o sub mais antigo herda o nome (transição via placeholder pra evitar colisão unique), demais subs renumeram via regex preservando nomes custom. Campanha viva no pai bloqueia (409); campanhas finalizadas re-linkam.
-  - **`/integracoes` em linhas accordion**: layout vertical, expansão por clique, auto-expandido em ERROR. `ProviderCard` removido, substituído por `ProviderRow`.
-  - **Botões de excluir** em listagens de Project e Campaign com validação no backend (Project não exclui se tem subs/campanhas vinculadas).
-
-- **2026-05-12**:
-  - Sidebar ganha **Cadastros** como 4º item. `/dashboard/campanhas/*` e `/dashboard/vendedores` movidos pra `/cadastros/*`. `/dashboard` fica só com Relatórios.
-  - `IntegrationAccount.responsibleSellerId` (FK opcional pra Seller) — dropdown em `/integracoes` por card. Filtro VENDEDOR em `/dashboard/anuncios` (independente, intersecta com Loja). Migration `20260512170113_add_account_responsible_seller`.
-  - Redesign visual: paleta azul navy (oklch hue 252) + laranja terracotta (hue 45, chroma 0.16), light + dark. Sidebar navy em ambos modos com item ativo laranja. Fontes: Manrope (heading) + Inter (body) via `next/font`. CardTitle e tabela com mais respiro (radius 0.5rem, row height 44px, columns em small-caps).
-
-- **v0.2 / 2026-05-11**:
-  - Sync ML refactored em `syncAccount(accountId, opts)` com `mode: "backfill" | "incremental"` adaptativo via `lastSyncAt`. Backfill com binary subdivide quando `paging.total > 1000`. Incremental usa `order.date_last_updated.from`. Rebuild parcial preserva dias não tocados. `p-limit(5)` em visits.
-  - Cron diário `0 6 * * *` BRT via `node-cron` + `src/instrumentation.ts`.
-  - Janela rolling de 4 meses via `defaultBackfillRange(now)` em `src/lib/sync-window.ts`.
-  - Tabela "Desempenho dos seus anúncios" V1.1: compare delta inline, SKU abaixo do título, busca SKU funcional (`/api/metrics` ganhou branch SKU via `Order/OrderItem`).
-  - Sidebar reestruturado: "Análise de Anúncios" → "Dashboard" hub (`/dashboard`). `/analise` movido pra `/dashboard/anuncios`.
-  - Campanhas + Vendedores: CRUD completo em `/dashboard/campanhas` e `/dashboard/vendedores`. Schema novo (`Seller`, `Campaign`, `CampaignSeller`, `CampaignItem`, migration `20260511175553_add_campaigns`). Filtro de campanha em `/dashboard/anuncios` via `campaignId` (resolve pros SKUs via `CampaignItem`).
-  - `SALE_STATUSES = {paid, cancelled, partially_refunded}` — `partially_refunded` é venda real, bate com painel ML (~0,08% diff).
-  - Items só com visitas em `DailyItemMetric` via `injectVisitsOnlyItems` — toggle "Incluir sem vendas" na tabela.
-  - `npm run site` (concurrently) sobe dev + ngrok.
+Entradas históricas (v4.0 / 2026-05-18, 2026-05-12, v0.2 / 2026-05-11) arquivadas em `docs/changelog-archive.md`.
 
 ## Open TODOs / backlog
 
@@ -386,6 +385,7 @@ Tracks evergreen deltas only; for details see git log and `~/.claude/plans/`.
 - **Bulk visits endpoint ML** (se `/items_visits?ids=` existir, reduz N calls/sync pra 1).
 - **Multi-select** no filtro de loja em `/dashboard/analise-geral-de-anuncios`.
 - **Encriptação at-rest** dos tokens ML no SQLite.
-- **Conexões Shopee + Tiny ERP** (cards em `/integracoes`, falta integração).
-- **Bug Turbopack + Prisma**: após `prisma migrate dev` é preciso reiniciar `npm run dev` (cliente stale quebra `createMany`). Mitigação: `npx tsx scripts/force-sync.ts` bypassa dev server.
+- **Sync Shopee** (orders, products, visits) — OAuth de conexão pronto (Entrega 1, 2026-05-26); Entrega 2 (`shopee-fetch.ts` + `sync/shopee.ts` + mapping pra `DailyMetric/DailyItemMetric`) pendente.
+- **Bug Turbopack + Prisma**: após `prisma migrate dev` é preciso reiniciar `npm run dev` (cliente stale quebra `createMany`). Mitigação: `npx tsx scripts/force-sync.ts` bypassa dev server. Se uma conexão OAuth ML quebrar no meio (placeholder `externalAccountId = "pending:<state>"` órfão), limpa com `npx tsx scripts/cleanup-pending.ts`.
+- **Debug de permissão "deveria estar aplicada mas não está"**: JWT do MEMBER carrega snapshot das permissões; mudança pelo OWNER só aparece após logout/login OU `session.update()` no client (ver `Multi-tenancy ▸ Stale permissions`). Antes de mexer no schema/endpoint, confirme que o token foi re-hidratado.
 - **Drift residual ~4% em cancelados vs painel ML** — aceitar (ML aplica filtros internos não documentados).

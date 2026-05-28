@@ -126,12 +126,18 @@ async function aggregateItems(opts: {
   }
 
   const aggValues = Array.from(aggMap.values());
+  // 2 INs em vez de OR explosivo: para N contas × M items, OR gera N×M
+  // condições — com 10 contas e ~5k items isso vira ~50k checks lineares no
+  // SQLite (lento + risco de estourar SQLITE_LIMIT_VARIABLE_NUMBER). Os 2 INs
+  // usam o índice composto e podem trazer pares não-presentes em aggMap, mas
+  // o lookup por chave depois descarta os extras sem custo.
+  const distinctExternalItemIds = Array.from(
+    new Set(aggValues.map((a) => a.externalItemId)),
+  );
   const mlItems = await prisma.mlItem.findMany({
     where: {
-      OR: aggValues.map((a) => ({
-        accountId: a.accountId,
-        externalItemId: a.externalItemId,
-      })),
+      accountId: { in: accountIds },
+      externalItemId: { in: distinctExternalItemIds },
     },
   });
   const metadataByKey = new Map(
@@ -175,6 +181,19 @@ async function aggregateItems(opts: {
 }
 
 export async function GET(request: Request) {
+  try {
+    return await handleGet(request);
+  } catch (err) {
+    // Sem o catch, throws viram 500 sem corpo útil — o client vê só "Erro ao
+    // carregar anúncios" sem nenhum sinal do que quebrou. Logamos a stack no
+    // servidor e devolvemos a mensagem pro client poder mostrar.
+    const message = err instanceof Error ? err.message : "Erro inesperado";
+    console.error("[api/metrics/items] erro:", err);
+    return Response.json({ error: message }, { status: 500 });
+  }
+}
+
+async function handleGet(request: Request) {
   const session = await auth();
   const guard = await requireSessionWith(session, "ver_dashboard_vendas");
   if (!guard.ok) return guard.response;
